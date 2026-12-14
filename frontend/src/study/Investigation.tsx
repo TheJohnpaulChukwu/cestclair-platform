@@ -36,6 +36,9 @@ export function Investigation({
       aria-labelledby="caseTitle"
       onCancel={(e) => {
         e.stopPropagation();
+        e.preventDefault();
+        // Let the dialog restore its opener before React removes it.
+        e.currentTarget.close();
         close();
       }}
     >

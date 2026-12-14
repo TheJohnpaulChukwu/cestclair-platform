@@ -22,10 +22,12 @@ function Displaced({
   id,
   defer,
   investigate,
+  restoreChoice,
 }: Props & {
   id: number;
   defer: () => void;
   investigate: () => void;
+  restoreChoice: string | undefined;
 }) {
   const [kind, select] = useState<Choice>();
   const [target, set] = useState("");
@@ -60,6 +62,7 @@ function Displaced({
         {choices.map((v) => (
           <button
             key={v}
+            autoFocus={restoreChoice === v}
             aria-pressed={kind === v}
             onClick={() => {
               if (v === "Unresolved") {
@@ -183,6 +186,8 @@ export function ReviewCentre({
 }) {
   const [inspect, show] = useState(false);
   const [recent, record] = useState<number>();
+  const [reopened, setReopened] = useState<{ id: number; kind: string }>();
+  const decision = state.rows.find((row) => row.id === recent);
   const pair = pairStatus(state);
   const queue = pair.detached.filter((id) => !later.includes(id));
   const deferred = pair.detached.filter((id) => later.includes(id));
@@ -199,11 +204,13 @@ export function ReviewCentre({
       {recent !== undefined && (
         <div className="line" role="status">
           <span>
-            {debit(recent)?.account} ·{" "}
-            {state.rows.find((r) => r.id === recent)?.kind}
+            {debit(recent)?.account} · {decision?.kind}
           </span>
           <button
+            key={recent}
+            autoFocus
             onClick={() => {
+              if (decision) setReopened({ id: recent, kind: decision.kind });
               save(reopenDebit(state, recent));
               record(undefined);
             }}
@@ -229,14 +236,19 @@ export function ReviewCentre({
           {queue.map((id) => (
             <Displaced
               key={id}
+              restoreChoice={reopened?.id === id ? reopened.kind : undefined}
               id={id}
               state={state}
               save={(s) => {
                 save(s);
+                setReopened(undefined);
                 record(id);
               }}
 
-              defer={() => park([...later, id])}
+              defer={() => {
+                setReopened(undefined);
+                park([...later, id]);
+              }}
               investigate={() => show(true)}
             />
           ))}

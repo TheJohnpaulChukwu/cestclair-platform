@@ -105,3 +105,7 @@ Started with failing queue and classification tests. Added a shared review panel
 ## 2026-12-14 · fix(design): keep forecast visible under magnification
 
 The synthetic Batch receipt at 720 × 450 with 200% CSS zoom left the forecast 58 px beyond the viewport. A failing right-edge assertion reproduced it. Reuse the stacked metrics layout according to available content width. Rebuilt the local study. The keyboard exercise classified and undid an expense, then progressed from Upload to the $721 weekly receipt at five normal widths and two magnified sizes. The scenario selector used scripted setup. All seven passed the edge check. Across these runs and the review flows, 36 sampled axe scans reported no violations. CSS zoom is a stress case. Native browser zoom, assistive technology and physical device acceptance remain open. No financial behavior, persistence or permissions changed.
+
+## 2026-12-14 · fix(design): restore review focus and fit weekly changes
+
+Reproduced lost focus after Escape, confirmation and Undo, 561 px of movement overflow at 720 × 450 under simulated 2× magnification and a 41 × 44 Undo target. Close the nested dialog before removal, move focus to Undo and back to the reopened choice, and stack movements when the overview is narrow. Undo now measures at least 44 × 44. Local synthetic Chrome checks passed 22 journeys and 36 sampled axe scans. All runs reached the $721 receipt. Native zoom, hardware and independent retest remain open. No calculation changes.
