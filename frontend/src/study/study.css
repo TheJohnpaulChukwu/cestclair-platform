@@ -1519,6 +1519,11 @@ main.winter > header {
     top: -16px;
   }
 }
+.centre .line[role="status"] button {
+  min-width: 44px;
+  flex-shrink: 0;
+  justify-content: center;
+}
 .centre h3 {
   font-size: 22px;
   margin-block: 20px 8px;
@@ -1586,4 +1591,33 @@ main.winter > header {
 }
 .centre .investigation {
   background: var(--side);
+}
+
+@container (max-width: 40rem) {
+  .Horizontal .brief {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    gap: 10px;
+  }
+  .Horizontal .actions,
+  .Horizontal .actions div {
+    flex-wrap: wrap;
+  }
+  .Horizontal .bridge {
+    min-width: 0;
+    max-width: none;
+    grid-template-columns: 1fr;
+  }
+  .Horizontal .bridge button {
+    justify-content: start;
+    gap: 8px;
+  }
+  .Horizontal .bridge b {
+    width: auto;
+  }
+  .Horizontal .bridge button + button {
+    border-left: none;
+    border-top: 1px solid var(--rule);
+  }
 }
