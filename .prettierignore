@@ -1,0 +1,4 @@
+docs/baseline/
+**/dist/
+package-lock.json
+coverage/
