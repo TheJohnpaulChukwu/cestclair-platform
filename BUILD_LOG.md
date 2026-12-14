@@ -45,3 +45,63 @@ Fresh local clone of 3698d01b245d597dff5fd617b1c5b2c26a3b3f5e on macOS arm64, No
 Self-review covered the full remediation changes by slice, original source comparison, lock metadata, denial tests, failure paths and scope. No independent or human review claimed. Fastify was chosen for in-process request injection and explicit app lifecycle with logging disabled. The pg driver fits native PostgreSQL. One application command will need one checked-out client and real concurrency proofs in M2. No live connection, database migration, hosted CI or deployment has been tested.
 
 Local corrections preserve earlier commits. **Do not publish this history.** The original baseline and inferred author metadata require a separate clean publication decision. M1 requires owner direction. Its checkpoint is a synthetic design review with early local OCR feasibility, before broader UI work.
+
+## 2026-12-13 · M1.1 overview exploration
+
+The owner requested three static directions before the interactive preview. Compared a violet dashboard, an illustrated monthly statement and a review-first workspace. The synthetic desktop references stay outside Git. No selection yet. Public main a15c061 matched the local M0 tree before branching. Earlier publication cautions still apply to the original offline history.
+
+Checked three 1536 × 1024 PNGs and four arithmetic assertions with Node covering spend, remaining budget, projected surplus and rounded utilization of the spending plan. Self-review identified illustrative chart geometry. Derive the prototype chart and table from the same dated entries. No runtime changes or behaviour tests required for this documentation step. Theme, device, accessibility and OCR checks remain open. Next, refine the selected direction with the owner.
+
+Local npm run verify passed on macOS with Node 24.21.0, including 27/27 existing tests across seven files, documentation checks and builds. This verifies the engineering baseline only.
+
+## 2026-12-13 · M1.1 competitive review
+
+Expanded the planning research to 17 references before selecting a visual direction. Public screens and documentation informed the comparison. Only one public sample ledger was tested interactively. Self-review verified the local document links, nine contrast calculations and synthetic examples showing how dated commitments can reverse a pace comparison. The research and third-party images are outside this repository. No runtime changes or new behaviour tests. Frontend work remains paused for owner review and agreement. No design or forecast change approved.
+
+## 2026-12-13 · Paired design studies
+
+Private static review only. Compared two directions across light and dark themes with one synthetic month, plus ordinary and challenging weeks. Checked nine exported pages, headline figures, text bounds and reconciliation. The comparison advances only on explicit review completion. The owner has not selected a design. No runtime changes, device tests or frontend implementation.
+
+## 2026-12-13 · Statement and brand review
+
+Explored on-demand financial detail with the statement layout, a wide pinned view, a portrait overlay and a phone sheet. Private print studies include custom vector lettering, symbol comparisons and linked examples of forecast and transaction evidence. Checked the synthetic daily and category sums, vector parsing and internal document targets. Static review only. No runtime changes, frontend implementation or physical device verification. Owner review pending.
+
+## 2026-12-13 · feat(design): model synthetic review checkpoints and forecast evidence
+
+Owner approved interactive E exploration. Synthetic study ledger and tests only. Initial missing module then two negative-zero failures. Corrected refund sign and checked subsequent batch completion. Five focused cases and npm run verify passed locally on macOS Node 24.21.0, 32 tests across eight files. Self-reviewed scenario formulas, excluded rows and replay. No live ledger or persistence. Next, compare the overview layouts.
+
+## 2026-12-13 · feat(design): compare three interactive synthetic overview layouts
+
+E identity approved for usability exploration only. Added an isolated React study, synthetic drill-downs, sample approval and explicit completion. Used approved vector and spring artwork. Initial browser check failed before the entry existed. A missing commitment split failed its test before implementation. Self-review corrected narrow header overlap, action order, chart naming and access to values. Local Chrome checked three modes and both themes at seven simulated widths, review paths, pinning, offline export and transaction evidence. Four axe samples showed no remaining violations. npm run verify passed on macOS Node 24.21.0 with 33 tests in eight files. Production excludes the prototype. In-memory only. Physical devices, usability timing, OCR and final approval remain open. No deployment.
+
+## 2026-12-13 · feat(design): model ambiguous matches and a 40-row review exercise
+
+Three failing regressions now pass for conflicting merchant and account evidence, reversible decisions, separate approval of 35 ready rows and five exceptions, and complete same-day comparison windows. Budget is a ceiling. All values and account labels are synthetic. UI and device checks follow.
+
+## 2026-12-13 · feat(design): compare adaptive briefs and investigate held purchases
+
+Compare compact, horizontal and spaced vertical briefs on one ledger. Keep category insights with their evidence and expose the monthly limit and same-day history. Test equal-weight duplicate choices, deferral, undo and explicit completion. The browser regression failed before the controls existed and passed online and from an offline file. Chrome covered 320–1880 CSS pixels, both themes, keyboard panels and a 40-row exercise. Twenty sampled axe scans found no violations. Synthetic fixtures only. Screen reader, physical tablet keyboard, zoom, transaction editing and owner review remain open. No design freeze.
+
+## 2026-12-13 · fix(design): separate proposed decisions from approved spending
+
+Reproduced premature posting in a failing model regression. Existing import rules require explicit approval. Hold edits as proposals, cycle deferrals, retain session reasons and synthetic evidence, and keep the receipt separate from weekly completion. Chrome reproduced 40 received, 38 included, two excluded, CAD 519 added and CAD 721 left after undo and deferral. The overview uses adaptive briefs. No real file access, storage or design freeze.
+
+## 2026-12-13 · feat(design): connect synthetic December imports and ledger corrections
+
+Added failing December examples before building the study. Test pending replacement, overlapping captures, a linked card repayment, refund signs and immutable correction history. Offline Chrome at 320, 390, 834, 1194 and 1440 CSS pixels exercised approval, search, filters and correction from CAD 49 to 45. Ten sampled axe scans passed after fixing heading order. Fixed source illustrations and session-only drafts do not prove OCR, persistence, actual devices or release readiness.
+
+## 2026-12-13 · feat(design): investigate and reverse synthetic repayment matches
+
+M1 study only. Two failing regressions drove category-only edits without mandatory text and reversible repayment links. Require reasons for amounts and link changes. Hold both observations, preserve the import receipt and earlier edits, and avoid counting either leg as spending. Chrome offline checked cancellation, Escape, unlink, relink and corrections at five widths. Ten sampled axe scans found no violations. Owner review of card coverage on unlink remains open. No alternate match selection, physical device claim or production changes.
+
+## 2026-12-13 · feat(design): distinguish uncertain payments and rematch verified credits
+
+Two failing tests drove separate credit and funding states plus structured reasons. Preserve issuer-confirmed credit once, hold uncertain settlement and show detached debits until investigated. Compare synthetic suggestions with explicit verification. Offline Chrome exercised both paths, cancellation, note validation, rechecking and inline corrections at five widths. Twenty sampled axe checks reported no violations. Fixed synthetic evidence and a two-day example window only. No production matching, persistence or physical validation.
+
+## 2026-12-13 · feat(design): unify review decisions and classify displaced debits
+
+Started with failing queue and classification tests. Added a shared review panel, deferred items, reversible expense and transfer decisions, and a separate verified credit fixture. A classified debit cannot fund another match. Self-review fixed selected-label contrast and Escape closing both panels. Chrome offline exercised five widths, both themes, monthly totals, return paths and quiet weeks. Seventeen sampled axe checks found no violations. Session only. Physical effort and production matching remain unverified.
+
+## 2026-12-14 · fix(design): keep forecast visible under magnification
+
+The synthetic Batch receipt at 720 × 450 with 200% CSS zoom left the forecast 58 px beyond the viewport. A failing right-edge assertion reproduced it. Reuse the stacked metrics layout according to available content width. Rebuilt the local study. The keyboard exercise classified and undid an expense, then progressed from Upload to the $721 weekly receipt at five normal widths and two magnified sizes. The scenario selector used scripted setup. All seven passed the edge check. Across these runs and the review flows, 36 sampled axe scans reported no violations. CSS zoom is a stress case. Native browser zoom, assistive technology and physical device acceptance remain open. No financial behavior, persistence or permissions changed.

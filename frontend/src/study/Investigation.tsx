@@ -1,0 +1,81 @@
+import { useEffect, useRef } from "react";
+import { debit, isPair, type Item, type Winter } from "./december";
+import { cash } from "./Analytics";
+import { Evidence } from "./Evidence";
+import { PaymentReview } from "./PaymentReview";
+import { Icon } from "./Icons";
+
+export function describe(r: Item) {
+  return [r.kind, cash(r.amount), debit(r.funding)?.account ?? r.category].join(
+    " · ",
+  );
+}
+export function Investigation({
+  id,
+  state,
+  save,
+  close,
+}: {
+  id: number;
+  state: Winter;
+  save: (s: Winter) => void;
+  close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const row = state.rows.find((r) => r.id === id);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  if (!row) return null;
+  return (
+    <dialog
+      className="panel investigation"
+      ref={ref}
+      aria-labelledby="caseTitle"
+      onCancel={(e) => {
+        e.stopPropagation();
+        close();
+      }}
+    >
+      <header>
+        <span>Dec {row.day} · CAD</span>
+        <button
+          aria-label="Close investigation"
+          onClick={() => {
+            ref.current?.close();
+            close();
+          }}
+        >
+          <Icon name="close" />
+        </button>
+      </header>
+      <h2 id="caseTitle">{row.merchant}</h2>
+      {isPair(row) ? (
+        <PaymentReview state={state} save={save} />
+      ) : (
+        <>
+          {" "}
+          <p>{describe(row)}</p>
+          <Evidence index={id} />
+          {row.kind === "Separate repayment" && <Evidence index={16} />}
+        </>
+      )}
+      <h3>History</h3>
+      {id === 0 && <p>Pending authorization · $80</p>}
+      {state.events
+        .filter((e) => e.id === id)
+        .reverse()
+        .map((e, i) => (
+          <p key={i}>
+            {e.reason}
+            <small>
+              {e.before ? describe(e.before) + " → " : ""}
+              {describe(e.after)}
+            </small>
+          </p>
+        ))}
+    </dialog>
+  );
+}
