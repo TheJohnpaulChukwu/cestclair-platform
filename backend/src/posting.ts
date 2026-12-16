@@ -1,3 +1,4 @@
+import { claim } from "./operations.js";
 import { readPlans } from "./plans.js";
 import { totals } from "../../shared/contracts/manual.js";
 import { createHash, randomUUID } from "node:crypto";
@@ -81,15 +82,7 @@ export async function post(
     if (old.intent !== intent) throw new Refusal("conflict");
     return old.result;
   }
-  if (
-    (
-      await db.query(
-        "select 1 from ledger.cancelled where owner=$1 and operation=$2",
-        [owner, c.key],
-      )
-    ).rowCount
-  )
-    throw new Refusal("conflict");
+  await claim(db, owner, c.key, "transaction");
   let pending: boolean,
     wasPending = false,
     prior: string | null = null,

@@ -77,6 +77,18 @@ GRANT UPDATE(posted,pending) ON ledger.events TO ledger_writer;`,
 ALTER TABLE ledger.plans ENABLE ROW LEVEL SECURITY;
 CREATE POLICY bound ON ledger.plans TO ledger_writer USING(owner=current_user) WITH CHECK(owner=current_user);
 GRANT SELECT,INSERT ON ledger.plans TO ledger_writer;`,
+  `CREATE TABLE ledger.operations(
+ owner text REFERENCES ledger.owners, operation uuid, route text NOT NULL CHECK(route IN ('transaction','plan','cancel','legacy-overlap')),
+ noop_intent text, noop_rev bigint, PRIMARY KEY(owner,operation));
+INSERT INTO ledger.operations(owner,operation,route)
+ SELECT owner,operation,CASE WHEN count(*)>1 THEN 'legacy-overlap' ELSE min(route) END FROM (
+ SELECT owner,operation,'transaction' AS route FROM ledger.receipts
+ UNION ALL SELECT owner,operation,'plan' FROM ledger.plans
+ UNION ALL SELECT owner,operation,'cancel' FROM ledger.cancelled
+ ) old GROUP BY owner,operation;
+ALTER TABLE ledger.operations ENABLE ROW LEVEL SECURITY;
+CREATE POLICY bound ON ledger.operations TO ledger_writer USING(owner=current_user) WITH CHECK(owner=current_user);
+GRANT SELECT,INSERT ON ledger.operations TO ledger_writer;`,
 ];
 const hashes = steps.map((sql) =>
   createHash("sha256").update(sql).digest("hex"),

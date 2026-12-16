@@ -1,3 +1,4 @@
+import { claim } from "./operations.js";
 import { savePlan } from "./plans.js";
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
@@ -168,6 +169,7 @@ export class Ledger {
         [this.owner, key],
       );
       if (saved.rowCount) return { committed: true };
+      await claim(db, this.owner, key, "cancel");
       await db.query(
         "insert into ledger.cancelled values($1,$2) on conflict do nothing",
         [this.owner, key],

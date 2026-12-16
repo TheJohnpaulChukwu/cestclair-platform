@@ -1,3 +1,4 @@
+import { claim } from "./operations.js";
 import type pg from "pg";
 import { change, current, type Plans } from "../../shared/contracts/plans.js";
 import { Refusal, state } from "./posting.js";
@@ -36,6 +37,15 @@ export async function savePlan(
     return { rev: Number(old.rev) };
   }
   const p = await readPlans(db, owner);
+  const replay = await claim(
+    db,
+    owner,
+    key,
+    "plan",
+    intent,
+    c.action === "open" && p.months[month] ? p.rev : undefined,
+  );
+  if (replay) return replay;
   if (p.rev !== c.rev) throw new Refusal("conflict");
   if (closed.includes(month)) throw new Refusal("closed");
   if (c.action === "goal") {

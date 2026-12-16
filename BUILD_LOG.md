@@ -175,3 +175,7 @@ Run npm run rehearse for an isolated local December. A $20 purchase reduces the 
 The disposable launcher uses loopback TLS, a generated credential and a private PostgreSQL socket. It discards synthetic data on normal shutdown. Owner locking rejects duplicate or unequal counterpart links and independent amount changes on matched payments. Automatic matching and unlinking remain outside this rehearsal.
 
 Local npm run verify passed 75 tests. Chrome exercised two sessions, stale edit rejection, undo, keyboard, reload, goals, paired repayment, logout and 48 layout combinations. Browser evidence is separate from CI. Physical devices, full accessibility review and independent sign-off remain open. Synthetic only. Independent review pending.
+
+## 2026-12-16 · fix(ledger): reserve owner operation keys across financial routes
+
+Serialize route claims with the owner lock. Preserve prior receipts, cancellation and already-open month replay. Ten focused tests and types passed. Local synthetic verification only. Independent review pending.
