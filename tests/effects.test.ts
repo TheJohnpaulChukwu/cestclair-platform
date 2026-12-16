@@ -21,7 +21,10 @@ test(
           ...extra,
         });
       const purchase = await add("purchase", 10000, "card");
-      await add("refund", 1500, "card", { related: purchase.id });
+      await add("refund", 1500, "card", {
+        related: purchase.id,
+        relatedRev: purchase.rev,
+      });
       await add("repayment", 5000, "chequing", { payment: "independent" });
       await add("contribution", 20000, "chequing");
       await add("transfer", 3000, "savings");
@@ -43,7 +46,7 @@ test(
         add("income", 200, "card", { pending: true }),
       ).rejects.toThrow();
       await expect(
-        add("refund", 100, "card", { related: randomUUID() }),
+        add("refund", 100, "card", { related: randomUUID(), relatedRev: 1 }),
       ).rejects.toThrow();
       const p = await add("purchase", 8000, "card", { pending: true });
       const edit = await l.write({

@@ -223,3 +223,7 @@ Keep omitted amounts distinct from zero. Validate release IDs against prior allo
 ## 2026-12-16 · docs(engineering): require durable checks after financial conflicts
 
 Document explicit choices and a transferable regression recipe. Documentation checks passed. Both prior repayment receipts replayed without a new effect in a disposable upgrade check. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(ledger): validate the reviewed purchase revision on linked refunds
+
+Reject stale or incomplete purchase references inside the owner transaction after receipt lookup. Thirteen focused service tests and type checks passed, including correction order, rollback and recovery. Standalone refunds remain supported. Local synthetic verification only. Independent review pending.

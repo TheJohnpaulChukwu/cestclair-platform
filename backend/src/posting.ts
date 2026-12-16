@@ -117,19 +117,20 @@ export async function post(
         );
         if (!match.rowCount) throw new Refusal("conflict");
       }
-    } else if (c.payment || c.relatedRev) {
+    } else if (c.payment) {
       throw new Refusal("invalid");
-    } else if (
-      c.related &&
-      (c.kind !== "refund" ||
-        !(
-          await db.query(
-            "select id from ledger.events where owner=$1 and id=$2 and kind='purchase'",
-            [owner, c.related],
-          )
-        ).rowCount)
-    )
+    } else if (c.related) {
+      // Bind the reviewed purchase under the same owner lock as its edits.
+      // Exact historical retries have already returned above.
+      if (c.kind !== "refund" || !c.relatedRev) throw new Refusal("invalid");
+      const purchase = await db.query(
+        "select 1 from ledger.events where owner=$1 and id=$2 and kind='purchase' and rev=$3",
+        [owner, c.related, c.relatedRev],
+      );
+      if (!purchase.rowCount) throw new Refusal("conflict");
+    } else if (c.relatedRev) {
       throw new Refusal("invalid");
+    }
     id = randomUUID();
     category = c.category;
     month = c.date.slice(0, 7);
