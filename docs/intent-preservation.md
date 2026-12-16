@@ -42,3 +42,7 @@ List each referenced record, the version the user saw, what may change it and th
 ## Effective dates and first use
 
 Test the same operation from another reporting period. Compare stable IDs, unassigned state, revisions and downstream forecasts after a rename, retirement and same-label replacement. Require an explicit action for a different identity. Include unchanged Save, whitespace and case-only changes. Race initialization against the first write and a default change, then reverse the order. Opening a screen must never be the sole path that protects an effective snapshot.
+
+## Separate editing from consent
+
+After a conflict, keep the unresolved choice in the draft independently of its text. Typing, pasting, clearing, editing and reversing an edit can change a suggestion. Only an explicit resolution action can accept the new identity. Test the case where a perfectly valid request would carry the wrong user decision. Check that no second request leaves the browser before resolution, then verify the exact chosen ID and one persisted effect after a lost reply.

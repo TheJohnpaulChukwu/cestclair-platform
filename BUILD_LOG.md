@@ -239,3 +239,7 @@ Validate reviewed month, allowance ID or null and plan revision under the owner 
 ## 2026-12-16 · fix(workspace): preserve reviewed categories across dates and conflicts
 
 Use the draft date for suggestions and consent. Keep unchanged and normalized labels inert. Expose deliberate replacement, retry a failed open on refresh and resume after busy navigation. Eight focused browser journeys passed. Documentation and type checks passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): require explicit category review after a draft conflict
+
+Keep unresolved category decisions separate from draft text. Eight new Chrome cases failed before the change and passed after it, covering purchases, refunds, typed reversals, explicit choices and receipt recovery. Rechecked paste input and date reversal. Type, lint and documentation checks passed. Local synthetic verification only. Independent review pending.

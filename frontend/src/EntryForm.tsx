@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { allowanceId, current } from "../../shared/contracts/plans";
 import { kinds, type View } from "../../shared/contracts/manual";
 import { amount, money } from "./amount";
@@ -15,6 +16,7 @@ export type EntryDraft = {
   category: string;
   selected: string | null;
   reviewed: string;
+  needsReview: boolean;
   value: string;
 };
 export function blankEntry(month: string): EntryDraft {
@@ -28,6 +30,7 @@ export function blankEntry(month: string): EntryDraft {
     category: "",
     selected: null,
     reviewed: "",
+    needsReview: false,
     value: "",
   };
 }
@@ -72,9 +75,25 @@ export function EntryForm({
   const reviewed = JSON.stringify(pair) ?? "";
   const resolve = (name: string) => (pair ? allowanceId(pair, name) : null);
   const destination = resolve(category);
+  // Once a conflict is visible, keep it with the month draft. Typing proposes
+  // a destination but only a review button can replace the reviewed identity.
   const changed =
-    !!category &&
-    (draft.selected !== destination || draft.reviewed !== reviewed);
+    draft.needsReview ||
+    (!!category &&
+      !!pair &&
+      (draft.selected !== destination || draft.reviewed !== reviewed));
+  useEffect(() => {
+    if (changed && !draft.needsReview) update({ needsReview: true });
+  }, [changed, draft.needsReview, update]);
+  function confirmCategory(name: string) {
+    if (!pair || !name.trim()) return;
+    update({
+      category: name,
+      selected: resolve(name),
+      reviewed,
+      needsReview: false,
+    });
+  }
   const previous = pair?.budget.lines.find(
     (line) => line.id === draft.selected,
   );
@@ -251,8 +270,9 @@ export function EntryForm({
           onChange={(e) =>
             update({
               category: e.target.value,
-              selected: resolve(e.target.value),
-              reviewed,
+              ...(changed
+                ? { needsReview: true }
+                : { selected: resolve(e.target.value), reviewed }),
             })
           }
         />
@@ -294,20 +314,15 @@ export function EntryForm({
           {previous && previous.id !== destination && (
             <button
               type="button"
-              onClick={() =>
-                update({
-                  category: previous.name,
-                  selected: previous.id,
-                  reviewed,
-                })
-              }
+              onClick={() => confirmCategory(previous.name)}
             >
               Keep {previous.name}
             </button>
           )}{" "}
           <button
             type="button"
-            onClick={() => update({ selected: destination, reviewed })}
+            disabled={!pair || !category.trim()}
+            onClick={() => confirmCategory(target?.name ?? category.trim())}
           >
             {target
               ? "Use " + target.name + " · " + money(target.cents)

@@ -866,6 +866,15 @@ const planReply = (p) =>
   p.waitForResponse(
     (r) => r.url().endsWith("/plans") && r.request().method() === "POST",
   );
+async function replaceGroceries(b) {
+  await click(b, "Refresh");
+  await click(b, "Budget");
+  await click(b, "Adjust budget this month");
+  await click(b, "Add line");
+  await b.locator('.editor input[value="Groceries"]').fill("Market");
+  await b.locator(".editor .line input").nth(12).fill("Groceries");
+  await approveLines(b);
+}
 for (const refresh of [true, false])
   journey(
     "effective category survives cross-month " +
@@ -878,13 +887,7 @@ for (const refresh of [true, false])
       await add(p, "Cross", "100");
       await field(p, "category").fill("Groceries");
       await field(p, "date").fill("2026-12-04");
-      await click(b, "Refresh");
-      await click(b, "Budget");
-      await click(b, "Adjust budget this month");
-      await click(b, "Add line");
-      await b.locator('.editor input[value="Groceries"]').fill("Market");
-      await b.locator(".editor .line input").nth(12).fill("Groceries");
-      await approveLines(b);
+      await replaceGroceries(b);
       const before = await snapshot(b);
       if (refresh) await click(p, "Refresh");
       else {
@@ -907,6 +910,10 @@ for (const refresh of [true, false])
       );
       assert.deepEqual(await snapshot(b), before);
       await field(p, "category").fill("Market");
+      assert.ok(
+        await p.getByRole("button", { name: "Add entry" }).isDisabled(),
+      );
+      await p.getByRole("button", { name: /^Use Market/ }).click();
       await submit(p);
       await p.getByText("Saved", { exact: true }).first().waitFor();
       await p.reload();
@@ -1067,3 +1074,174 @@ journey(
     );
   },
 );
+
+for (const [kind, cross, refresh, choice, expected] of [
+  ["purchase", false, false, "Keep Market", 1200],
+  ["purchase", false, true, "Use Groceries", 1100],
+  ["purchase", true, false, "Use Transit", 1200],
+  ["purchase", true, true, "Keep unassigned", 1100],
+  ["refund", false, false, "Keep Market", 1200],
+  ["refund", false, true, "Use Groceries", 1200],
+  ["refund", true, false, "Keep unassigned", 1200],
+  ["refund", true, true, "Use Transit", 1200],
+])
+  journey(
+    "draft conflict stays blocked through text reversal · " +
+      kind +
+      " " +
+      choice +
+      " " +
+      (refresh ? "refresh" : "retry"),
+    async (p, open) => {
+      const b = await open();
+      if (cross) {
+        const opened = planReply(p);
+        await changeMonth(p, january);
+        await opened;
+      }
+      await add(p, "Review test", "100");
+      await field(p, "kind").selectOption(kind);
+      const input = field(p, "category");
+      await input.fill("Groceries");
+      await field(p, "date").fill("2026-12-04");
+      await replaceGroceries(b);
+      const before = await snapshot(b);
+      const writes = [];
+      p.on("request", (r) => {
+        if (r.method() === "POST" && r.url().endsWith("/transactions"))
+          writes.push(r.postDataJSON());
+      });
+      if (refresh) await click(p, "Refresh");
+      else {
+        const reply = p.waitForResponse(
+          (r) =>
+            r.request().method() === "POST" &&
+            r.url().endsWith("/transactions"),
+        );
+        await submit(p);
+        assert.equal((await reply).status(), 409);
+      }
+      const keep = p.getByRole("button", { name: "Keep Market" });
+      await keep.waitFor();
+      const blocked = async () => {
+        const disabled = await p
+          .getByRole("button", { name: "Add entry" })
+          .isDisabled();
+        await input.press("Enter");
+        await p.locator(".add").evaluate((f) => f.requestSubmit());
+        assert.ok(
+          disabled,
+          "category text did not explicitly resolve the conflict",
+        );
+        assert.ok(await keep.isVisible());
+        assert.equal(writes.length, refresh ? 0 : 1);
+      };
+      await input.press("End");
+      await input.press("Space");
+      await input.press("Backspace");
+      assert.equal(await input.inputValue(), "Groceries");
+      await blocked();
+      for (const value of [
+        " Groceries",
+        "Groceries ",
+        "GROCERIES",
+        "Groceriesx",
+        "Groceries",
+        "",
+      ]) {
+        await input.fill(value);
+        await blocked();
+      }
+      // Simulate a paste input event without touching the system clipboard.
+      await input.evaluate((el) => {
+        const setter = Object.getOwnPropertyDescriptor(
+          globalThis.HTMLInputElement.prototype,
+          "value",
+        ).set;
+        setter.call(el, "Groceries");
+        el.dispatchEvent(
+          new globalThis.InputEvent("input", {
+            bubbles: true,
+            inputType: "insertFromPaste",
+            data: "Groceries",
+          }),
+        );
+      });
+      assert.equal(await input.inputValue(), "Groceries");
+      await blocked();
+      if (cross) {
+        // The old plan still exists in January. Moving the date back to it
+        // must not quietly release a previously contested decision.
+        await field(p, "date").fill("2027-01-04");
+        assert.ok(
+          await p.getByRole("button", { name: "Add entry" }).isDisabled(),
+        );
+        await field(p, "date").fill("2026-12-04");
+      }
+      await input.press("End");
+      await input.press("x");
+      await input.press("Backspace");
+      await field(p, "merchant").fill("Review test edited");
+      await click(p, "Refresh");
+      await click(p, "Overview");
+      await click(p, "Transactions");
+      if (cross) {
+        await changeMonth(p, december);
+        await changeMonth(p, january);
+      }
+      await blocked();
+      if (choice === "Use Transit") await input.fill("Transit");
+      if (choice === "Keep unassigned") await input.fill("Books");
+      await blocked();
+      await b.reload();
+      await b.locator(".vista").waitFor();
+      assert.deepEqual(await snapshot(b), before);
+      await p.getByRole("button", { name: new RegExp("^" + choice) }).click();
+      await p.route("**/api/v1/transactions", async (r) => {
+        if (r.request().method() !== "POST") return r.continue();
+        const reply = await r.fetch();
+        assert.equal(reply.status(), 200);
+        const replay = await r.fetch();
+        assert.deepEqual(await replay.json(), await reply.json());
+        await r.abort();
+      });
+      await submit(p);
+      await p
+        .getByText("Saved entry recovered.", { exact: true })
+        .first()
+        .waitFor();
+      await submit(p);
+      await p.reload();
+      await p.locator(".vista").waitFor();
+      const v = await snapshot(p),
+        lines = before.plans.months[december].budget.lines;
+      assert.deepEqual(v, await snapshot(b));
+      assert.equal(writes.length, refresh ? 1 : 2);
+      const name =
+        choice === "Keep unassigned" ? "Books" : choice.split(" ")[1];
+      const saved = v.rows.filter((r) => r.merchant === "Review test edited");
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].category, name);
+      assert.equal(
+        saved[0].categoryId,
+        lines.find((l) => l.name === name)?.id ?? null,
+      );
+      assert.deepEqual(
+        [v.l, v.r, v.total],
+        [before.l + 1, before.r + 1, kind === "refund" ? 226000 : 246000],
+      );
+      assert.equal(
+        await p
+          .locator("summary")
+          .filter({ hasText: "Forecast surplus" })
+          .locator("strong")
+          .textContent(),
+        "$" + expected.toLocaleString("en-CA") + ".00",
+      );
+      if (choice === "Keep Market")
+        assert.match(
+          await p.locator("body").innerText(),
+          kind === "refund" ? /Market · \$280\.00/ : /Market · \$480\.00/,
+        );
+    },
+  );
