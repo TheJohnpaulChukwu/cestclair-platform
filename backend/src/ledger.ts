@@ -26,6 +26,7 @@ const knownCodes = new Set([
   "busy",
   "closed",
   "conflict",
+  "paired",
   "range",
   "unknown",
   "rolled-back",

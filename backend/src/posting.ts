@@ -182,7 +182,7 @@ export async function post(
         )
       ).rowCount
     )
-      throw new Refusal("conflict");
+      throw new Refusal("paired");
     const allocated =
       (await readPlans(db, owner)).assignments?.[id]?.parts.reduce(
         (sum, x) => sum + x.cents,

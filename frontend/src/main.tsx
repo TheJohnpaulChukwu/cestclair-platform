@@ -13,7 +13,10 @@ import "./workspace.css";
 import { money, amount } from "./amount";
 import { Settings } from "./Plans";
 class Failure extends Error {
-  constructor(public status: number) {
+  constructor(
+    public status: number,
+    public paired = false,
+  ) {
     super(String(status));
   }
 }
@@ -33,7 +36,16 @@ export async function api<T>(
         }
       : {}),
   });
-  if (!response.ok) throw new Failure(response.status);
+  if (!response.ok) {
+    const error: unknown = await response.json().catch(() => null);
+    throw new Failure(
+      response.status,
+      !!error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "paired",
+    );
+  }
   return response.status === 204 ? (undefined as T) : response.json();
 }
 const logoutKey = "cc.signout";
@@ -97,7 +109,11 @@ function Workspace() {
       if (e.status === 401) {
         clear();
         note("Please sign in.");
-      } else if (e.status === 409)
+      } else if (e.paired)
+        note(
+          "Matched repayment amounts are locked together. Neither entry changed. Check both records. Paired correction is unavailable in this version.",
+        );
+      else if (e.status === 409)
         note("This entry changed. Check the latest version before editing.");
       else if (e.status === 429)
         note("Please wait a minute before trying again.");
@@ -299,6 +315,17 @@ function Workspace() {
       void configure({ action: "open" });
   }, [month, plans?.rev]);
   const budget = plans ? current(plans, month).budget.lines : [];
+  const selectionLost =
+    kind === "repayment" &&
+    !!draft.related &&
+    view?.rows.some(
+      (r) => r.kind === "repayment" && r.related === draft.related,
+    );
+  const selectedCategory = (value: string) =>
+    budget.find((l) => l.name.toLowerCase() === value.trim().toLowerCase())
+      ?.id ?? "";
+  const categoryChanged =
+    !!draft.category && draft.selected !== selectedCategory(draft.category);
   const label = (r: View["rows"][number]) =>
     budget.find((line) => line.id === r.categoryId)?.name ?? r.category;
   function investigate(id: string) {
@@ -449,6 +476,10 @@ function Workspace() {
                       new FormData(form).forEach((v, k) => {
                         values[k] = String(v);
                       });
+                      values.selected =
+                        values.category === draft.category
+                          ? (draft.selected ?? "")
+                          : selectedCategory(values.category ?? "");
                       if (values.kind !== kind) {
                         delete values.pending;
                         delete values.related;
@@ -458,6 +489,7 @@ function Workspace() {
                     }}
                     onSubmit={async (e) => {
                       e.preventDefault();
+                      if (selectionLost || categoryChanged) return;
                       const f = e.currentTarget,
                         d = new FormData(f);
                       try {
@@ -519,8 +551,20 @@ function Workspace() {
                         <select
                           key={kind}
                           name="related"
-                          defaultValue={draft.related}
+                          value={draft.related ?? ""}
+                          onChange={(e) => {
+                            const related = e.target.value;
+                            setEntries((all) => ({
+                              ...all,
+                              [month]: { ...draft, related },
+                            }));
+                          }}
                         >
+                          {selectionLost && (
+                            <option value={draft.related} disabled>
+                              Already matched
+                            </option>
+                          )}
                           <option value="">Unlinked</option>
                           {view.rows
                             .filter((x) =>
@@ -578,7 +622,40 @@ function Workspace() {
                         placeholder="0.00"
                       />
                     </label>
-                    <button className="primary">Add entry</button>
+                    {selectionLost && (
+                      <p role="alert">
+                        Another entry already matched this payment. Check the
+                        ledger before selecting a different payment. Choose
+                        Unlinked only for a separate payment.
+                      </p>
+                    )}
+                    {categoryChanged && (
+                      <p role="alert">
+                        This category changed. Check the current allowances.{" "}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEntries((all) => ({
+                              ...all,
+                              [month]: {
+                                ...draft,
+                                selected: selectedCategory(
+                                  draft.category ?? "",
+                                ),
+                              },
+                            }))
+                          }
+                        >
+                          Use current category
+                        </button>
+                      </p>
+                    )}
+                    <button
+                      disabled={!!selectionLost || categoryChanged}
+                      className="primary"
+                    >
+                      Add entry
+                    </button>
                   </form>
                 </fieldset>
                 <input

@@ -191,3 +191,7 @@ Lock sibling tabs, serialize reauthentication and retry pending sign-out on retu
 ## 2026-12-16 · fix(workspace): reconcile submitted intents and preserve contested drafts
 
 Tie completion to its originating form. Retain month drafts in memory and pin category and correction revisions. Five browser cases and two revision tests passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(payments): keep contested links explicit and explain paired amount locks
+
+Reject unilateral amount edits with a specific reason and keep a contested repayment selected until the user decides. Four service and two browser tests passed. Local synthetic verification only. Independent review pending.

@@ -71,6 +71,7 @@ export function access(app: FastifyInstance, ctx: Access) {
         invalid: 422,
         range: 422,
         conflict: 409,
+        paired: 409,
         closed: 409,
         denied: 403,
         missing: 404,

@@ -117,3 +117,43 @@ test(
     }),
   30000,
 );
+test.each(["card", "chequing"])(
+  "protect both amounts with %s first",
+  (first) =>
+    isolated(async (_, connect) => {
+      const l = new Ledger(connect(), principal);
+      const add = (account: string, related?: string) =>
+        l.write({
+          key: randomUUID(),
+          kind: "repayment",
+          merchant: "Example",
+          category: "Cards",
+          cents: 20000,
+          date: "2026-12-10",
+          action: "add",
+          account,
+          related,
+          currency: "CAD",
+        });
+      const a = await add(first),
+        b = await add(first === "card" ? "chequing" : "card", a.id);
+      for (const t of [a, b])
+        await expect(
+          l.write({
+            key: randomUUID(),
+            action: "edit",
+            id: t.id,
+            rev: t.rev,
+            reason: "Wrong amount",
+            cents: 19900,
+          }),
+        ).rejects.toThrow("paired");
+      const v = await l.read();
+      expect(v.debtChange).toBe(-20000);
+      expect(v.rows.map((x) => [x.cents, x.rev, x.history.length])).toEqual([
+        [20000, 1, 1],
+        [20000, 1, 1],
+      ]);
+    }),
+  30000,
+);
