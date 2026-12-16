@@ -127,3 +127,11 @@ Recover a committed dinner by operation ID after a lost response. Integrate the 
 A second migration adds lookup indexes and preserves seeded v1 rows. Owner-bound database roles, revision checks and immutable receipts protect retries. No served ledger routes yet.
 
 Local npm run verify passed 68 tests including upgrade, foreign receipt denial, concurrent modifications and rollback. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.2 · feat(auth): bind device sessions to the authenticated workspace
+
+Sign in separately on two devices and revoke one session without logging out the other.
+
+Adds owner-scoped login and session tables, scrypt password validation, hashed session IDs, strict origin checks, rate limits, no-store responses and secure cookies. Trial expiry is 30 minutes idle or seven days absolute. No credentials or network listener bundled.
+
+Local npm run verify passed 69 tests including simultaneous sessions, invalid login, revocation, stale cookies and foreign origin. Private network and hardware validation remain separate. Synthetic only. Independent review pending.
