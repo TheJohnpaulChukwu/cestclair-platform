@@ -1,3 +1,4 @@
+import { current } from "../../shared/contracts/plans";
 import { Goals, Overview } from "./Overview";
 import { kinds } from "../../shared/contracts/manual";
 import { createRoot } from "react-dom/client";
@@ -43,7 +44,16 @@ function Workspace() {
     () => localStorage.getItem(logoutKey) === "pending",
   );
   const [page, go] = useState("Overview");
-  const [kind, choose] = useState<string>("purchase");
+  const [entries, setEntries] = useState<
+    Record<string, Record<string, string>>
+  >({});
+  const [edits, setEdits] = useState<
+    Record<string, { label: string; rev: number; plan: number }>
+  >({});
+  const [investigation, inspect] = useState(0);
+  const intent = useRef<{ key: string; done: () => void } | null>(null);
+  const [reset, bump] = useState(0);
+
   const [dark, theme] = useState(false),
     [view, setView] = useState<View>(),
     [msg, note] = useState(""),
@@ -52,12 +62,32 @@ function Workspace() {
     [month, period] = useState("2026-12"),
     [active, select] = useState(""),
     [pending, setPending] = useState(localStorage.getItem(keyName));
+  const draft = entries[month] ?? {};
+  const kind = draft.kind ?? "purchase";
+  function discard(id: string) {
+    setEdits((previous) => {
+      const next = { ...previous };
+      delete next[id];
+      return next;
+    });
+  }
+  function clearEntry() {
+    setEntries((previous) => {
+      const next = { ...previous };
+      delete next[month];
+      return next;
+    });
+    bump((v) => v + 1);
+  }
   const writing = useRef(false);
   const generation = useRef(0),
     dialog = useRef<HTMLDialogElement>(null);
   function clear() {
     generation.current++;
     setView(undefined);
+    setEntries({});
+    setEdits({});
+    intent.current = null;
     find("");
     select("");
     dialog.current?.close();
@@ -111,15 +141,27 @@ function Workspace() {
       const data = await api<View>("transactions");
       if (g !== generation.current || blocked()) return;
       setView((old) => (old ? display(old, data) : data));
-      const k = localStorage.getItem(keyName);
+      const k = intent.current?.key ?? localStorage.getItem(keyName);
       if (k && !writing.current) {
         try {
-          const result = await api<{ committed: boolean }>(
-            "operations/" + encodeURIComponent(k) + "/resolve",
-            {},
-          );
-          if (g === generation.current && localStorage.getItem(keyName) === k) {
-            localStorage.removeItem(keyName);
+          await navigator.locks.request(keyName, async () => {
+            if (
+              g !== generation.current ||
+              blocked() ||
+              (intent.current?.key !== k && localStorage.getItem(keyName) !== k)
+            )
+              return;
+            const result = await api<{ committed: boolean }>(
+              "operations/" + encodeURIComponent(k) + "/resolve",
+              {},
+            );
+            if (g !== generation.current || blocked()) return;
+            if (intent.current?.key === k) {
+              if (result.committed) intent.current.done();
+              intent.current = null;
+            }
+            if (localStorage.getItem(keyName) === k)
+              localStorage.removeItem(keyName);
             setPending(null);
             note(
               result.committed
@@ -127,7 +169,7 @@ function Workspace() {
                 : "The entry was not saved. You can submit again.",
             );
             void refresh();
-          }
+          });
         } catch {
           if (g === generation.current)
             note("Save unconfirmed. Refresh to check the receipt.");
@@ -173,38 +215,49 @@ function Workspace() {
       window.removeEventListener("pagehide", clear);
     };
   }, [!!view]);
-  async function save(data: object) {
-    if (busy || localStorage.getItem(keyName)) return;
-    lock(true);
+  async function save(
+    data: object,
+    done: () => void = () => dialog.current?.close(),
+  ) {
+    if (busy || writing.current || pending || blocked()) return;
+    const g = generation.current;
     writing.current = true;
-    let unknown = false;
-    const key = crypto.randomUUID();
-    localStorage.setItem(keyName, key);
-    setPending(key);
+    lock(true);
+    note("Saving…");
     try {
-      await api("transactions", { ...data, key });
-      note("Saved");
-      dialog.current?.close();
-      return true;
-    } catch (e) {
-      if (!(e instanceof Failure) || e.status >= 500) {
-        unknown = true;
-        note("Save unconfirmed. Refresh to check the receipt.");
-        return false;
-      }
-      fail(e);
-    } finally {
-      lock(false);
-      if (localStorage.getItem(keyName) === key) {
-        writing.current = false;
-        if (!unknown) {
-          localStorage.removeItem(keyName);
-          setPending(null);
+      await navigator.locks.request(keyName, async () => {
+        if (g !== generation.current || blocked()) return;
+        if (localStorage.getItem(keyName)) {
+          note("Check the previous receipt before submitting again.");
+          return;
         }
-        await refresh();
-      }
+        const key = crypto.randomUUID();
+        intent.current = { key, done };
+        localStorage.setItem(keyName, key);
+        setPending(key);
+        try {
+          await api("transactions", { ...data, key });
+          if (g === generation.current && !blocked()) {
+            done();
+            note("Saved");
+          }
+        } catch (e) {
+          if (!(e instanceof Failure) || e.status >= 500) {
+            if (g === generation.current)
+              note("Save unconfirmed. Refresh to check the receipt.");
+            return;
+          }
+          if (g === generation.current) fail(e);
+        }
+        intent.current = null;
+        localStorage.removeItem(keyName);
+        setPending(null);
+      });
+    } finally {
+      writing.current = false;
+      if (g === generation.current) await refresh();
+      lock(false);
     }
-    return false;
   }
   const plans = view?.plans;
   async function configure(data: object) {
@@ -245,12 +298,22 @@ function Workspace() {
     )
       void configure({ action: "open" });
   }, [month, plans?.rev]);
+  const budget = plans ? current(plans, month).budget.lines : [];
+  const label = (r: View["rows"][number]) =>
+    budget.find((line) => line.id === r.categoryId)?.name ?? r.category;
+  function investigate(id: string) {
+    const target = view?.rows.find((r) => r.id === id);
+    if (!target) return;
+    inspect(target.rev);
+    select(id);
+    dialog.current?.showModal();
+  }
   const monthly = view?.rows.filter((r) => r.date.startsWith(month)) ?? [];
   const rows =
     view?.rows.filter(
       (r) =>
         r.date.startsWith(month) &&
-        (r.merchant + " " + r.category)
+        (r.merchant + " " + label(r))
           .toLowerCase()
           .includes(search.toLowerCase()),
     ) ?? [];
@@ -351,10 +414,7 @@ function Workspace() {
                 month={month}
                 rows={monthly}
                 submit={configure}
-                inspect={(id) => {
-                  select(id);
-                  dialog.current?.showModal();
-                }}
+                inspect={investigate}
               />
             ) : plans && page === "Goals" ? (
               <fieldset disabled={busy}>
@@ -382,15 +442,30 @@ function Workspace() {
                 <fieldset disabled={busy || !!pending}>
                   <form
                     className="add"
+                    key={month + ":" + reset}
+                    onChange={(e) => {
+                      const form = e.currentTarget;
+                      const values: Record<string, string> = {};
+                      new FormData(form).forEach((v, k) => {
+                        values[k] = String(v);
+                      });
+                      if (values.kind !== kind) {
+                        delete values.pending;
+                        delete values.related;
+                      }
+                      setEntries((all) => ({ ...all, [month]: values }));
+                      note("");
+                    }}
                     onSubmit={async (e) => {
                       e.preventDefault();
                       const f = e.currentTarget,
                         d = new FormData(f);
                       try {
-                        if (
-                          await save({
+                        await save(
+                          {
                             action: "add",
                             currency: "CAD",
+                            planRev: plans?.rev,
                             kind,
                             account: d.get("account"),
                             pending: d.has("pending"),
@@ -401,9 +476,9 @@ function Workspace() {
                             date: d.get("date"),
                             category: d.get("category") || kind,
                             cents: amount(String(d.get("amount"))),
-                          })
-                        )
-                          f.reset();
+                          },
+                          clearEntry,
+                        );
                       } catch (err) {
                         fail(err);
                       }
@@ -411,10 +486,7 @@ function Workspace() {
                   >
                     <label>
                       Type
-                      <select
-                        value={kind}
-                        onChange={(e) => choose(e.target.value)}
-                      >
+                      <select name="kind" defaultValue={kind}>
                         {kinds.map((k) => (
                           <option key={k}>{k}</option>
                         ))}
@@ -422,7 +494,7 @@ function Workspace() {
                     </label>
                     <label>
                       Account
-                      <select name="account">
+                      <select name="account" defaultValue={draft.account}>
                         <option>unknown</option>
                         <option>chequing</option>
                         <option>savings</option>
@@ -432,7 +504,11 @@ function Workspace() {
                     {kind === "purchase" && (
                       <label>
                         Pending
-                        <input type="checkbox" name="pending" />
+                        <input
+                          type="checkbox"
+                          name="pending"
+                          defaultChecked={!!draft.pending}
+                        />
                       </label>
                     )}
                     {(kind === "refund" || kind === "repayment") && (
@@ -440,7 +516,11 @@ function Workspace() {
                         {kind === "refund"
                           ? "Purchase"
                           : "Same payment on other account"}
-                        <select name="related">
+                        <select
+                          key={kind}
+                          name="related"
+                          defaultValue={draft.related}
+                        >
                           <option value="">Unlinked</option>
                           {view.rows
                             .filter((x) =>
@@ -465,19 +545,26 @@ function Workspace() {
                         key={month}
                         type="date"
                         name="date"
-                        defaultValue={month + "-01"}
+                        defaultValue={draft.date ?? month + "-01"}
                         required
                       />
                     </label>
                     <label>
                       Merchant
-                      <input required maxLength={160} name="merchant" />
+                      <input
+                        required
+                        maxLength={160}
+                        name="merchant"
+                        defaultValue={draft.merchant}
+                      />
                     </label>
                     <label>
                       Category
                       <input
                         required={kind === "purchase" || kind === "refund"}
                         name="category"
+                        list="allowances"
+                        defaultValue={draft.category}
                         maxLength={160}
                       />
                     </label>
@@ -487,6 +574,7 @@ function Workspace() {
                         required
                         name="amount"
                         inputMode="decimal"
+                        defaultValue={draft.amount}
                         placeholder="0.00"
                       />
                     </label>
@@ -499,50 +587,89 @@ function Workspace() {
                   value={search}
                   onChange={(e) => find(e.target.value)}
                 />
+                <datalist id="allowances">
+                  {budget.map((l) => (
+                    <option value={l.name} key={l.id} />
+                  ))}
+                </datalist>
                 {!rows.length && <p>No matching entries for this month.</p>}
-                {rows.map((r) => (
-                  <article key={r.id}>
-                    <button
-                      className="detail"
-                      onClick={() => {
-                        select(r.id);
-                        dialog.current?.showModal();
-                      }}
-                    >
-                      {r.merchant}
-                      <small>
-                        {r.date} · {r.kind}
-                        {r.kind === "repayment" && r.related
-                          ? " · matched counterpart"
-                          : ""}
-                        {r.pending ? " · pending" : ""} · Details
-                      </small>
-                    </button>
-                    <form
-                      key={r.rev}
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void save({
-                          action: "edit",
-                          id: r.id,
-                          rev: r.rev,
-                          category: new FormData(e.currentTarget).get(
-                            "category",
-                          ),
-                        });
-                      }}
-                    >
-                      <input
-                        aria-label={"Category for " + r.merchant}
-                        name="category"
-                        required
-                        defaultValue={r.category}
-                      />
-                      <button disabled={busy || !!pending}>Save</button>
-                    </form>
-                    <strong>{money(r.cents)}</strong>
-                  </article>
-                ))}
+                {rows.map((r) => {
+                  const edit = edits[r.id],
+                    plan = plans?.rev ?? 0;
+                  const conflict =
+                    edit && (edit.rev !== r.rev || edit.plan !== plan);
+                  const revise = (value: string) => {
+                    setEdits((all) => ({
+                      ...all,
+                      [r.id]: { label: value, rev: r.rev, plan },
+                    }));
+                    note("");
+                  };
+                  return (
+                    <article key={r.id}>
+                      <button
+                        className="detail"
+                        onClick={() => investigate(r.id)}
+                      >
+                        {r.merchant}
+                        <small>
+                          {r.date} · {r.kind}
+                          {r.kind === "repayment" && r.related
+                            ? " · matched counterpart"
+                            : ""}
+                          {r.pending ? " · pending" : ""} · Details
+                        </small>
+                      </button>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!conflict)
+                            void save(
+                              {
+                                action: "edit",
+                                id: r.id,
+                                rev: r.rev,
+                                category: edit?.label ?? label(r),
+                                planRev: plan,
+                              },
+                              () => discard(r.id),
+                            );
+                        }}
+                      >
+                        <input
+                          aria-label={"Category for " + r.merchant}
+                          name="category"
+                          required
+                          list="allowances"
+                          disabled={busy || !!pending || !!conflict}
+                          value={edit?.label ?? label(r)}
+                          onChange={(e) => revise(e.target.value)}
+                        />
+                        <button disabled={busy || !!pending || !!conflict}>
+                          Save
+                        </button>
+                      </form>
+                      {conflict && (
+                        <div role="alert">
+                          Server · {label(r)} · {money(r.cents)}. Your draft ·{" "}
+                          {edit.label}
+                          <button onClick={() => revise(edit.label)}>
+                            Keep my draft
+                          </button>
+                          <button
+                            onClick={() => {
+                              discard(r.id);
+                              note("");
+                            }}
+                          >
+                            Use server value
+                          </button>
+                        </div>
+                      )}
+                      <strong>{money(r.cents)}</strong>
+                    </article>
+                  );
+                })}
               </>
             )}
             <dialog ref={dialog} aria-label="Entry history">
@@ -551,13 +678,14 @@ function Workspace() {
                   <button onClick={() => dialog.current?.close()}>Close</button>
                   <h2>{row.merchant}</h2>
                   <p>
-                    {row.account} · {row.posted ?? row.date} · {row.category} ·{" "}
+                    {row.account} · {row.posted ?? row.date} · {label(row)} ·{" "}
                     {money(row.cents)}
                   </p>
                   <form
-                    key={row.rev}
+                    key={row.id + ":" + investigation}
                     onSubmit={(e) => {
                       e.preventDefault();
+                      if (row.rev !== investigation) return;
                       const d = new FormData(e.currentTarget);
                       try {
                         void save({
@@ -608,7 +736,17 @@ function Workspace() {
                       Reason
                       <input name="reason" required />
                     </label>
-                    <button disabled={busy || !!pending} className="primary">
+                    {row.rev !== investigation && (
+                      <p role="alert">
+                        This entry changed during editing. Your draft is
+                        retained here. Close and reopen to review the saved
+                        version.
+                      </p>
+                    )}
+                    <button
+                      disabled={busy || !!pending || row.rev !== investigation}
+                      className="primary"
+                    >
                       Confirm
                     </button>
                   </form>

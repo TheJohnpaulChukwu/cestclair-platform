@@ -48,3 +48,23 @@ test(
     }),
   30000,
 );
+test(
+  "a stale category selection cannot bind to a renamed line",
+  () =>
+    isolated(async (_, connect) => {
+      const l = new Ledger(connect(), principal);
+      await seed(l);
+      const r = (await l.read()).rows[0]!;
+      await expect(
+        l.write({
+          key: id(),
+          action: "edit",
+          category: "Home",
+          rev: r.rev,
+          id: r.id,
+          planRev: 0,
+        }),
+      ).rejects.toThrow("conflict");
+    }),
+  30000,
+);

@@ -191,7 +191,10 @@ export async function post(
     if (allocated > cents) throw new Refusal("invalid");
   }
   if (c.action === "add" || (c.action === "edit" && c.category !== undefined)) {
-    const plan = current(await readPlans(db, owner), month);
+    const config = await readPlans(db, owner);
+    if (c.planRev !== undefined && config.rev !== c.planRev)
+      throw new Refusal("conflict");
+    const plan = current(config, month);
     categoryId =
       plan.budget.lines.find(
         (line) => line.name.toLowerCase() === category.toLowerCase(),

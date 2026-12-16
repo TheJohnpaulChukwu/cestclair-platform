@@ -187,3 +187,7 @@ Retain category references on edits and undo. Recheck ledger, dependency and pla
 ## 2026-12-16 · fix(session): complete pending sign-out before workspace refresh
 
 Lock sibling tabs, serialize reauthentication and retry pending sign-out on return. Three browser checks passed, including a fresh browser process. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): reconcile submitted intents and preserve contested drafts
+
+Tie completion to its originating form. Retain month drafts in memory and pin category and correction revisions. Five browser cases and two revision tests passed. Local synthetic verification only. Independent review pending.
