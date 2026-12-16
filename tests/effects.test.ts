@@ -1,0 +1,79 @@
+import { test, expect } from "vitest";
+import { randomUUID } from "node:crypto";
+import { Ledger } from "../backend/src/ledger.js";
+import { isolated, principal } from "./manual-fixture.js";
+test(
+  "spending, debt, income and goal funding stay independent",
+  () =>
+    isolated(async (_, connect) => {
+      const l = new Ledger(connect(), principal);
+      const add = (kind: string, cents: number, account: string, extra = {}) =>
+        l.write({
+          action: "add",
+          key: randomUUID(),
+          currency: "CAD",
+          date: "2026-12-31",
+          merchant: "Example",
+          category: "Dining",
+          kind,
+          account,
+          cents,
+          ...extra,
+        });
+      const purchase = await add("purchase", 10000, "card");
+      await add("refund", 1500, "card", { related: purchase.id });
+      await add("repayment", 5000, "chequing");
+      await add("contribution", 20000, "chequing");
+      await add("transfer", 3000, "savings");
+      expect(await l.read()).toMatchObject({
+        total: 8500,
+        debtChange: 3500,
+        savings: 20000,
+      });
+      await add("withdrawal", 3000, "savings");
+      await add("income", 500000, "chequing");
+      await add("purchase", 1200, "unknown");
+      expect(await l.read()).toMatchObject({
+        total: 9700,
+        debtChange: 3500,
+        savings: 17000,
+        income: 500000,
+      });
+      await expect(
+        add("income", 200, "card", { pending: true }),
+      ).rejects.toThrow();
+      await expect(
+        add("refund", 100, "card", { related: randomUUID() }),
+      ).rejects.toThrow();
+      const p = await add("purchase", 8000, "card", { pending: true });
+      const edit = await l.write({
+        action: "edit",
+        reason: "Statement",
+        id: p.id,
+        key: randomUUID(),
+        rev: 1,
+        cents: 8200,
+        posted: "2027-01-02",
+      });
+      expect((await l.read()).rows.find((r) => r.id === p.id)).toMatchObject({
+        date: "2026-12-31",
+        posted: "2027-01-02",
+        pending: false,
+        cents: 8200,
+      });
+      await l.write({
+        action: "undo",
+        id: p.id,
+        key: randomUUID(),
+        rev: 2,
+        operation: edit.key,
+        reason: "Wrong match",
+      });
+      expect((await l.read()).rows.find((r) => r.id === p.id)).toMatchObject({
+        pending: true,
+        cents: 8000,
+        posted: null,
+      });
+    }),
+  30000,
+);

@@ -1,3 +1,12 @@
+export const kinds = [
+  "purchase",
+  "refund",
+  "income",
+  "repayment",
+  "transfer",
+  "contribution",
+  "withdrawal",
+] as const;
 import { z } from "zod";
 
 const positive = z.int().positive();
@@ -16,6 +25,10 @@ export const command = z.discriminatedUnion("action", [
     date: z.iso.date().refine((s) => !s.startsWith("0000")),
     currency: z.literal("CAD"),
     merchant: text,
+    kind: z.enum(kinds).optional(),
+    account: z.enum(["unknown", "chequing", "card", "savings"]).optional(),
+    pending: z.boolean().optional(),
+    related: z.uuid().optional(),
     category: text,
     cents: positive,
   }),
@@ -25,6 +38,7 @@ export const command = z.discriminatedUnion("action", [
     reason: text.optional(),
     category: text.optional(),
     cents: positive.optional(),
+    posted: z.iso.date().optional(),
   }),
   z.strictObject({
     ...existing,
@@ -45,10 +59,18 @@ export type View = {
   l: number;
   r: number;
   total: number;
+  income: number;
+  debtChange: number;
+  savings: number;
   rows: {
     id: string;
     date: string;
     merchant: string;
+    kind: (typeof kinds)[number];
+    account: string;
+    posted: string | null;
+    pending: boolean;
+    related: string | null;
     category: string;
     history: {
       operation: string;
@@ -66,4 +88,24 @@ export type View = {
 // Only full snapshots replace the visible totals. Receipts are historical.
 export function display(current: View, incoming: View) {
   return incoming.l < current.l || incoming.r < current.r ? current : incoming;
+}
+
+export function totals(
+  rows: Pick<View["rows"][number], "cents" | "kind" | "account">[],
+) {
+  let total = 0,
+    income = 0,
+    debtChange = 0,
+    savings = 0;
+  for (const { kind, cents, account } of rows) {
+    const expense =
+      kind === "purchase" ? cents : kind === "refund" ? -cents : 0;
+    total += expense;
+    if (kind === "income") income += cents;
+    if (kind === "contribution") savings += cents;
+    if (kind === "withdrawal") savings -= cents;
+    if (kind === "repayment") debtChange -= cents;
+    else if (account === "card") debtChange += expense;
+  }
+  return { total, income, debtChange, savings };
 }

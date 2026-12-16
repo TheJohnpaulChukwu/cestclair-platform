@@ -143,3 +143,11 @@ Sign in, record a purchase and correct its category inline. Inspect revisions an
 Append category history and cancelled operation keys. Resolve uncertain writes under the owner lock before another submission. Persist only the opaque pending ID in the browser. Session probes preserve idle expiry.
 
 Local npm run verify passed 70 tests. API integration covers two sessions, stale edit, forged owner, recovery and late submissions. Browser rehearsal follows in V1.7. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.4 · feat(ledger): separate spending, transfers and settlement effects
+
+A $100 card charge with a $15 refund and $50 repayment yields $85 spending and $35 attributable debt change. Record a transfer as one manual event. Settle a pending charge without moving its purchase month.
+
+Adds owner-bound source and refund references, typed effects and reversible settlement fields. The manual ledger assumes explicit decisions. Counterpart matching, multiple source observations and coverage verification belong to ingestion.
+
+Local npm run verify passed 71 tests including the example, savings flows, a rejected missing purchase and cross-year settlement with undo. Synthetic only. Independent review pending.

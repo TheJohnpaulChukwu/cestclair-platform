@@ -1,3 +1,4 @@
+import { totals } from "../../shared/contracts/manual.js";
 import { createHash, randomUUID } from "node:crypto";
 import type pg from "pg";
 import type { Command, Receipt, View } from "../../shared/contracts/manual.js";
@@ -33,13 +34,18 @@ export async function snapshot(
   const { l, r } = await state(db, owner, false);
   await afterVersion?.();
   const result = await db.query(
-    "select id,effective::text as date,merchant,category,cents,rev,(select json_agg(json_build_object('operation',operation,'action',action,'rev',a.rev,'reason',reason,'cents',a.cents,'category',new_category) order by a.rev desc) from ledger.audit a where a.owner=e.owner and a.event=e.id) history from ledger.events e where owner=$1 order by effective,id",
+    "select id,effective::text as date,merchant,kind,account,pending,posted::text,related,category,cents,rev,(select json_agg(json_build_object('operation',operation,'action',action,'rev',a.rev,'reason',reason,'cents',a.cents,'category',new_category) order by a.rev desc) from ledger.audit a where a.owner=e.owner and a.event=e.id) history from ledger.events e where owner=$1 order by effective,id",
     [owner],
   );
   const rows = result.rows.map((item) => ({
     id: item.id,
     date: item.date,
     merchant: item.merchant,
+    kind: item.kind,
+    account: item.account,
+    pending: item.pending,
+    related: item.related,
+    posted: item.posted,
     category: item.category,
     history: item.history ?? [],
     rev: safe(item.rev),
@@ -49,7 +55,7 @@ export async function snapshot(
     l,
     r,
     rows,
-    total: safe(rows.reduce((sum, row) => sum + BigInt(row.cents), 0n)),
+    ...totals(rows),
   };
 }
 
@@ -82,11 +88,29 @@ export async function post(
     ).rowCount
   )
     throw new Refusal("conflict");
+  let pending: boolean,
+    wasPending = false,
+    prior: string | null = null,
+    posted: string | null = null;
   let id: string, month: string, cents: number, rev: number;
   let category: string,
     oldCategory: string | null = null;
   let previous: number | null = null;
   if (c.action === "add") {
+    pending = c.pending ?? false;
+    if (pending && c.kind && c.kind !== "purchase")
+      throw new Refusal("invalid");
+    if (
+      c.related &&
+      (c.kind !== "refund" ||
+        !(
+          await db.query(
+            "select id from ledger.events where owner=$1 and id=$2 and kind='purchase'",
+            [owner, c.related],
+          )
+        ).rowCount)
+    )
+      throw new Refusal("invalid");
     id = randomUUID();
     category = c.category;
     month = c.date.slice(0, 7);
@@ -96,7 +120,7 @@ export async function post(
     id = c.id;
     const event = (
       await db.query(
-        "select rev,cents,category,effective::text as day from ledger.events where owner=$1 and id=$2",
+        "select rev,cents,category,pending,posted::text,effective::text as day from ledger.events where owner=$1 and id=$2",
         [owner, id],
       )
     ).rows[0];
@@ -104,6 +128,8 @@ export async function post(
     if (safe(event.rev) !== c.rev) throw new Refusal("conflict");
     month = event.day.slice(0, 7);
     previous = safe(event.cents);
+    wasPending = pending = event.pending;
+    prior = posted = event.posted;
     rev = safe(BigInt(event.rev) + 1n);
     oldCategory = event.category;
     if (c.action === "edit") {
@@ -112,30 +138,54 @@ export async function post(
         (c.cents === undefined && !c.category)
       )
         throw new Refusal("invalid");
+      if (c.posted) {
+        if (
+          !pending ||
+          !c.reason ||
+          c.posted < event.day ||
+          basis.closed.includes(c.posted.slice(0, 7))
+        )
+          throw new Refusal("invalid");
+        pending = false;
+        posted = c.posted;
+      }
       category = c.category ?? event.category;
       cents = c.cents ?? previous;
     } else {
       const source = (
         await db.query(
-          "select previous,old_category from ledger.audit where owner=$1 and event=$2 and operation=$3 and rev=$4 and action='edit'",
+          "select previous,old_category,was_pending,prior_posted::text from ledger.audit where owner=$1 and event=$2 and operation=$3 and rev=$4 and action='edit'",
           [owner, id, c.operation, c.rev],
         )
       ).rows[0];
       if (!source) throw new Refusal("conflict");
       cents = safe(source.previous);
+      pending = source.was_pending ?? false;
+      posted = source.prior_posted;
       category = source.old_category ?? event.category;
     }
   }
   if (basis.closed.includes(month)) throw new Refusal("closed");
   if (c.action === "add") {
     await db.query(
-      "insert into ledger.events(owner,id,effective,merchant,category,cents,rev) values($1,$2,$3,$4,$5,$6,1)",
-      [owner, id, c.date, c.merchant, c.category, cents],
+      "insert into ledger.events(owner,id,effective,merchant,category,cents,rev,kind,account,pending,related) values($1,$2,$3,$4,$5,$6,1,$7,$8,$9,$10)",
+      [
+        owner,
+        id,
+        c.date,
+        c.merchant,
+        c.category,
+        cents,
+        c.kind ?? "purchase",
+        c.account ?? "unknown",
+        pending,
+        c.related,
+      ],
     );
   } else {
     await db.query(
-      "update ledger.events set cents=$3,rev=$4,category=$5 where owner=$1 and id=$2",
-      [owner, id, cents, rev, category],
+      "update ledger.events set cents=$3,rev=$4,category=$5,pending=$6,posted=$7 where owner=$1 and id=$2",
+      [owner, id, cents, rev, category, pending, posted],
     );
   }
   const sum = await db.query(
@@ -156,8 +206,8 @@ export async function post(
     r: safe(updated.rows[0].r),
   };
   await db.query(
-    `insert into ledger.audit(owner,actor,operation,event,rev,action,previous,cents,reason,affected_month,compensates,old_category,new_category)
- values($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    `insert into ledger.audit(owner,actor,operation,event,rev,action,previous,cents,reason,affected_month,compensates,old_category,new_category,was_pending,prior_posted,posted_on)
+ values($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
     [
       owner,
       c.key,
@@ -171,6 +221,9 @@ export async function post(
       c.action === "undo" ? c.operation : null,
       oldCategory,
       category,
+      wasPending,
+      prior,
+      posted,
     ],
   );
   await db.query(

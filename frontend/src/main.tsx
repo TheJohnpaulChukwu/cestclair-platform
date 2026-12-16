@@ -1,3 +1,4 @@
+import { kinds } from "../../shared/contracts/manual";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
 import type { View } from "../../shared/contracts/manual";
@@ -43,6 +44,7 @@ export async function api<T>(
 }
 const keyName = "cc.operation";
 function Workspace() {
+  const [kind, choose] = useState<string>("purchase");
   const [dark, theme] = useState(false),
     [view, setView] = useState<View>(),
     [msg, note] = useState(""),
@@ -258,9 +260,15 @@ function Workspace() {
                       await save({
                         action: "add",
                         currency: "CAD",
+                        kind,
+                        account: d.get("account"),
+                        pending: d.has("pending"),
+                        ...(d.get("related")
+                          ? { related: d.get("related") }
+                          : {}),
                         merchant: d.get("merchant"),
                         date: d.get("date"),
-                        category: d.get("category"),
+                        category: d.get("category") || kind,
                         cents: amount(String(d.get("amount"))),
                       })
                     )
@@ -270,6 +278,44 @@ function Workspace() {
                   }
                 }}
               >
+                <label>
+                  Type
+                  <select value={kind} onChange={(e) => choose(e.target.value)}>
+                    {kinds.map((k) => (
+                      <option key={k}>{k}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Account
+                  <select name="account">
+                    <option>unknown</option>
+                    <option>chequing</option>
+                    <option>savings</option>
+                    <option>card</option>
+                  </select>
+                </label>
+                {kind === "purchase" && (
+                  <label>
+                    Pending
+                    <input type="checkbox" name="pending" />
+                  </label>
+                )}
+                {kind === "refund" && (
+                  <label>
+                    Purchase
+                    <select name="related">
+                      <option value="">Unlinked</option>
+                      {view.rows
+                        .filter((x) => x.kind === "purchase")
+                        .map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.date} · {x.merchant} {money(x.cents)}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
                 <label>
                   Date
                   <input
@@ -286,7 +332,11 @@ function Workspace() {
                 </label>
                 <label>
                   Category
-                  <input required name="category" maxLength={160} />
+                  <input
+                    required={kind === "purchase" || kind === "refund"}
+                    name="category"
+                    maxLength={160}
+                  />
                 </label>
                 <label>
                   CAD
@@ -317,7 +367,10 @@ function Workspace() {
                   }}
                 >
                   {r.merchant}
-                  <small>{r.date} · Details</small>
+                  <small>
+                    {r.date} · {r.kind}
+                    {r.pending ? " · pending" : ""} · Details
+                  </small>
                 </button>
                 <form
                   key={r.rev}
@@ -348,7 +401,8 @@ function Workspace() {
                   <button onClick={() => dialog.current?.close()}>Close</button>
                   <h2>{row.merchant}</h2>
                   <p>
-                    {row.date} · {row.category} · {money(row.cents)}
+                    {row.account} · {row.posted ?? row.date} · {row.category} ·{" "}
+                    {money(row.cents)}
                   </p>
                   <form
                     key={row.rev}
@@ -367,6 +421,9 @@ function Workspace() {
                               }
                             : {
                                 action: "edit",
+                                ...(d.get("posted")
+                                  ? { posted: d.get("posted") }
+                                  : {}),
                                 cents: amount(String(d.get("amount"))),
                               }),
                         });
@@ -391,6 +448,12 @@ function Workspace() {
                         defaultValue={(row.cents / 100).toFixed(2)}
                       />
                     </label>
+                    {row.pending && (
+                      <label>
+                        Settlement date (optional)
+                        <input type="date" name="posted" min={row.date} />
+                      </label>
+                    )}
                     <label>
                       Reason
                       <input name="reason" required />
