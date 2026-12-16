@@ -219,3 +219,7 @@ Use controlled per-month fields with an explicit relationship decision. Block st
 ## 2026-12-16 · fix(goals): require explicit release of existing allocations
 
 Keep omitted amounts distinct from zero. Validate release IDs against prior allocations and block archived changes until restoration. Three service tests, two browser cases and types passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · docs(engineering): require durable checks after financial conflicts
+
+Document explicit choices and a transferable regression recipe. Documentation checks passed. Both prior repayment receipts replayed without a new effect in a disposable upgrade check. Local synthetic verification only. Independent review pending.

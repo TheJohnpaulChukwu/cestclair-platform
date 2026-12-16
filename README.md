@@ -44,3 +44,9 @@ With development dependencies installed, run `./node_modules/.bin/vite frontend 
 Upgrade the synthetic schema explicitly before using this client. Version 8 reserves operation identifiers per owner across routes. Historical overlaps preserve their original receipts and require separate review. Version 9 attaches unambiguous monthly category references. Ambiguous and unmapped rows remain unbudgeted. Review them in Transactions and explicitly save the appropriate current category. Existing audit labels are retained.
 
 A new allowance approval or savings split requires the ledger and dependency versions `basis.l` and `basis.r` from the displayed snapshot alongside the plan revision. A conflict requires a fresh review. Post the original request unchanged to replay a receipt. Re-read totals after confirmation. Drafts are in-memory only. Use a consistent HTTPS origin with browser storage and Web Locks available.
+
+### Explicit decisions in the synthetic workspace
+
+For a new repayment, choose **Separate payment** only for a distinct payment. To record the other side, select the existing observation. Cancel a contested selection before choosing again. New add commands require either `payment: "independent"` with no link or `payment: "counterpart"` with `related` and `relatedRev`. Existing receipts remain replayable.
+
+To release an active savings allocation, enter zero. A replacement must identify removed goals in `release`. Archived allocations stay protected. See the [engineering playbook](docs/intent-preservation.md).
