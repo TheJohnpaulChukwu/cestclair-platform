@@ -227,3 +227,7 @@ Document explicit choices and a transferable regression recipe. Documentation ch
 ## 2026-12-16 · fix(ledger): validate the reviewed purchase revision on linked refunds
 
 Reject stale or incomplete purchase references inside the owner transaction after receipt lookup. Thirteen focused service tests and type checks passed, including correction order, rollback and recovery. Standalone refunds remain supported. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): submit the selected refund purchase revision
+
+Retain the reviewed revision on submit and require reselection after a stale link. Five targeted Chrome journeys passed, including refresh, keyboard, navigation and recovery. Extend the playbook to both serialization orders and missing references. Local synthetic verification only. Independent review pending.

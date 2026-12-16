@@ -737,3 +737,119 @@ journey(
     assert.equal(after.l, v.l);
   },
 );
+
+for (const refreshFirst of [false, true])
+  journey(
+    "linked refund with " +
+      (refreshFirst ? "refresh" : "stale keyboard submission") +
+      " requires renewed consent",
+    async (p, open) => {
+      const b = await open();
+      const original = (await snapshot(p)).rows.find(
+        (r) => r.merchant === "Juniper Table",
+      );
+      await add(p, "Return", "150");
+      await field(p, "kind").selectOption("refund");
+      await field(p, "account").selectOption("card");
+      await field(p, "date").fill("2026-12-10");
+      await field(p, "related").selectOption(original.id);
+      await click(p, "Overview");
+      await click(p, "Transactions");
+      await click(b, "Transactions");
+      await b.getByRole("button", { name: /Juniper Table/ }).click();
+      await b.locator("dialog [name=amount]").fill("125");
+      await b.locator("dialog [name=reason]").fill("receipt");
+      await click(b, "Confirm");
+      await b.getByText("Saved", { exact: true }).first().waitFor();
+      const before = await snapshot(b);
+      assert.deepEqual(
+        [before.l, before.r, before.total, before.debtChange],
+        [12, 17, 233500, 30500],
+      );
+      const posts = [];
+      p.on("request", (r) => {
+        if (r.method() === "POST" && r.url().endsWith("/transactions"))
+          posts.push(r.postDataJSON());
+      });
+      if (refreshFirst) await click(p, "Refresh");
+      else {
+        const reply = p.waitForResponse(
+          (r) =>
+            r.request().method() === "POST" &&
+            r.url().endsWith("/transactions"),
+        );
+        await field(p, "amount").press("Enter");
+        const status = (await reply).status();
+        await b.reload();
+        await b.locator(".vista").waitFor();
+        const saved = await snapshot(b);
+        console.info(
+          "refund attempt",
+          status,
+          saved.l,
+          saved.r,
+          saved.total,
+          saved.debtChange,
+        );
+        assert.equal(status, 409);
+        assert.equal(posts[0].relatedRev, original.rev);
+      }
+      const alert = p
+        .locator(".add [role=alert]")
+        .filter({ hasText: /record changed/i });
+      await alert.waitFor();
+      assert.equal(await field(p, "amount").inputValue(), "150");
+      assert.equal(await field(p, "merchant").inputValue(), "Return");
+      await field(p, "merchant").fill("Return edited");
+      await click(p, "Refresh");
+      await click(p, "Overview");
+      await click(p, "Transactions");
+      assert.deepEqual(await snapshot(b), before);
+      const opened = p.waitForResponse(
+        (r) => r.url().endsWith("/plans") && r.request().method() === "POST",
+      );
+      await p.getByLabel("Month", { exact: true }).fill("2027-01");
+      assert.equal((await opened).status(), 200);
+      const january = await snapshot(b);
+      assert.deepEqual(january.rows, before.rows);
+      assert.equal(january.r, before.r + 1);
+      await p.getByLabel("Month", { exact: true }).fill("2026-12");
+      await alert.waitFor();
+      assert.equal(await field(p, "related").inputValue(), original.id);
+      assert.equal(await field(p, "merchant").inputValue(), "Return edited");
+      assert.ok(
+        await p.getByRole("button", { name: "Add entry" }).isDisabled(),
+      );
+      await field(p, "amount").press("Enter");
+      await p.locator(".add").evaluate((f) => f.requestSubmit());
+      assert.deepEqual(await snapshot(b), january);
+      assert.equal(posts.length, refreshFirst ? 0 : 1);
+      await click(p, "Cancel selection");
+      await field(p, "related").selectOption(original.id);
+      await p.route("**/api/v1/transactions", async (r) => {
+        if (r.request().method() !== "POST") return r.continue();
+        assert.equal((await r.fetch()).status(), 200);
+        await r.abort();
+      });
+      await submit(p);
+      await p
+        .getByText("Saved entry recovered.", { exact: true })
+        .first()
+        .waitFor();
+      await submit(p);
+      await p.reload();
+      await p.locator(".vista").waitFor();
+      const final = await snapshot(p);
+      assert.deepEqual(final, await snapshot(b));
+      assert.deepEqual(
+        [final.l, final.r, final.total, final.debtChange],
+        [13, 19, 218500, 15500],
+      );
+      assert.equal(
+        final.rows.filter((r) => r.related === original.id).length,
+        1,
+      );
+      assert.equal(posts.length, refreshFirst ? 1 : 2);
+      assert.equal(posts.at(-1).relatedRev, original.rev + 1);
+    },
+  );

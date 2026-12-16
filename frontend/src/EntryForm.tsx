@@ -94,10 +94,10 @@ export function EntryForm({
             date,
             category: category || kind,
             cents,
-            ...(selected ? { related: selected.id } : {}),
-            ...(repayment && selected
-              ? { payment: "counterpart", relatedRev: selected.rev }
+            ...(selected
+              ? { related: selected.id, relatedRev: selected.rev }
               : {}),
+            ...(repayment && selected ? { payment: "counterpart" } : {}),
             ...(repayment && link.type === "independent"
               ? { payment: "independent" }
               : {}),

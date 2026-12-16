@@ -34,3 +34,7 @@ Run service tests and real browser journeys in the repository verification comma
 ## Copy into another project's AGENTS.md
 
 > For consequential writes, follow the intent-preservation playbook. Before fixing a conflict, reproduce it through the next user action and a durable read. Test cancellation, retry and legitimate independent actions. Include persisted effects and audit counts in the regression gate. Document the limits of verification.
+
+## Check every mutable dependency
+
+List each referenced record, the version the user saw, what may change it and the point that validates it under lock. In two sessions, change the dependency between selection and submission. Test both with and without refresh, including a change that leaves the displayed amount identical. Check missing versions independently from stale ones. Exercise both commit orders, compare durable state immediately after rejection and isolate deliberate side effects of later navigation. Replay an old receipt after changing the dependency again.

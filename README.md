@@ -50,3 +50,5 @@ A new allowance approval or savings split requires the ledger and dependency ver
 For a new repayment, choose **Separate payment** only for a distinct payment. To record the other side, select the existing observation. Cancel a contested selection before choosing again. New add commands require either `payment: "independent"` with no link or `payment: "counterpart"` with `related` and `relatedRev`. Existing receipts remain replayable.
 
 To release an active savings allocation, enter zero. A replacement must identify removed goals in `release`. Archived allocations stay protected. See the [engineering playbook](docs/intent-preservation.md).
+
+A new linked refund must send the purchase ID in `related` and its reviewed revision in `relatedRev`. If the purchase changes, keep the draft, cancel the selection and review the current purchase before reselecting. A standalone refund omits both fields. This check does not limit refund amounts.
