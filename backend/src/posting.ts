@@ -1,6 +1,6 @@
-import { current } from "../../shared/contracts/plans.js";
+import { allowanceId, current } from "../../shared/contracts/plans.js";
 import { claim } from "./operations.js";
-import { readPlans } from "./plans.js";
+import { appendPlan, readPlans } from "./plans.js";
 import { totals } from "../../shared/contracts/manual.js";
 import { createHash, randomUUID } from "node:crypto";
 import type pg from "pg";
@@ -205,17 +205,47 @@ export async function post(
       ) ?? 0;
     if (allocated > cents) throw new Refusal("invalid");
   }
+  if (basis.closed.includes(month)) throw new Refusal("closed");
   if (c.action === "add" || (c.action === "edit" && c.category !== undefined)) {
     const config = await readPlans(db, owner);
-    if (c.planRev !== undefined && config.rev !== c.planRev)
+    const eligible = config.defaults.some((d) => d.month <= month);
+    const planned = !!config.months[month] || eligible;
+    if (c.planRev !== undefined && c.planRev !== config.rev)
       throw new Refusal("conflict");
-    const plan = current(config, month);
-    categoryId =
-      plan.budget.lines.find(
-        (line) => line.name.toLowerCase() === category.toLowerCase(),
-      )?.id ?? null;
+    const supplied =
+      c.planRev !== undefined ||
+      c.planMonth !== undefined ||
+      c.categoryId !== undefined;
+    if (planned || supplied) {
+      if (
+        c.planRev === undefined ||
+        c.planMonth === undefined ||
+        c.categoryId === undefined
+      )
+        throw new Refusal("invalid");
+      const pair = current(config, month);
+      if (c.planMonth !== month || allowanceId(pair, category) !== c.categoryId)
+        throw new Refusal("conflict");
+      categoryId = c.categoryId;
+      if (eligible && !config.months[month]) {
+        config.months[month] = pair;
+        await appendPlan(
+          db,
+          owner,
+          config,
+          c.key,
+          JSON.stringify({ firstUse: month, posting: intent }),
+        );
+      }
+    } else categoryId = null;
+  } else if (
+    c.action === "edit" &&
+    (c.categoryId !== undefined ||
+      c.planMonth !== undefined ||
+      c.planRev !== undefined)
+  ) {
+    throw new Refusal("invalid");
   }
-  if (basis.closed.includes(month)) throw new Refusal("closed");
   if (c.action === "add") {
     await db.query(
       "insert into ledger.events(owner,id,effective,merchant,category,cents,rev,kind,account,pending,related,category_id) values($1,$2,$3,$4,$5,$6,1,$7,$8,$9,$10,$11)",

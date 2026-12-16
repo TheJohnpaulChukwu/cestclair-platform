@@ -94,6 +94,13 @@ export function current(p: Plans, month: string): Pair {
   }
   return p.months[month] ?? { budget: pick("budget"), income: pick("income") };
 }
+export function allowanceId(plan: Pair, name: string) {
+  return (
+    plan.budget.lines.find(
+      (line) => line.name.toLowerCase() === name.trim().toLowerCase(),
+    )?.id ?? null
+  );
+}
 export type Entry = {
   kind: string;
   category: string;

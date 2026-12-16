@@ -4,7 +4,7 @@ import { Ledger } from "../backend/src/ledger.js";
 import { isolated, principal, other } from "./manual-fixture.js";
 import { seed } from "./seed.js";
 
-const refund = () => ({
+const refund = (categoryId: string | null) => ({
   action: "add",
   key: id(),
   kind: "refund",
@@ -13,6 +13,9 @@ const refund = () => ({
   date: "2026-12-10",
   currency: "CAD",
   category: "Dining",
+  categoryId,
+  planMonth: "2026-12",
+  planRev: 5,
   cents: 15000,
 });
 test.each([12500, 14999])(
@@ -25,7 +28,11 @@ test.each([12500, 14999])(
       const row = (await a.read()).rows.find(
         (r) => r.merchant === "Juniper Table",
       )!;
-      const command = { ...refund(), related: row.id, relatedRev: row.rev };
+      const command = {
+        ...refund(row.categoryId),
+        related: row.id,
+        relatedRev: row.rev,
+      };
       await b.write({
         action: "edit",
         id: row.id,
@@ -65,12 +72,12 @@ test.each([12500, 14999])(
         debtChange: 18000 + cents,
       });
       await expect(a.write(command)).rejects.toThrow("conflict");
-      await expect(a.write({ ...refund(), related: row.id })).rejects.toThrow(
-        "invalid",
-      );
-      await expect(a.write({ ...refund(), relatedRev: 1 })).rejects.toThrow(
-        "invalid",
-      );
+      await expect(
+        a.write({ ...refund(row.categoryId), related: row.id }),
+      ).rejects.toThrow("invalid");
+      await expect(
+        a.write({ ...refund(row.categoryId), relatedRev: 1 }),
+      ).rejects.toThrow("invalid");
       await expect(
         a.write({
           ...command,
@@ -96,6 +103,9 @@ test.each([12500, 14999])(
         rev: 2,
         key: id(),
         category: "Lunch",
+        planMonth: "2026-12",
+        planRev: 5,
+        categoryId: null,
       });
       const saved = await durable();
       expect(await b.write(accepted)).toEqual(receipt);
@@ -103,7 +113,7 @@ test.each([12500, 14999])(
         "conflict",
       );
       expect(await durable()).toEqual(saved);
-      const standalone = refund();
+      const standalone = refund(row.categoryId);
       const posted = await a.write(standalone);
       expect(await b.write(standalone)).toEqual(posted);
       expect(
@@ -122,13 +132,20 @@ test.each([true, false])(
       const row = (await normal.read()).rows.find(
         (r) => r.merchant === "Juniper Table",
       )!;
-      const link = { ...refund(), related: row.id, relatedRev: row.rev };
+      const link = {
+        ...refund(row.categoryId),
+        related: row.id,
+        relatedRev: row.rev,
+      };
       const edit = {
         action: "edit",
         key: id(),
         id: row.id,
         rev: row.rev,
         category: "Lunch",
+        planMonth: "2026-12",
+        planRev: 5,
+        categoryId: null,
       };
       const entered = latch(),
         release = latch();
@@ -171,7 +188,11 @@ test(
       await seed(ledger);
       const before = await ledger.read(),
         row = before.rows.find((r) => r.merchant === "Juniper Table")!;
-      const c = { ...refund(), related: row.id, relatedRev: row.rev };
+      const c = {
+        ...refund(row.categoryId),
+        related: row.id,
+        relatedRev: row.rev,
+      };
       async function interrupt() {
         throw Error("interrupted");
       }

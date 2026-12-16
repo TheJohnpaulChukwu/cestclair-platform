@@ -47,6 +47,7 @@ export async function seed(l: Ledger) {
       archived: false,
     },
   });
+  const lines = (await l.read()).plans!.months[month]!.budget.lines;
   for (const [day, merchant, kind, category, dollars] of [
     ["01", "Cedar Studio", "income", "Salary", 2400],
     ["01", "Lakeview Suites", "purchase", "Home", 1600],
@@ -67,6 +68,9 @@ export async function seed(l: Ledger) {
       kind,
       ...(kind === "repayment" ? { payment: "independent" } : {}),
       category,
+      planRev: rev,
+      planMonth: month,
+      categoryId: lines.find((line) => line.name === category)?.id ?? null,
       cents: dollars * 100,
       currency: "CAD",
       action: "add",

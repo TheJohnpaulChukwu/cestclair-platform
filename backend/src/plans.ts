@@ -142,6 +142,20 @@ export async function savePlan(
       }
     }
   }
+  await appendPlan(db, owner, p, key, intent);
+  await db.query("update ledger.owners set r=r+1 where owner=$1", [owner]);
+  return { rev: p.rev };
+}
+
+// A first-use snapshot shares the posting key and its single workspace increment.
+// Its tagged intent cannot replay as a standalone plan command.
+export async function appendPlan(
+  db: pg.PoolClient,
+  owner: string,
+  p: Plans,
+  key: string,
+  intent: string,
+) {
   p.rev++;
   await db.query("insert into ledger.plans values($1,$2,$3,$4,$5)", [
     owner,
@@ -150,6 +164,4 @@ export async function savePlan(
     intent,
     p,
   ]);
-  await db.query("update ledger.owners set r=r+1 where owner=$1", [owner]);
-  return { rev: p.rev };
 }

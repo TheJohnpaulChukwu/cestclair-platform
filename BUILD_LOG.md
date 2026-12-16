@@ -231,3 +231,7 @@ Reject stale or incomplete purchase references inside the owner transaction afte
 ## 2026-12-16 · fix(workspace): submit the selected refund purchase revision
 
 Retain the reviewed revision on submit and require reselection after a stale link. Five targeted Chrome journeys passed, including refresh, keyboard, navigation and recovery. Extend the playbook to both serialization orders and missing references. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(ledger): bind category identity and snapshot the effective month atomically
+
+Validate reviewed month, allowance ID or null and plan revision under the owner lock. First use shares one posting operation with the snapshot. Thirteen focused cases passed including serialized orders, partial defaults, replay and rollback. Existing synthetic callers carry the new fields. Local synthetic verification only. Independent review pending.

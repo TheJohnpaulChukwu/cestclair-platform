@@ -18,6 +18,15 @@ const text = z
   .regex(/^[^\p{Cc}]+$/u);
 const base = { key: z.uuid() };
 const existing = { ...base, id: z.uuid(), rev: positive, reason: text };
+// Optional on the wire for historical replay and installations without a plan.
+const attribution = {
+  planRev: z.int().nonnegative().optional(),
+  planMonth: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[012])$/)
+    .optional(),
+  categoryId: z.uuid().nullable().optional(),
+};
 export const command = z.discriminatedUnion("action", [
   z.strictObject({
     ...base,
@@ -32,7 +41,7 @@ export const command = z.discriminatedUnion("action", [
     // Older receipts must still parse. New writes require an explicit decision after replay lookup.
     payment: z.enum(["independent", "counterpart"]).optional(),
     relatedRev: positive.optional(),
-    planRev: z.int().nonnegative().optional(),
+    ...attribution,
     category: text,
     cents: positive,
   }),
@@ -40,7 +49,7 @@ export const command = z.discriminatedUnion("action", [
     ...existing,
     action: z.literal("edit"),
     reason: text.optional(),
-    planRev: z.int().nonnegative().optional(),
+    ...attribution,
     category: text.optional(),
     cents: positive.optional(),
     posted: z.iso.date().optional(),

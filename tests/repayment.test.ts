@@ -94,6 +94,9 @@ test(
         original = before.rows.find((r) => r.kind === "repayment")!;
       const mate = {
         ...payment("card"),
+        planRev: before.plans!.rev,
+        planMonth: "2026-12",
+        categoryId: null,
         payment: "counterpart",
         related: original.id,
         relatedRev: original.rev,
@@ -104,6 +107,9 @@ test(
         id: original.id,
         rev: original.rev,
         category: "Changed",
+        planRev: before.plans!.rev,
+        planMonth: "2026-12",
+        categoryId: null,
       });
       const changed = await l.read();
       await expect(l.write(mate)).rejects.toThrow("conflict");

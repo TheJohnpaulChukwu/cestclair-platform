@@ -40,6 +40,9 @@ test(
         action: "edit",
         rev: 1,
         category: "Groceries",
+        planMonth: month,
+        planRev: v.plans!.rev + 1,
+        categoryId: pair.budget.lines.at(-1)!.id,
       });
       expect(await total()).toBe(42000);
       await l.write({
