@@ -14,6 +14,14 @@
 
 <!-- Identify the invariant most likely to break, how to challenge it, known limitations and rollback implications. -->
 
+### Design and documentation
+
+<!-- For code changes cite affected symbols, one product guarantee and the test protecting it. Explain inapplicable checks. For prose-only changes replace this checklist with a brief scope note. -->
+
+- [ ] Class and method TSDoc explains responsibility, technical behavior and product consequences.
+- [ ] OOP and SOLID reviewed for state ownership, responsibility, extension, substitution, interface size and dependency direction.
+- [ ] DRY and KISS reviewed for a single authoritative rule and the simplest safe implementation.
+
 ## Scope and trying it
 
 <!-- Give reproducible synthetic steps and expected outcomes, deferred work and deployment status. Link to reviewer-accessible guidance with full URLs. Include safe implemented UI images for visual changes or state capture limitations. Label prototype references. -->

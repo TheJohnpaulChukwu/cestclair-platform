@@ -249,3 +249,7 @@ Keep unresolved category decisions separate from draft text. Eight new Chrome ca
 Added a mandatory contributor standard and PR template for small reviewable changes, test-first evidence, code clarity, real integration dependencies and failure recovery. Linked the existing intent-preservation playbook. No runtime, schema, CI, dependency or frozen baseline changes.
 
 Documentation-only self-review against the repository scripts and coverage configuration. Formatting, documentation integrity, link and whitespace checks passed. No behavior tests or independent acceptance claimed.
+
+## TypeScript documentation and design review · 16 December 2026
+
+Clarified mandatory class and method contracts, added a ledger recovery example, and made OOP, SOLID, DRY and KISS explicit review checks. Documentation only. Manual review remains necessary. Formatting, links, baseline integrity and diff checks passed.

@@ -29,9 +29,65 @@ For a behavior-preserving refactor, establish characterization tests first and c
 - Prefer pure functions, plain data and composition. A class must own a cohesive responsibility such as a resource lifecycle or save queue. Introduce interfaces at real boundaries. Avoid generic repository hierarchies, speculative providers, global service locators and an interface per helper. Share financial rules and authorization checks. Accept harmless duplication when abstraction obscures intent.
 - Keep UI, use cases, domain and adapters separate. UI renders results and collects decisions. Domain logic must run without React, a browser, a database or a model. Wire dependencies at startup. Inject clocks, schedulers and external adapters when behavior depends on them. Keep server modules and privileged configuration out of browser and shared imports.
 - Keep strict TypeScript, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. Treat external data as unknown until parsed. Validate input and output at trust boundaries, including database values, files and model results. Keep transport, persistence and view types distinct when their meanings differ. Use explicit union states and narrowing. No unchecked cast, assertion, suppression or `any` as a substitute for validation.
-- Use concise JSDoc or TSDoc when a responsibility, invariant, unit, lifecycle, lock order or failure contract is not obvious. Explain why a constraint exists. Keep comments accurate. No arbitrary line-count rules or narration of syntax.
 - Give each async task a lifetime. Await work or supervise it with cancellation, deadlines and cleanup. Guard against late responses with session and generation identity. No import-time work, unhandled promises, swallowed failures or reliance on page unload for durability. Return distinguishable conflict, denied, invalid, expired, unavailable and unknown-outcome states.
 - Keep dependencies explicit, minimal and pinned under one root lockfile. Record purpose, alternatives, compatibility, provenance, relevant advisories and removal path for additions. Review lockfile and generated diffs. Reproduce outputs from canonical sources. No private parent dependency or machine-specific build path.
+
+### 3.1 TypeScript documentation contract
+
+Every new or modified hand-written TypeScript class, including a local class, requires a TSDoc-compatible `/** ... */` block immediately above its declaration. Changing a member counts as touching its class. Document each new or changed method, including private and static methods, constructors and accessors. Keep existing comments accurate when callers or guarantees change. Apply the same contract to exported functions and interfaces and to internal functions that make consequential decisions. Generated files stay reproducible. Document their source contract.
+
+- **Class summary** — State the single responsibility and the product outcome it protects. In `@remarks` explain owned state, collaborators, lifecycle, boundaries and invariants where relevant. Name the operations that form a critical sequence. Keep individual method details beside their declarations.
+- **Method summary** — State the caller's intent and observable consequence. Describe relevant preconditions, side effects, persistence, units, ordering, concurrency, errors, retries and whether outcomes can be uncertain. For a private helper, explain the guarantee it provides to its caller. A simple member may cover both purpose and effect in one sentence.
+- **Tags** — Use `@param name - meaning` for inputs whose semantics need explanation, `@returns` for meaningful outcomes and `@throws` for relevant exceptions or rejected promises. Use `@example` for easily misused contracts. Leave TypeScript types in the signature. Add short inline comments beside subtle constraints.
+- **Review** — Reject placeholders, name repetition, stale claims and descriptions that omit a material product consequence. Compare the stated contract to the implementation and a test that would fail if the guarantee disappeared. Reject missing required blocks even when automated checks pass.
+
+Illustrative excerpt based on the existing ledger. This shows why an absent receipt and a cancelled operation require different treatment.
+
+```ts
+/**
+ * Handles one owner's ledger commands so an interrupted save can be
+ * reconciled without recording the same purchase twice.
+ *
+ * @remarks
+ * Uses the owner-bound database pool supplied at startup. A receipt lookup
+ * only observes a result. Calling resolve can prevent a later write.
+ */
+class Ledger {
+  /**
+   * Settles an uncertain transaction save before the user tries again.
+   *
+   * @remarks
+   * Under the owner lock, check for a committed receipt. Otherwise reserve
+   * the unused key as cancelled so a delayed request cannot post later.
+   * If the reply is lost, keep the draft and resolve the same key again.
+   *
+   * @param key - Original transaction operation ID, retained across retries.
+   * @returns Whether the transaction committed. A false result means this
+   * key cannot post the transaction later.
+   * @throws Refusal if the key is invalid or belongs to an incompatible command.
+   */
+  async resolve(key: string) {
+    // Implementation omitted from this documentation example.
+  }
+}
+```
+
+### 3.2 Mandatory design principles
+
+Apply these questions to changed classes, functions and module boundaries. A design can satisfy these checks with ordinary functions and data. Do not create classes or interfaces just to fill out a checklist.
+
+| Principle                         | Review question and evidence                                                                                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Object-oriented programming (OOP) | Who owns mutable state and controls its transitions? Encapsulate it behind meaningful operations. A UI component cannot set a saved revision directly. Prefer composition over inheritance. |
+| SOLID · Single responsibility     | What single reason should change this unit? A statement reader extracts evidence. A separate approval operation commits money.                                                              |
+| SOLID · Open/closed               | Can a second supported input format reuse the reviewed observation contract without changing financial arithmetic? Extend at a proven variation point.                                      |
+| SOLID · Liskov substitution       | Can callers safely swap implementations? Run the same contract cases for units, ordering, errors and unsupported inputs. A partial reader cannot claim complete coverage.                   |
+| SOLID · Interface segregation     | Does each consumer receive only the operations it needs? A preview needs a reader, never a writer with unused mutation methods.                                                             |
+| SOLID · Dependency inversion      | Does policy depend on a narrow contract rather than an SDK? Supply the clock or extraction adapter at composition time. Test domain rules without the provider.                             |
+| DRY · Don't repeat yourself       | Where is the single authoritative rule for this decision? Reuse the financial calculation across views. Keep independent expected test values out of that calculation.                      |
+| KISS · Keep it simple             | Can a reviewer trace the normal and failed paths? Remove unjustified layers. Preserve controls such as permission checks, locks and retry protection.                                       |
+
+Before commit, record affected symbols, the product guarantee, a relevant test and any design trade-off in the review evidence. Correct missing or misleading documentation and unjustified design violations before marking the slice ready. Reviewers must explain genuinely inapplicable checks. The current automated verification command checks formatting and behavior but cannot judge these contracts.
 
 ## 4. Financial and persistence rules
 
