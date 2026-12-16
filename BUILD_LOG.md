@@ -109,3 +109,21 @@ The synthetic Batch receipt at 720 × 450 with 200% CSS zoom left the forecast 5
 ## 2026-12-14 · fix(design): restore review focus and fit weekly changes
 
 Reproduced lost focus after Escape, confirmation and Undo, 561 px of movement overflow at 720 × 450 under simulated 2× magnification and a 41 × 44 Undo target. Close the nested dialog before removal, move focus to Undo and back to the reopened choice, and stack movements when the overview is narrow. Undo now measures at least 44 × 44. Local synthetic Chrome checks passed 22 journeys and 36 sampled axe scans. All runs reached the $721 receipt. Native zoom, hardware and independent retest remain open. No calculation changes.
+
+## 2026-12-14 · feat(ledger): establish versioned purchase storage
+
+Two tests failed before the first migration. Fresh disposable PostgreSQL 17 now installs schema v1, preserves both zero seeds on recheck and refuses missing, incompatible and changed migration history. Separate synthetic logins exercised row policies and denied DDL and history changes. Full local verification passed 51 tests. No successor migration exists for upgrade verification. No live connection or service route.
+
+## 2026-12-14 · feat(ledger): reconcile manual purchase decisions across sessions
+
+The isolated manual exercise adds a 2,000-cent dinner, corrects it to 1,800 and compensates the correction. A client restarting after a missing acknowledgement can resume the original saved request. A full snapshot replaces displayed totals. The normal app exposes no manual endpoint. Synthetic clients, identity setup and temporary storage are confined to tests.
+
+Started with failing posting, denial and deadline cases. Local verification passed 67 tests including both writer orders, a split read, client restart, rollback and bounded failure paths. A previous client fixture timeout required disposable cleanup. The revised client wait has a deadline. No production authentication, hosted verification, device approval, schema upgrade or broader financial acceptance is claimed.
+
+## 2026-12-16 · V1.1 · feat(ledger): integrate durable purchase receipts and verify schema upgrades
+
+Recover a committed dinner by operation ID after a lost response. Integrate the isolated purchase, correction and undo lifecycle with the accessibility baseline.
+
+A second migration adds lookup indexes and preserves seeded v1 rows. Owner-bound database roles, revision checks and immutable receipts protect retries. No served ledger routes yet.
+
+Local npm run verify passed 68 tests including upgrade, foreign receipt denial, concurrent modifications and rollback. Synthetic only. Independent review pending.
