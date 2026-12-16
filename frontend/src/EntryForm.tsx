@@ -1,3 +1,4 @@
+import { allowanceId, current } from "../../shared/contracts/plans";
 import { kinds, type View } from "../../shared/contracts/manual";
 import { amount, money } from "./amount";
 type Link =
@@ -12,7 +13,8 @@ export type EntryDraft = {
   date: string;
   merchant: string;
   category: string;
-  selected: string;
+  selected: string | null;
+  reviewed: string;
   value: string;
 };
 export function blankEntry(month: string): EntryDraft {
@@ -24,7 +26,8 @@ export function blankEntry(month: string): EntryDraft {
     date: month + "-01",
     merchant: "",
     category: "",
-    selected: "",
+    selected: null,
+    reviewed: "",
     value: "",
   };
 }
@@ -32,7 +35,7 @@ type Props = {
   draft: EntryDraft;
   update: (fields: Partial<EntryDraft>) => void;
   view: View;
-  categoryId: (name: string) => string;
+
   submit: (command: object) => Promise<void>;
   fail: (error: unknown) => void;
 };
@@ -40,7 +43,7 @@ export function EntryForm({
   draft,
   update,
   view,
-  categoryId,
+
   submit,
   fail,
 }: Props) {
@@ -62,7 +65,21 @@ export function EntryForm({
     : undefined;
   const stale = selected && (!source || source.rev !== selected.rev);
   const contested = selected && repayment && used.has(selected.id);
-  const changed = category && draft.selected !== categoryId(category);
+  // The screen month owns the draft. Only the event date determines its plan.
+  const planMonth = date.slice(0, 7);
+  const pair =
+    view.plans && planMonth ? current(view.plans, planMonth) : undefined;
+  const reviewed = JSON.stringify(pair) ?? "";
+  const resolve = (name: string) => (pair ? allowanceId(pair, name) : null);
+  const destination = resolve(category);
+  const changed =
+    !!category &&
+    (draft.selected !== destination || draft.reviewed !== reviewed);
+  const previous = pair?.budget.lines.find(
+    (line) => line.id === draft.selected,
+  );
+  const target = pair?.budget.lines.find((line) => line.id === destination);
+
   const incompatible =
     repayment &&
     source &&
@@ -86,7 +103,9 @@ export function EntryForm({
           await submit({
             action: "add",
             currency: "CAD",
-            planRev: view.plans?.rev,
+            planRev: view.plans?.rev ?? 0,
+            planMonth,
+            categoryId: category ? draft.selected : resolve(kind),
             kind,
             account,
             pending: draft.pending,
@@ -226,17 +245,23 @@ export function EntryForm({
         <input
           required={kind === "purchase" || kind === "refund"}
           name="category"
-          list="allowances"
+          list="entry-allowances"
           maxLength={160}
           value={category}
           onChange={(e) =>
             update({
               category: e.target.value,
-              selected: categoryId(e.target.value),
+              selected: resolve(e.target.value),
+              reviewed,
             })
           }
         />
       </label>
+      <datalist id="entry-allowances">
+        {pair?.budget.lines.map((line) => (
+          <option key={line.id} value={line.name} />
+        ))}
+      </datalist>
       <label>
         CAD
         <input
@@ -265,12 +290,28 @@ export function EntryForm({
       )}
       {changed && (
         <p role="alert">
-          This category changed. Check the current allowances.{" "}
+          Review {planMonth} · {pair?.budget.name}.{" "}
+          {previous && previous.id !== destination && (
+            <button
+              type="button"
+              onClick={() =>
+                update({
+                  category: previous.name,
+                  selected: previous.id,
+                  reviewed,
+                })
+              }
+            >
+              Keep {previous.name}
+            </button>
+          )}{" "}
           <button
             type="button"
-            onClick={() => update({ selected: categoryId(category) })}
+            onClick={() => update({ selected: destination, reviewed })}
           >
-            Use current category
+            {target
+              ? "Use " + target.name + " · " + money(target.cents)
+              : "Keep unassigned"}
           </button>
         </p>
       )}

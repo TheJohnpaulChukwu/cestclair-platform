@@ -38,3 +38,7 @@ Run service tests and real browser journeys in the repository verification comma
 ## Check every mutable dependency
 
 List each referenced record, the version the user saw, what may change it and the point that validates it under lock. In two sessions, change the dependency between selection and submission. Test both with and without refresh, including a change that leaves the displayed amount identical. Check missing versions independently from stale ones. Exercise both commit orders, compare durable state immediately after rejection and isolate deliberate side effects of later navigation. Replay an old receipt after changing the dependency again.
+
+## Effective dates and first use
+
+Test the same operation from another reporting period. Compare stable IDs, unassigned state, revisions and downstream forecasts after a rename, retirement and same-label replacement. Require an explicit action for a different identity. Include unchanged Save, whitespace and case-only changes. Race initialization against the first write and a default change, then reverse the order. Opening a screen must never be the sole path that protects an effective snapshot.

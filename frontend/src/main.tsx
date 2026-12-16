@@ -1,4 +1,4 @@
-import { current } from "../../shared/contracts/plans";
+import { current, allowanceId } from "../../shared/contracts/plans";
 import { Goals, Overview } from "./Overview";
 import { blankEntry, EntryForm, type EntryDraft } from "./EntryForm";
 import { createRoot } from "react-dom/client";
@@ -59,7 +59,16 @@ function Workspace() {
   const [page, go] = useState("Overview");
   const [entries, setEntries] = useState<Record<string, EntryDraft>>({});
   const [edits, setEdits] = useState<
-    Record<string, { label: string; rev: number; plan: number }>
+    Record<
+      string,
+      {
+        label: string;
+        rev: number;
+        plan: number;
+        categoryId: string | null;
+        confirmed: boolean;
+      }
+    >
   >({});
   const [investigation, inspect] = useState(0);
   const intent = useRef<{ key: string; done: () => void } | null>(null);
@@ -308,20 +317,29 @@ function Workspace() {
       if (g === generation.current) await refresh();
     }
   }
+  // Retry on explicit refresh, navigation or a new plan revision. Avoid an
+  // automatic retry loop when the server cannot complete an open.
+  const [retry, retryOpen] = useState(0);
+  const attempted = useRef("");
   useEffect(() => {
     if (
-      plans &&
-      month &&
-      plans.defaults.some((d) => d.month <= month) &&
-      !plans.months[month] &&
-      !busy
-    )
-      void configure({ action: "open" });
-  }, [month, plans?.rev]);
-  const budget = plans ? current(plans, month).budget.lines : [];
-  const selectedCategory = (value: string) =>
-    budget.find((l) => l.name.toLowerCase() === value.trim().toLowerCase())
-      ?.id ?? "";
+      !plans ||
+      !month ||
+      plans.months[month] ||
+      !plans.defaults.some((d) => d.month <= month)
+    ) {
+      attempted.current = "";
+      return;
+    }
+    const target = [month, plans.rev, retry].join(":");
+    if (busy || draftConflict || attempted.current === target) return;
+    attempted.current = target;
+    void configure({ action: "open" });
+  }, [month, plans?.rev, busy, draftConflict, retry]);
+  const pair = plans ? current(plans, month) : undefined;
+  const budget = pair?.budget.lines ?? [];
+  const selectedCategory = (name: string) =>
+    pair ? allowanceId(pair, name) : null;
   const label = (r: View["rows"][number]) =>
     budget.find((line) => line.id === r.categoryId)?.name ?? r.category;
   function investigate(id: string) {
@@ -421,7 +439,13 @@ function Workspace() {
                   }
                 }}
               />
-              <button onClick={() => void refresh()}>Refresh</button>
+              <button
+                onClick={() => {
+                  void refresh().then(() => retryOpen((n) => n + 1));
+                }}
+              >
+                Refresh
+              </button>
             </div>
             <nav>
               {["Overview", "Transactions", "Budget", "Goals"].map((n) => (
@@ -502,7 +526,6 @@ function Workspace() {
                   <EntryForm
                     draft={draft}
                     view={view}
-                    categoryId={selectedCategory}
                     fail={fail}
                     update={(fields) => {
                       setEntries((previous) => ({
@@ -532,12 +555,26 @@ function Workspace() {
                 {rows.map((r) => {
                   const edit = edits[r.id],
                     plan = plans?.rev ?? 0;
+                  const destination = selectedCategory(label(r));
+                  const ambiguous =
+                    destination !== null && destination !== r.categoryId;
                   const conflict =
                     edit && (edit.rev !== r.rev || edit.plan !== plan);
-                  const revise = (value: string) => {
+                  const unchanged =
+                    !edit ||
+                    (!edit.confirmed &&
+                      edit.label.trim().toLowerCase() ===
+                        label(r).trim().toLowerCase());
+                  const revise = (value: string, confirmed = false) => {
                     setEdits((all) => ({
                       ...all,
-                      [r.id]: { label: value, rev: r.rev, plan },
+                      [r.id]: {
+                        label: value,
+                        rev: r.rev,
+                        plan,
+                        categoryId: selectedCategory(value),
+                        confirmed,
+                      },
                     }));
                     note("");
                   };
@@ -559,13 +596,15 @@ function Workspace() {
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
-                          if (!conflict)
+                          if (edit && !unchanged && !conflict)
                             void save(
                               {
                                 action: "edit",
                                 id: r.id,
                                 rev: r.rev,
-                                category: edit?.label ?? label(r),
+                                category: edit.label,
+                                categoryId: edit.categoryId,
+                                planMonth: r.date.slice(0, 7),
                                 planRev: plan,
                               },
                               () => discard(r.id),
@@ -581,16 +620,35 @@ function Workspace() {
                           value={edit?.label ?? label(r)}
                           onChange={(e) => revise(e.target.value)}
                         />
-                        <button disabled={busy || !!pending || !!conflict}>
+                        <button
+                          disabled={
+                            unchanged || busy || !!pending || !!conflict
+                          }
+                        >
                           Save
                         </button>
                       </form>
+                      {unchanged && ambiguous && !conflict && (
+                        <div>
+                          Unbudgeted · {label(r)}{" "}
+                          <button
+                            disabled={busy || !!pending}
+                            onClick={() => revise(label(r), true)}
+                          >
+                            Assign to {label(r)} · {month}
+                          </button>
+                        </div>
+                      )}
                       {conflict && (
                         <div role="alert">
                           Server · {label(r)} · {money(r.cents)}. Your draft ·{" "}
                           {edit.label}
-                          <button onClick={() => revise(edit.label)}>
-                            Keep my draft
+                          <button onClick={() => revise(edit.label, true)}>
+                            {edit.categoryId === selectedCategory(edit.label)
+                              ? "Keep my draft"
+                              : selectedCategory(edit.label)
+                                ? "Use new allowance · " + edit.label
+                                : "Keep unassigned · " + edit.label}
                           </button>
                           <button
                             onClick={() => {

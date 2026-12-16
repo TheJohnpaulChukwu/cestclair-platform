@@ -853,3 +853,217 @@ for (const refreshFirst of [false, true])
       assert.equal(posts.at(-1).relatedRev, original.rev + 1);
     },
   );
+
+async function approveLines(p) {
+  await click(p, "Preview adjustments");
+  await click(p, "Approve this month only");
+  await p.getByText("Saved.", { exact: true }).first().waitFor();
+}
+const january = "2027-01",
+  december = "2026-12";
+const changeMonth = (p, m) => p.getByLabel("Month", { exact: true }).fill(m);
+const planReply = (p) =>
+  p.waitForResponse(
+    (r) => r.url().endsWith("/plans") && r.request().method() === "POST",
+  );
+for (const refresh of [true, false])
+  journey(
+    "effective category survives cross-month " +
+      (refresh ? "refresh" : "retry"),
+    async (p, open) => {
+      const b = await open();
+      const opened = planReply(p);
+      await changeMonth(p, january);
+      await opened;
+      await add(p, "Cross", "100");
+      await field(p, "category").fill("Groceries");
+      await field(p, "date").fill("2026-12-04");
+      await click(b, "Refresh");
+      await click(b, "Budget");
+      await click(b, "Adjust budget this month");
+      await click(b, "Add line");
+      await b.locator('.editor input[value="Groceries"]').fill("Market");
+      await b.locator(".editor .line input").nth(12).fill("Groceries");
+      await approveLines(b);
+      const before = await snapshot(b);
+      if (refresh) await click(p, "Refresh");
+      else {
+        const response = p.waitForResponse(
+          (r) =>
+            r.url().endsWith("/transactions") &&
+            r.request().method() === "POST",
+        );
+        await submit(p);
+        assert.equal((await response).status(), 409);
+      }
+      await p.locator(".add [role=alert]").waitFor({ timeout: 2500 });
+      await field(p, "amount").fill("100.00");
+      await click(p, "Overview");
+      await click(p, "Transactions");
+      await field(p, "amount").press("Enter");
+      await p.locator(".add").evaluate((f) => f.requestSubmit());
+      assert.ok(
+        await p.getByRole("button", { name: "Add entry" }).isDisabled(),
+      );
+      assert.deepEqual(await snapshot(b), before);
+      await field(p, "category").fill("Market");
+      await submit(p);
+      await p.getByText("Saved", { exact: true }).first().waitFor();
+      await p.reload();
+      await p.locator(".vista").waitFor();
+      const v = await snapshot(p);
+      assert.equal(
+        v.rows.find((r) => r.merchant === "Cross").categoryId,
+        before.plans.months[december].budget.lines[1].id,
+      );
+      assert.equal(v.total, 246000);
+      assert.match(await p.locator("body").innerText(), /1,200\.00/);
+    },
+  );
+for (const existing of [true, false])
+  journey(
+    "unchanged category protects " +
+      (existing ? "retired identity" : "unassigned entry"),
+    async (p) => {
+      if (!existing) {
+        await add(p, "Tickets", "200");
+        await field(p, "category").fill("Concerts");
+        await submit(p);
+        await p.getByText("Saved", { exact: true }).first().waitFor();
+      }
+      await click(p, "Budget");
+      await click(p, "Adjust budget this month");
+      if (existing)
+        await p
+          .locator(".editor .line")
+          .nth(1)
+          .getByRole("button", { name: "Remove" })
+          .click();
+      await click(p, "Add line");
+      const last = p.locator(".editor .line").nth(existing ? 5 : 6);
+      await last
+        .locator("input")
+        .nth(0)
+        .fill(existing ? "Groceries" : "Concerts");
+      await last
+        .locator("input")
+        .nth(1)
+        .fill(existing ? "700" : "300");
+      await approveLines(p);
+      const before = await snapshot(p);
+      await click(p, "Transactions");
+      const row = p
+        .locator("article")
+        .filter({ hasText: existing ? /Grove Foods.*purchase/ : "Tickets" });
+      assert.ok(
+        await row
+          .getByRole("button", { name: "Save", exact: true })
+          .isDisabled(),
+      );
+      await row.locator("input").press("Enter");
+      const save = row.getByRole("button", { name: "Save", exact: true });
+      assert.ok(await save.isDisabled());
+      assert.deepEqual(await snapshot(p), before);
+      await row.locator("input").fill(existing ? " GROCERIES " : "Concerts ");
+      assert.ok(await save.isDisabled());
+      await row.getByRole("button", { name: /Assign to/ }).click();
+      await save.click();
+      await p.getByText("Saved", { exact: true }).first().waitFor();
+      await p.reload();
+      await p.locator(".vista").waitFor();
+      const v = await snapshot(p);
+      assert.equal(
+        v.rows.find(
+          (r) =>
+            r.merchant === (existing ? "Grove Foods" : "Tickets") &&
+            r.kind === "purchase",
+        ).categoryId,
+        before.plans.months[december].budget.lines.at(-1).id,
+      );
+    },
+  );
+journey(
+  "effective month is initialized on posting and failed open retries on refresh",
+  async (p) => {
+    await add(p, "Future", "100");
+    await field(p, "date").fill("2027-01-17");
+    await submit(p);
+    await p.getByText("Saved", { exact: true }).first().waitFor();
+    const after = await snapshot(p);
+    assert.deepEqual(after.plans.months[january], after.plans.months[december]);
+    await p.route("**/plans", (r) => r.abort(), { times: 1 });
+    await changeMonth(p, "2027-02");
+    await p
+      .getByText(/Connection unavailable/)
+      .first()
+      .waitFor();
+    const opened = planReply(p);
+    await click(p, "Refresh");
+    await opened;
+    assert.ok((await snapshot(p)).plans.months["2027-02"]);
+  },
+);
+journey(
+  "month opening resumes after navigating during a delayed posting",
+  async (p) => {
+    await add(p, "Lunch", "95");
+    let release;
+    const hold = new Promise((done) => {
+      release = done;
+    });
+    await p.route("**/transactions", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const response = await route.fetch();
+      await hold;
+      await route.fulfill({ response });
+    });
+    const opened = planReply(p);
+    await submit(p);
+    await changeMonth(p, january);
+    release();
+    await opened;
+    const after = await snapshot(p);
+    assert.ok(after.plans.months[january]);
+    assert.equal(
+      after.rows.find((r) => r.merchant === "Lunch").date,
+      "2026-12-01",
+    );
+  },
+);
+journey(
+  "a future plan replacement requires the new identity before a backdated refund can post",
+  async (p) => {
+    await click(p, "Budget");
+    await click(p, "Adjust budget this month");
+    await p
+      .locator(".editor .line")
+      .nth(2)
+      .getByRole("button", { name: "Remove" })
+      .click();
+    await click(p, "Add line");
+    await p.locator(".editor .line input").nth(10).fill("Dining");
+    await p.locator(".editor .line input").nth(11).fill("350");
+    await approveLines(p);
+    const opened = planReply(p);
+    await changeMonth(p, january);
+    await opened;
+    await add(p, "Cross refund", "25");
+    await field(p, "kind").selectOption("refund");
+    await field(p, "date").fill("2026-12-15");
+    await p.locator(".add [role=alert]").waitFor();
+    assert.ok(await p.getByRole("button", { name: "Add entry" }).isDisabled());
+    await p.getByRole("button", { name: /Use Dining/ }).click();
+    await submit(p);
+    await p.getByText("Saved", { exact: true }).first().waitFor();
+    const v = await snapshot(p);
+    const refund = v.rows.find((r) => r.merchant === "Cross refund");
+    assert.equal(
+      refund.categoryId,
+      v.plans.months[december].budget.lines.at(-1).id,
+    );
+    assert.notEqual(
+      refund.categoryId,
+      v.plans.months[january].budget.lines[2].id,
+    );
+  },
+);

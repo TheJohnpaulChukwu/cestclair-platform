@@ -52,3 +52,9 @@ For a new repayment, choose **Separate payment** only for a distinct payment. To
 To release an active savings allocation, enter zero. A replacement must identify removed goals in `release`. Archived allocations stay protected. See the [engineering playbook](docs/intent-preservation.md).
 
 A new linked refund must send the purchase ID in `related` and its reviewed revision in `relatedRev`. If the purchase changes, keep the draft, cancel the selection and review the current purchase before reselecting. A standalone refund omits both fields. This check does not limit refund amounts.
+
+### Effective month and category consent
+
+For an add or category edit, send the effective transaction month (`planMonth`, YYYY-MM), reviewed `planRev` and stable `categoryId` (or explicit null for an unmatched label). Use the transaction date even when entering from a different month. A stale revision or inconsistent identity requires a fresh decision. When neither a snapshot nor effective defaults exist, a legacy command without those fields records an unassigned entry. Exact historical retries still return their original receipts.
+
+The first posting with eligible defaults snapshots that month's budget and income within the same transaction. One operation advances the workspace once. Unavailable profiles remain provisional. An unchanged row cannot reassign a retired or unbudgeted entry. Use the explicit assignment action and Save to adopt a replacement bearing the same name.

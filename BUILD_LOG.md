@@ -235,3 +235,7 @@ Retain the reviewed revision on submit and require reselection after a stale lin
 ## 2026-12-16 · fix(ledger): bind category identity and snapshot the effective month atomically
 
 Validate reviewed month, allowance ID or null and plan revision under the owner lock. First use shares one posting operation with the snapshot. Thirteen focused cases passed including serialized orders, partial defaults, replay and rollback. Existing synthetic callers carry the new fields. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): preserve reviewed categories across dates and conflicts
+
+Use the draft date for suggestions and consent. Keep unchanged and normalized labels inert. Expose deliberate replacement, retry a failed open on refresh and resume after busy navigation. Eight focused browser journeys passed. Documentation and type checks passed. Local synthetic verification only. Independent review pending.
