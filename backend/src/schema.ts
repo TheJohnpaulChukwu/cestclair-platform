@@ -50,6 +50,16 @@ export const digest = createHash("sha256").update(initial).digest("hex");
 const steps = [
   initial,
   "create index events_by_owner_date on ledger.events(owner,effective,id); create index audit_by_event on ledger.audit(owner,event,rev desc);",
+  `
+CREATE TABLE ledger.login(owner text primary key references ledger.owners, hash text not null);
+CREATE TABLE ledger.sessions(owner text references ledger.owners, digest text primary key, issued bigint not null, touched bigint not null);
+ALTER TABLE ledger.login ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ledger.sessions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY bound ON ledger.login TO ledger_writer USING(owner=current_user);
+CREATE POLICY bound ON ledger.sessions TO ledger_writer USING(owner=current_user) WITH CHECK(owner=current_user);
+GRANT SELECT ON ledger.login TO ledger_writer;
+GRANT SELECT,INSERT,DELETE,UPDATE(touched) ON ledger.sessions TO ledger_writer;
+`,
 ];
 const hashes = steps.map((sql) =>
   createHash("sha256").update(sql).digest("hex"),
