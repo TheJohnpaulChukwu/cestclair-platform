@@ -73,6 +73,10 @@ GRANT SELECT,INSERT ON ledger.cancelled TO ledger_writer;`,
  ADD COLUMN related uuid, ADD FOREIGN KEY(owner,related) REFERENCES ledger.events(owner,id);
 ALTER TABLE ledger.audit ADD COLUMN was_pending boolean, ADD COLUMN prior_posted date, ADD COLUMN posted_on date;
 GRANT UPDATE(posted,pending) ON ledger.events TO ledger_writer;`,
+  `CREATE TABLE ledger.plans(owner text references ledger.owners,rev bigint,operation uuid NOT NULL,intent text NOT NULL,body jsonb NOT NULL,primary key(owner,rev),unique(owner,operation));
+ALTER TABLE ledger.plans ENABLE ROW LEVEL SECURITY;
+CREATE POLICY bound ON ledger.plans TO ledger_writer USING(owner=current_user) WITH CHECK(owner=current_user);
+GRANT SELECT,INSERT ON ledger.plans TO ledger_writer;`,
 ];
 const hashes = steps.map((sql) =>
   createHash("sha256").update(sql).digest("hex"),

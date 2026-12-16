@@ -1,0 +1,91 @@
+import type pg from "pg";
+import { change, current, type Plans } from "../../shared/contracts/plans.js";
+import { Refusal, state } from "./posting.js";
+export async function readPlans(
+  db: pg.PoolClient,
+  owner: string,
+): Promise<Plans> {
+  return (
+    (
+      await db.query(
+        "select body from ledger.plans where owner=$1 order by rev desc limit 1",
+        [owner],
+      )
+    ).rows[0]?.body ?? { rev: 0, profiles: [], defaults: [], months: {} }
+  );
+}
+export async function savePlan(
+  db: pg.PoolClient,
+  owner: string,
+  input: unknown,
+) {
+  const parsed = change.safeParse(input);
+  if (!parsed.success) throw new Refusal("invalid");
+  const c = parsed.data,
+    { month, key } = c,
+    intent = JSON.stringify(c);
+  const { closed } = await state(db, owner, true);
+  const old = (
+    await db.query(
+      "select rev,intent from ledger.plans where owner=$1 and operation=$2",
+      [owner, key],
+    )
+  ).rows[0];
+  if (old) {
+    if (old.intent !== intent) throw new Refusal("conflict");
+    return { rev: Number(old.rev) };
+  }
+  const p = await readPlans(db, owner);
+  if (p.rev !== c.rev) throw new Refusal("conflict");
+  if (closed.includes(month)) throw new Refusal("closed");
+  if (c.action === "open") {
+    if (p.months[month]) return { rev: p.rev };
+    p.months[month] = current(p, month);
+  } else if (c.action === "apply") p.months[month] = c.next;
+  else {
+    const value =
+      c.action === "save" ? c.profile : p.profiles.find((v) => v.id === c.id);
+    if (!value) throw new Refusal("invalid");
+    const { kind, id } = value;
+    const rest = p.profiles.filter((v) => v.id !== id);
+    if (c.action === "retire") {
+      if (current({ ...p, months: {} }, "9999-12")[kind].id === id)
+        throw new Refusal("invalid");
+      p.profiles = rest;
+    } else {
+      if (c.action === "save") {
+        if (
+          rest.some(
+            (v) =>
+              v.kind === kind &&
+              v.name.toLowerCase() === value.name.toLowerCase(),
+          ) ||
+          p.profiles.some((v) => v.id === id && v.kind !== kind)
+        )
+          throw new Refusal("invalid");
+        p.profiles = [...rest, value];
+      }
+      const prior = p.defaults.filter((d) => d.value.kind === kind);
+      if (
+        c.action === "default" ||
+        !prior.length ||
+        current({ ...p, months: {} }, month)[kind].id === id
+      ) {
+        p.defaults = p.defaults.filter(
+          (d) => d.month !== month || d.value.kind !== kind,
+        );
+        p.defaults.push({ month, value });
+      }
+    }
+  }
+  p.rev++;
+  await db.query("insert into ledger.plans values($1,$2,$3,$4,$5)", [
+    owner,
+    p.rev,
+    key,
+    intent,
+    p,
+  ]);
+  await db.query("update ledger.owners set r=r+1 where owner=$1", [owner]);
+  return { rev: p.rev };
+}

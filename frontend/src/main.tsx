@@ -8,16 +8,8 @@ import night from "./study/Wordmark-dark.svg";
 import lake from "./study/lake.png";
 import "./workspace.css";
 
-export const money = (n: number) =>
-  new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(
-    n / 100,
-  );
-export function amount(v: string) {
-  if (!/^\d{1,13}(\.\d{1,2})?$/.test(v))
-    throw Error("Enter a CAD amount with up to two decimals.");
-  const [whole, part = ""] = v.split(".");
-  return Number(whole) * 100 + Number(part.padEnd(2, "0"));
-}
+import { money, amount } from "./amount";
+import { Settings } from "./Plans";
 class Failure extends Error {
   constructor(public status: number) {
     super(String(status));
@@ -44,6 +36,7 @@ export async function api<T>(
 }
 const keyName = "cc.operation";
 function Workspace() {
+  const [page, go] = useState("Transactions");
   const [kind, choose] = useState<string>("purchase");
   const [dark, theme] = useState(false),
     [view, setView] = useState<View>(),
@@ -169,6 +162,37 @@ function Workspace() {
     }
     return false;
   }
+  const plans = view?.plans;
+  async function configure(data: object) {
+    if (!plans || busy) return;
+    const g = generation.current;
+    lock(true);
+    try {
+      await api("plans", {
+        key: crypto.randomUUID(),
+        month,
+        rev: plans.rev,
+        ...data,
+      });
+      if (g === generation.current) note("Saved.");
+    } catch (e) {
+      if (g === generation.current) fail(e);
+    } finally {
+      lock(false);
+      if (g === generation.current) await refresh();
+    }
+  }
+  useEffect(() => {
+    if (
+      plans &&
+      month &&
+      plans.defaults.some((d) => d.month <= month) &&
+      !plans.months[month] &&
+      !busy
+    )
+      void configure({ action: "open" });
+  }, [month, plans?.rev]);
+  const monthly = view?.rows.filter((r) => r.date.startsWith(month)) ?? [];
   const rows =
     view?.rows.filter(
       (r) =>
@@ -239,7 +263,7 @@ function Workspace() {
         ) : (
           <>
             <div className="line">
-              <h1>Transactions</h1>
+              <h1>{page}</h1>
               <input
                 aria-label="Month"
                 type="month"
@@ -248,230 +272,266 @@ function Workspace() {
               />
               <button onClick={() => void refresh()}>Refresh</button>
             </div>
-            <fieldset disabled={busy || !!pending}>
-              <form
-                className="add"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const f = e.currentTarget,
-                    d = new FormData(f);
-                  try {
-                    if (
-                      await save({
-                        action: "add",
-                        currency: "CAD",
-                        kind,
-                        account: d.get("account"),
-                        pending: d.has("pending"),
-                        ...(d.get("related")
-                          ? { related: d.get("related") }
-                          : {}),
-                        merchant: d.get("merchant"),
-                        date: d.get("date"),
-                        category: d.get("category") || kind,
-                        cents: amount(String(d.get("amount"))),
-                      })
-                    )
-                      f.reset();
-                  } catch (err) {
-                    fail(err);
-                  }
-                }}
-              >
-                <label>
-                  Type
-                  <select value={kind} onChange={(e) => choose(e.target.value)}>
-                    {kinds.map((k) => (
-                      <option key={k}>{k}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Account
-                  <select name="account">
-                    <option>unknown</option>
-                    <option>chequing</option>
-                    <option>savings</option>
-                    <option>card</option>
-                  </select>
-                </label>
-                {kind === "purchase" && (
-                  <label>
-                    Pending
-                    <input type="checkbox" name="pending" />
-                  </label>
-                )}
-                {kind === "refund" && (
-                  <label>
-                    Purchase
-                    <select name="related">
-                      <option value="">Unlinked</option>
-                      {view.rows
-                        .filter((x) => x.kind === "purchase")
-                        .map((x) => (
-                          <option key={x.id} value={x.id}>
-                            {x.date} · {x.merchant} {money(x.cents)}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                )}
-                <label>
-                  Date
-                  <input
-                    key={month}
-                    type="date"
-                    name="date"
-                    defaultValue={month + "-01"}
-                    required
-                  />
-                </label>
-                <label>
-                  Merchant
-                  <input required maxLength={160} name="merchant" />
-                </label>
-                <label>
-                  Category
-                  <input
-                    required={kind === "purchase" || kind === "refund"}
-                    name="category"
-                    maxLength={160}
-                  />
-                </label>
-                <label>
-                  CAD
-                  <input
-                    required
-                    name="amount"
-                    inputMode="decimal"
-                    placeholder="0.00"
-                  />
-                </label>
-                <button className="primary">Add entry</button>
-              </form>
-            </fieldset>
-            <input
-              aria-label="Search"
-              placeholder="Search merchant or category"
-              value={search}
-              onChange={(e) => find(e.target.value)}
-            />
-            {!rows.length && <p>No matching entries for this month.</p>}
-            {rows.map((r) => (
-              <article key={r.id}>
+            <nav>
+              {["Transactions", "Budget"].map((n) => (
                 <button
-                  className="detail"
-                  onClick={() => {
-                    select(r.id);
-                    dialog.current?.showModal();
-                  }}
+                  key={n}
+                  aria-current={page === n ? "page" : undefined}
+                  onClick={() => go(n)}
                 >
-                  {r.merchant}
-                  <small>
-                    {r.date} · {r.kind}
-                    {r.pending ? " · pending" : ""} · Details
-                  </small>
+                  {n}
                 </button>
-                <form
-                  key={r.rev}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void save({
-                      action: "edit",
-                      id: r.id,
-                      rev: r.rev,
-                      category: new FormData(e.currentTarget).get("category"),
-                    });
-                  }}
-                >
-                  <input
-                    aria-label={"Category for " + r.merchant}
-                    name="category"
-                    required
-                    defaultValue={r.category}
-                  />
-                  <button disabled={busy || !!pending}>Save</button>
-                </form>
-                <strong>{money(r.cents)}</strong>
-              </article>
-            ))}
-            <dialog ref={dialog} aria-label="Entry history">
-              {row && (
-                <>
-                  <button onClick={() => dialog.current?.close()}>Close</button>
-                  <h2>{row.merchant}</h2>
-                  <p>
-                    {row.account} · {row.posted ?? row.date} · {row.category} ·{" "}
-                    {money(row.cents)}
-                  </p>
+              ))}
+            </nav>
+            {plans && page === "Budget" ? (
+              <fieldset disabled={busy}>
+                <Settings
+                  key={month + plans.rev}
+                  p={plans}
+                  month={month}
+                  rows={monthly}
+                  submit={configure}
+                />
+              </fieldset>
+            ) : (
+              <>
+                <fieldset disabled={busy || !!pending}>
                   <form
-                    key={row.rev}
-                    onSubmit={(e) => {
+                    className="add"
+                    onSubmit={async (e) => {
                       e.preventDefault();
-                      const d = new FormData(e.currentTarget);
+                      const f = e.currentTarget,
+                        d = new FormData(f);
                       try {
-                        void save({
-                          id: row.id,
-                          rev: row.rev,
-                          reason: d.get("reason"),
-                          ...(d.get("mode") === "undo"
-                            ? {
-                                action: "undo",
-                                operation: row.history[0]?.operation,
-                              }
-                            : {
-                                action: "edit",
-                                ...(d.get("posted")
-                                  ? { posted: d.get("posted") }
-                                  : {}),
-                                cents: amount(String(d.get("amount"))),
-                              }),
-                        });
+                        if (
+                          await save({
+                            action: "add",
+                            currency: "CAD",
+                            kind,
+                            account: d.get("account"),
+                            pending: d.has("pending"),
+                            ...(d.get("related")
+                              ? { related: d.get("related") }
+                              : {}),
+                            merchant: d.get("merchant"),
+                            date: d.get("date"),
+                            category: d.get("category") || kind,
+                            cents: amount(String(d.get("amount"))),
+                          })
+                        )
+                          f.reset();
                       } catch (err) {
                         fail(err);
                       }
                     }}
                   >
                     <label>
-                      Change
-                      <select name="mode">
-                        <option value="edit">Correct amount</option>
-                        {row.history[0]?.action === "edit" && (
-                          <option value="undo">Undo last edit</option>
-                        )}
+                      Type
+                      <select
+                        value={kind}
+                        onChange={(e) => choose(e.target.value)}
+                      >
+                        {kinds.map((k) => (
+                          <option key={k}>{k}</option>
+                        ))}
                       </select>
                     </label>
                     <label>
-                      Amount
-                      <input
-                        name="amount"
-                        defaultValue={(row.cents / 100).toFixed(2)}
-                      />
+                      Account
+                      <select name="account">
+                        <option>unknown</option>
+                        <option>chequing</option>
+                        <option>savings</option>
+                        <option>card</option>
+                      </select>
                     </label>
-                    {row.pending && (
+                    {kind === "purchase" && (
                       <label>
-                        Settlement date (optional)
-                        <input type="date" name="posted" min={row.date} />
+                        Pending
+                        <input type="checkbox" name="pending" />
+                      </label>
+                    )}
+                    {kind === "refund" && (
+                      <label>
+                        Purchase
+                        <select name="related">
+                          <option value="">Unlinked</option>
+                          {view.rows
+                            .filter((x) => x.kind === "purchase")
+                            .map((x) => (
+                              <option key={x.id} value={x.id}>
+                                {x.date} · {x.merchant} {money(x.cents)}
+                              </option>
+                            ))}
+                        </select>
                       </label>
                     )}
                     <label>
-                      Reason
-                      <input name="reason" required />
+                      Date
+                      <input
+                        key={month}
+                        type="date"
+                        name="date"
+                        defaultValue={month + "-01"}
+                        required
+                      />
                     </label>
-                    <button disabled={busy || !!pending} className="primary">
-                      Confirm
-                    </button>
+                    <label>
+                      Merchant
+                      <input required maxLength={160} name="merchant" />
+                    </label>
+                    <label>
+                      Category
+                      <input
+                        required={kind === "purchase" || kind === "refund"}
+                        name="category"
+                        maxLength={160}
+                      />
+                    </label>
+                    <label>
+                      CAD
+                      <input
+                        required
+                        name="amount"
+                        inputMode="decimal"
+                        placeholder="0.00"
+                      />
+                    </label>
+                    <button className="primary">Add entry</button>
                   </form>
-                  <p role="status">{msg}</p>
-                  <h3>History</h3>
-                  {row.history.map((h) => (
-                    <p key={h.operation}>
-                      {h.action} · {h.category} · {money(h.cents)} {h.reason}
-                    </p>
-                  ))}
-                </>
-              )}
-            </dialog>
+                </fieldset>
+                <input
+                  aria-label="Search"
+                  placeholder="Search merchant or category"
+                  value={search}
+                  onChange={(e) => find(e.target.value)}
+                />
+                {!rows.length && <p>No matching entries for this month.</p>}
+                {rows.map((r) => (
+                  <article key={r.id}>
+                    <button
+                      className="detail"
+                      onClick={() => {
+                        select(r.id);
+                        dialog.current?.showModal();
+                      }}
+                    >
+                      {r.merchant}
+                      <small>
+                        {r.date} · {r.kind}
+                        {r.pending ? " · pending" : ""} · Details
+                      </small>
+                    </button>
+                    <form
+                      key={r.rev}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void save({
+                          action: "edit",
+                          id: r.id,
+                          rev: r.rev,
+                          category: new FormData(e.currentTarget).get(
+                            "category",
+                          ),
+                        });
+                      }}
+                    >
+                      <input
+                        aria-label={"Category for " + r.merchant}
+                        name="category"
+                        required
+                        defaultValue={r.category}
+                      />
+                      <button disabled={busy || !!pending}>Save</button>
+                    </form>
+                    <strong>{money(r.cents)}</strong>
+                  </article>
+                ))}
+                <dialog ref={dialog} aria-label="Entry history">
+                  {row && (
+                    <>
+                      <button onClick={() => dialog.current?.close()}>
+                        Close
+                      </button>
+                      <h2>{row.merchant}</h2>
+                      <p>
+                        {row.account} · {row.posted ?? row.date} ·{" "}
+                        {row.category} · {money(row.cents)}
+                      </p>
+                      <form
+                        key={row.rev}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const d = new FormData(e.currentTarget);
+                          try {
+                            void save({
+                              id: row.id,
+                              rev: row.rev,
+                              reason: d.get("reason"),
+                              ...(d.get("mode") === "undo"
+                                ? {
+                                    action: "undo",
+                                    operation: row.history[0]?.operation,
+                                  }
+                                : {
+                                    action: "edit",
+                                    ...(d.get("posted")
+                                      ? { posted: d.get("posted") }
+                                      : {}),
+                                    cents: amount(String(d.get("amount"))),
+                                  }),
+                            });
+                          } catch (err) {
+                            fail(err);
+                          }
+                        }}
+                      >
+                        <label>
+                          Change
+                          <select name="mode">
+                            <option value="edit">Correct amount</option>
+                            {row.history[0]?.action === "edit" && (
+                              <option value="undo">Undo last edit</option>
+                            )}
+                          </select>
+                        </label>
+                        <label>
+                          Amount
+                          <input
+                            name="amount"
+                            defaultValue={(row.cents / 100).toFixed(2)}
+                          />
+                        </label>
+                        {row.pending && (
+                          <label>
+                            Settlement date (optional)
+                            <input type="date" name="posted" min={row.date} />
+                          </label>
+                        )}
+                        <label>
+                          Reason
+                          <input name="reason" required />
+                        </label>
+                        <button
+                          disabled={busy || !!pending}
+                          className="primary"
+                        >
+                          Confirm
+                        </button>
+                      </form>
+                      <p role="status">{msg}</p>
+                      <h3>History</h3>
+                      {row.history.map((h) => (
+                        <p key={h.operation}>
+                          {h.action} · {h.category} · {money(h.cents)}{" "}
+                          {h.reason}
+                        </p>
+                      ))}
+                    </>
+                  )}
+                </dialog>
+              </>
+            )}
           </>
         )}
       </main>

@@ -151,3 +151,11 @@ A $100 card charge with a $15 refund and $50 repayment yields $85 spending and $
 Adds owner-bound source and refund references, typed effects and reversible settlement fields. The manual ledger assumes explicit decisions. Counterpart matching, multiple source observations and coverage verification belong to ingestion.
 
 Local npm run verify passed 71 tests including the example, savings flows, a rejected missing purchase and cross-year settlement with undo. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.5 · feat(plans): version monthly budgets and income profiles
+
+Edit, duplicate and retire profiles. Preview a monthly adjustment with the effect on projected surplus before approval.
+
+Append-only owner snapshots use a revision lock, replay keys and effective defaults. Category lines have IDs. Manual transaction matching still uses normalized names, so renames need explicit reconciliation. Snapshot storage trades space for simplicity.
+
+Local npm run verify passed 72 tests including concurrent replacement, replay, rollover and the $2,350 to $2,400 reallocation example. Synthetic only. Independent review pending.
