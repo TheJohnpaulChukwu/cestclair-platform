@@ -55,6 +55,7 @@ function Workspace() {
   const [revoking, revoke] = useState(
     () => localStorage.getItem(logoutKey) === "pending",
   );
+  const [editing, hold] = useState<View>();
   const [page, go] = useState("Overview");
   const [entries, setEntries] = useState<
     Record<string, Record<string, string>>
@@ -97,6 +98,7 @@ function Workspace() {
   function clear() {
     generation.current++;
     setView(undefined);
+    hold(undefined);
     setEntries({});
     setEdits({});
     intent.current = null;
@@ -276,8 +278,13 @@ function Workspace() {
     }
   }
   const plans = view?.plans;
+  const draftConflict =
+    !!editing &&
+    (editing.plans?.rev !== plans?.rev ||
+      (page === "Goals" && editing.r !== view?.r));
+  const editorPlans = draftConflict ? editing?.plans : plans;
   async function configure(data: object) {
-    if (!plans || busy) return;
+    if (!plans || busy || draftConflict || blocked()) return;
     const g = generation.current;
     lock(true);
     try {
@@ -290,7 +297,10 @@ function Workspace() {
           : {}),
         ...data,
       });
-      if (g === generation.current) note("Saved.");
+      if (g === generation.current) {
+        hold(undefined);
+        note("Saved.");
+      }
     } catch (e) {
       if (g === generation.current) {
         if (e instanceof Failure && e.status === 409)
@@ -419,7 +429,10 @@ function Workspace() {
                 type="month"
                 value={month}
                 onChange={(e) => {
-                  if (e.target.value) period(e.target.value);
+                  if (e.target.value && month !== e.target.value) {
+                    hold(undefined);
+                    period(e.target.value);
+                  }
                 }}
               />
               <button onClick={() => void refresh()}>Refresh</button>
@@ -429,12 +442,31 @@ function Workspace() {
                 <button
                   key={n}
                   aria-current={page === n ? "page" : undefined}
-                  onClick={() => go(n)}
+                  onClick={() => {
+                    if (n !== page) {
+                      hold(undefined);
+                      go(n);
+                    }
+                  }}
                 >
                   {n}
                 </button>
               ))}
             </nav>
+            {draftConflict && (
+              <div role="alert">
+                Your unsaved plan is shown below. The saved figures changed
+                elsewhere. Copy your edits before loading the latest version.{" "}
+                <button
+                  onClick={() => {
+                    hold(undefined);
+                    note("");
+                  }}
+                >
+                  Discard draft and reload
+                </button>
+              </div>
+            )}
             {plans && page === "Overview" ? (
               <Overview
                 p={plans}
@@ -443,24 +475,38 @@ function Workspace() {
                 submit={configure}
                 inspect={investigate}
               />
-            ) : plans && page === "Goals" ? (
-              <fieldset disabled={busy}>
+            ) : editorPlans && page === "Goals" ? (
+              <fieldset
+                disabled={busy || draftConflict}
+                onChangeCapture={() => hold(view)}
+              >
                 <Goals
-                  key={month + plans.rev}
-                  p={plans}
+                  key={month + ":" + (draftConflict ? editing!.r : view.r)}
+                  p={editorPlans}
                   month={month}
-                  rows={monthly}
+                  rows={
+                    draftConflict
+                      ? editing!.rows.filter((r) => r.date.startsWith(month))
+                      : monthly
+                  }
                   submit={configure}
                 />
               </fieldset>
-            ) : plans && page === "Budget" ? (
-              <fieldset disabled={busy}>
+            ) : editorPlans && page === "Budget" ? (
+              <fieldset
+                disabled={busy || draftConflict}
+                onChangeCapture={() => hold(view)}
+              >
                 <Settings
                   basis={{ l: view.l, r: view.r }}
-                  key={month + plans.rev}
-                  p={plans}
+                  key={month + editorPlans.rev}
+                  p={editorPlans}
                   month={month}
-                  rows={monthly}
+                  rows={
+                    draftConflict
+                      ? editing!.rows.filter((r) => r.date.startsWith(month))
+                      : monthly
+                  }
                   submit={configure}
                 />
               </fieldset>

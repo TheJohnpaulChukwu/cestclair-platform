@@ -195,3 +195,7 @@ Tie completion to its originating form. Retain month drafts in memory and pin ca
 ## 2026-12-16 · fix(payments): keep contested links explicit and explain paired amount locks
 
 Reject unilateral amount edits with a specific reason and keep a contested repayment selected until the user decides. Four service and two browser tests passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): retain unfinished plan forms during concurrent refresh
+
+Keep contested allowance and goal drafts visible until explicit discard. Four browser journeys passed. Local synthetic verification only. Independent review pending.
