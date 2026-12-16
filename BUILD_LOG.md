@@ -183,3 +183,7 @@ Serialize route claims with the owner lock. Preserve prior receipts, cancellatio
 ## 2026-12-16 · fix(plans): bind spending to stable categories and approval to its snapshot
 
 Retain category references on edits and undo. Recheck ledger, dependency and plan versions while locked. Six focused cases, types and two browser journeys passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(session): complete pending sign-out before workspace refresh
+
+Lock sibling tabs, serialize reauthentication and retry pending sign-out on return. Three browser checks passed, including a fresh browser process. Local synthetic verification only. Independent review pending.

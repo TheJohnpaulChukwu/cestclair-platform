@@ -35,8 +35,13 @@ export async function api<T>(
   if (!response.ok) throw new Failure(response.status);
   return response.status === 204 ? (undefined as T) : response.json();
 }
+const logoutKey = "cc.signout";
+const blocked = () => localStorage.getItem(logoutKey) !== null;
 const keyName = "cc.operation";
 function Workspace() {
+  const [revoking, revoke] = useState(
+    () => localStorage.getItem(logoutKey) === "pending",
+  );
   const [page, go] = useState("Overview");
   const [kind, choose] = useState<string>("purchase");
   const [dark, theme] = useState(false),
@@ -79,11 +84,32 @@ function Workspace() {
           : "Check the amount and try again.",
       );
   }
+  async function finishLogout() {
+    await navigator.locks.request(logoutKey, async () => {
+      if (localStorage.getItem(logoutKey) !== "pending") return;
+      try {
+        await api("session", undefined, "DELETE");
+      } catch (e) {
+        if (!(e instanceof Failure && e.status === 401)) return;
+      }
+      localStorage.setItem(logoutKey, "signed-out");
+      revoke(false);
+      note("Signed out");
+    });
+  }
+  function signOut() {
+    clear();
+    note("");
+    revoke(true);
+    localStorage.setItem(logoutKey, "pending");
+    void finishLogout();
+  }
   async function refresh() {
+    if (blocked()) return;
     const g = generation.current;
     try {
       const data = await api<View>("transactions");
-      if (g !== generation.current) return;
+      if (g !== generation.current || blocked()) return;
       setView((old) => (old ? display(old, data) : data));
       const k = localStorage.getItem(keyName);
       if (k && !writing.current) {
@@ -113,18 +139,35 @@ function Workspace() {
   }
   useEffect(() => {
     const sync = () => {
-      void refresh();
+      if (blocked()) {
+        clear();
+        note("");
+        const pending = localStorage.getItem(logoutKey) === "pending";
+        revoke(pending);
+        if (pending) void finishLogout();
+      } else void refresh();
     };
+    function changed(e: StorageEvent) {
+      if (e.key === logoutKey && e.newValue !== null) {
+        clear();
+        note("");
+        revoke(e.newValue === "pending");
+      }
+    }
     sync();
+    window.addEventListener("storage", changed);
+    window.addEventListener("online", sync);
     window.addEventListener("focus", sync);
     window.addEventListener("pagehide", clear);
     window.addEventListener("pageshow", sync);
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible" && view)
+      if (document.visibilityState === "visible" && view && !blocked())
         void api("session").catch(fail);
     }, 60000);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("online", sync);
       window.removeEventListener("focus", sync);
       window.removeEventListener("pageshow", sync);
       window.removeEventListener("pagehide", clear);
@@ -217,25 +260,17 @@ function Workspace() {
       <header>
         <img src={dark ? night : mark} alt="C’est Clair" />
         <button onClick={() => theme(!dark)}>{dark ? "Light" : "Dark"}</button>
-        {view && (
-          <button
-            onClick={async () => {
-              clear();
-              try {
-                await api("session", undefined, "DELETE");
-                note("Signed out");
-              } catch {
-                note("Sign out unconfirmed. Reconnect and retry.");
-              }
-            }}
-          >
-            Sign out
-          </button>
-        )}
+        {view && <button onClick={signOut}>Sign out</button>}
       </header>
       <main>
         <p role="status">{msg}</p>
-        {!view ? (
+        {revoking ? (
+          <section className="login">
+            <h1>Sign-out pending</h1>
+            <p>Your workspace is locked. Reconnect to finish signing out.</p>
+            <button onClick={() => void finishLogout()}>Retry sign-out</button>
+          </section>
+        ) : !view ? (
           <section className="login">
             <img src={lake} alt="" />
             <h1>Welcome back</h1>
@@ -244,9 +279,24 @@ function Workspace() {
                 e.preventDefault();
                 lock(true);
                 try {
-                  await api("session", {
-                    password: new FormData(e.currentTarget).get("password"),
+                  const g = generation.current;
+                  const password = new FormData(e.currentTarget).get(
+                    "password",
+                  );
+                  await navigator.locks.request(logoutKey, async () => {
+                    if (
+                      g !== generation.current ||
+                      localStorage.getItem(logoutKey) === "pending"
+                    )
+                      return;
+                    await api("session", { password });
+                    if (
+                      g === generation.current &&
+                      localStorage.getItem(logoutKey) !== "pending"
+                    )
+                      localStorage.removeItem(logoutKey);
                   });
+                  if (g !== generation.current || blocked()) return;
                   note("");
                   await refresh();
                 } catch (err) {
