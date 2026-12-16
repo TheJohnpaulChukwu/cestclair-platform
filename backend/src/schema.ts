@@ -60,6 +60,12 @@ CREATE POLICY bound ON ledger.sessions TO ledger_writer USING(owner=current_user
 GRANT SELECT ON ledger.login TO ledger_writer;
 GRANT SELECT,INSERT,DELETE,UPDATE(touched) ON ledger.sessions TO ledger_writer;
 `,
+  `ALTER TABLE ledger.audit ADD COLUMN old_category text, ADD COLUMN new_category text;
+GRANT UPDATE(category) ON ledger.events TO ledger_writer;`,
+  `CREATE TABLE ledger.cancelled(owner text references ledger.owners, operation uuid, primary key(owner,operation));
+ALTER TABLE ledger.cancelled ENABLE ROW LEVEL SECURITY;
+CREATE POLICY bound ON ledger.cancelled TO ledger_writer USING(owner=current_user) WITH CHECK(owner=current_user);
+GRANT SELECT,INSERT ON ledger.cancelled TO ledger_writer;`,
 ];
 const hashes = steps.map((sql) =>
   createHash("sha256").update(sql).digest("hex"),

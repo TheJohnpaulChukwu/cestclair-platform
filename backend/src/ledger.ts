@@ -158,6 +158,22 @@ export class Ledger {
       );
     });
   }
+  async resolve(key: string) {
+    if (!z.uuid().safeParse(key).success) throw new Refusal("invalid");
+    return this.run("write", async (db) => {
+      await state(db, this.owner, true);
+      const saved = await db.query(
+        "select 1 from ledger.receipts where owner=$1 and operation=$2",
+        [this.owner, key],
+      );
+      if (saved.rowCount) return { committed: true };
+      await db.query(
+        "insert into ledger.cancelled values($1,$2) on conflict do nothing",
+        [this.owner, key],
+      );
+      return { committed: false };
+    });
+  }
   async read(): Promise<View> {
     return this.run("read", (db) =>
       snapshot(db, this.owner, this.controls.afterVersion),

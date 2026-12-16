@@ -1,0 +1,199 @@
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2 {
+  margin: 0;
+}
+.workspace {
+  --bg: #f9f7ef;
+  --ink: #192f26;
+  --soft: #516658;
+  --rule: #cbd3c6;
+  --band: #e6eddf;
+  --green: #145746;
+  --on: white;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.5 "Avenir Next",
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  padding: 0 5vw 6rem;
+}
+.dusk {
+  color-scheme: dark;
+  --bg: #131e19;
+  --ink: #f5f3e7;
+  --soft: #bbcbc1;
+  --band: #21372d;
+  --rule: #405348;
+  --green: #c8ea76;
+  --on: #10271d;
+}
+main,
+header {
+  max-width: 1120px;
+  margin: auto;
+}
+header,
+.line,
+form,
+article {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+header {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--rule);
+}
+header img {
+  width: clamp(108px, 16vw, 174px);
+  margin-right: auto;
+}
+h1,
+h2 {
+  font:
+    normal clamp(30px, 4vw, 50px)/1.2 Georgia,
+    serif;
+  margin-right: auto;
+  letter-spacing: -0.03em;
+}
+h2 {
+  font-size: 30px;
+  margin: 16px 0;
+}
+p,
+small,
+label {
+  color: var(--soft);
+}
+small,
+label {
+  display: block;
+}
+input,
+button,
+select {
+  font: inherit;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  color: var(--ink);
+  background: var(--bg);
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+}
+input,
+select {
+  width: 100%;
+  min-width: 0;
+}
+button {
+  min-width: 44px;
+  cursor: pointer;
+  font-weight: 550;
+}
+button:hover {
+  border-color: var(--green);
+}
+button:disabled {
+  opacity: 0.6;
+}
+.primary {
+  background: var(--green);
+  color: var(--on);
+  border-color: var(--green);
+}
+fieldset {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  margin: 0;
+}
+form {
+  align-items: end;
+}
+label {
+  flex: 1 1 135px;
+  min-width: 0;
+}
+.add {
+  padding: 21px;
+  margin: 24px 0;
+  background: var(--band);
+  border-radius: 12px;
+}
+article {
+  border-bottom: 1px solid var(--rule);
+  padding: 12px 0;
+}
+.detail {
+  text-align: left;
+  flex: 1;
+  min-width: 110px;
+  background: transparent;
+  border-color: transparent;
+  padding-left: 0;
+}
+article form {
+  flex: 0 1 270px;
+  flex-wrap: nowrap;
+}
+article strong {
+  min-width: 115px;
+  text-align: right;
+}
+.login {
+  max-width: 430px;
+  margin: 6vh auto;
+}
+.login img {
+  width: 100%;
+  max-height: 190px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.login h1 {
+  margin: 24px 0;
+}
+dialog {
+  background: var(--bg);
+  color: var(--ink);
+  width: 460px;
+  max-width: 95vw;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  padding: 26px;
+}
+dialog::backdrop {
+  background: #10271d77;
+}
+dialog label {
+  flex-basis: 100%;
+}
+:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  article form {
+    order: 3;
+    flex: 1 1 100%;
+  }
+  .add label {
+    flex-basis: 100%;
+  }
+  header {
+    gap: 6px;
+  }
+  button {
+    padding-inline: 8px;
+  }
+}

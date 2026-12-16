@@ -33,7 +33,7 @@ export async function snapshot(
   const { l, r } = await state(db, owner, false);
   await afterVersion?.();
   const result = await db.query(
-    "select id,effective::text as date,merchant,category,cents,rev from ledger.events where owner=$1 order by effective,id",
+    "select id,effective::text as date,merchant,category,cents,rev,(select json_agg(json_build_object('operation',operation,'action',action,'rev',a.rev,'reason',reason,'cents',a.cents,'category',new_category) order by a.rev desc) from ledger.audit a where a.owner=e.owner and a.event=e.id) history from ledger.events e where owner=$1 order by effective,id",
     [owner],
   );
   const rows = result.rows.map((item) => ({
@@ -41,6 +41,7 @@ export async function snapshot(
     date: item.date,
     merchant: item.merchant,
     category: item.category,
+    history: item.history ?? [],
     rev: safe(item.rev),
     cents: safe(item.cents),
   }));
@@ -72,10 +73,22 @@ export async function post(
     if (old.intent !== intent) throw new Refusal("conflict");
     return old.result;
   }
+  if (
+    (
+      await db.query(
+        "select 1 from ledger.cancelled where owner=$1 and operation=$2",
+        [owner, c.key],
+      )
+    ).rowCount
+  )
+    throw new Refusal("conflict");
   let id: string, month: string, cents: number, rev: number;
+  let category: string,
+    oldCategory: string | null = null;
   let previous: number | null = null;
   if (c.action === "add") {
     id = randomUUID();
+    category = c.category;
     month = c.date.slice(0, 7);
     cents = c.cents;
     rev = 1;
@@ -83,7 +96,7 @@ export async function post(
     id = c.id;
     const event = (
       await db.query(
-        "select rev,cents,effective::text as day from ledger.events where owner=$1 and id=$2",
+        "select rev,cents,category,effective::text as day from ledger.events where owner=$1 and id=$2",
         [owner, id],
       )
     ).rows[0];
@@ -92,16 +105,25 @@ export async function post(
     month = event.day.slice(0, 7);
     previous = safe(event.cents);
     rev = safe(BigInt(event.rev) + 1n);
-    if (c.action === "edit") cents = c.cents;
-    else {
+    oldCategory = event.category;
+    if (c.action === "edit") {
+      if (
+        (c.cents !== undefined && !c.reason) ||
+        (c.cents === undefined && !c.category)
+      )
+        throw new Refusal("invalid");
+      category = c.category ?? event.category;
+      cents = c.cents ?? previous;
+    } else {
       const source = (
         await db.query(
-          "select previous from ledger.audit where owner=$1 and event=$2 and operation=$3 and rev=$4 and action='edit'",
+          "select previous,old_category from ledger.audit where owner=$1 and event=$2 and operation=$3 and rev=$4 and action='edit'",
           [owner, id, c.operation, c.rev],
         )
       ).rows[0];
       if (!source) throw new Refusal("conflict");
       cents = safe(source.previous);
+      category = source.old_category ?? event.category;
     }
   }
   if (basis.closed.includes(month)) throw new Refusal("closed");
@@ -112,8 +134,8 @@ export async function post(
     );
   } else {
     await db.query(
-      "update ledger.events set cents=$3,rev=$4 where owner=$1 and id=$2",
-      [owner, id, cents, rev],
+      "update ledger.events set cents=$3,rev=$4,category=$5 where owner=$1 and id=$2",
+      [owner, id, cents, rev, category],
     );
   }
   const sum = await db.query(
@@ -134,8 +156,8 @@ export async function post(
     r: safe(updated.rows[0].r),
   };
   await db.query(
-    `insert into ledger.audit(owner,actor,operation,event,rev,action,previous,cents,reason,affected_month,compensates)
- values($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    `insert into ledger.audit(owner,actor,operation,event,rev,action,previous,cents,reason,affected_month,compensates,old_category,new_category)
+ values($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [
       owner,
       c.key,
@@ -147,6 +169,8 @@ export async function post(
       c.action === "add" ? null : c.reason,
       month,
       c.action === "undo" ? c.operation : null,
+      oldCategory,
+      category,
     ],
   );
   await db.query(

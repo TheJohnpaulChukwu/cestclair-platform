@@ -19,7 +19,13 @@ export const command = z.discriminatedUnion("action", [
     category: text,
     cents: positive,
   }),
-  z.strictObject({ ...existing, action: z.literal("edit"), cents: positive }),
+  z.strictObject({
+    ...existing,
+    action: z.literal("edit"),
+    reason: text.optional(),
+    category: text.optional(),
+    cents: positive.optional(),
+  }),
   z.strictObject({
     ...existing,
     action: z.literal("undo"),
@@ -44,6 +50,14 @@ export type View = {
     date: string;
     merchant: string;
     category: string;
+    history: {
+      operation: string;
+      action: string;
+      reason: string | null;
+      category: string | null;
+      cents: number;
+      rev: number;
+    }[];
     cents: number;
     rev: number;
   }[];
