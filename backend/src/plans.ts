@@ -38,7 +38,42 @@ export async function savePlan(
   const p = await readPlans(db, owner);
   if (p.rev !== c.rev) throw new Refusal("conflict");
   if (closed.includes(month)) throw new Refusal("closed");
-  if (c.action === "open") {
+  if (c.action === "goal") {
+    const g = c.goal;
+    if (
+      Object.values(p.assignments ?? {}).some(
+        (a) => a.date <= g.start && a.parts.some((b) => b.goal === g.id),
+      )
+    )
+      throw new Refusal("invalid");
+    p.goals = [...(p.goals ?? []).filter((v) => v.id !== g.id), g];
+  } else if (c.action === "assign") {
+    const row = (
+      await db.query(
+        "select effective::text as date,cents,kind from ledger.events where owner=$1 and id=$2",
+        [owner, c.event],
+      )
+    ).rows[0];
+    if (
+      !row ||
+      !["contribution", "withdrawal"].includes(row.kind) ||
+      !row.date.startsWith(month) ||
+      c.parts.reduce((sum, x) => sum + x.cents, 0) > Number(row.cents) ||
+      c.parts.some(
+        (x) =>
+          !p.goals?.some(
+            (g) => g.id === x.goal && g.start < row.date && !g.archived,
+          ),
+      )
+    )
+      throw new Refusal("invalid");
+    p.assignments ??= {};
+    p.assignments[c.event] = {
+      date: row.date,
+      sign: row.kind === "withdrawal" ? -1 : 1,
+      parts: c.parts,
+    };
+  } else if (c.action === "open") {
     if (p.months[month]) return { rev: p.rev };
     p.months[month] = current(p, month);
   } else if (c.action === "apply") p.months[month] = c.next;
