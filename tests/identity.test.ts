@@ -57,3 +57,22 @@ test.each(["ledger", "plan", "cancelled", "race"])(
     }),
   30000,
 );
+test(
+  "a failed transaction claim rolls back and leaves no phantom cancellation",
+  () =>
+    isolated(async (_, connect) => {
+      const pool = connect(),
+        l = new Ledger(pool, principal),
+        key = id();
+      const failing = new Ledger(pool, principal, {
+        beforeCommit: async () => {
+          throw Error("fixture");
+        },
+      });
+      await expect(failing.write(purchase(key))).rejects.toThrow();
+      await expect(l.plan(plan(key))).resolves.toEqual({ rev: 1 });
+      expect(await l.receipt(key)).toBeNull();
+      expect((await l.read()).rows).toEqual([]);
+    }),
+  30000,
+);

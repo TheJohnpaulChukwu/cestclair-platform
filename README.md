@@ -8,7 +8,7 @@ After verification, run `npm run rehearse` with OpenSSL available. The launcher 
 
 Open two separate browser profiles. Confirm $1,240 remaining, add a $20 Dining purchase and refresh the other session for $1,220. Preview a $10 increase to Home and approve for December. Reload for $1,230. Edit a category in both sessions from the same revision. Only the first save should succeed. Inspect the history and undo with a reason. Try the same journeys by keyboard and in both themes.
 
-Reload preserves state within the run. Ctrl+C stops the launcher and removes the temporary database. Each new run starts fresh. The launcher has no external listener, bank connection or production seed route. When recording a second observation of a card repayment, explicitly choose the original opposite account entry. Linked amounts cannot be edited separately. No automatic import matching.
+Reload preserves state within the run. Ctrl+C stops the launcher and removes the temporary database. Each new run starts fresh. The launcher has no external listener, bank connection or production seed route. When recording a second observation of a card repayment, explicitly choose the original opposite account entry. Linked amounts cannot be edited separately. A competing match blocks the second draft. Check the records before changing the selection. No automatic import matching.
 
 ## Verify
 
@@ -33,8 +33,14 @@ CI is configured for pull requests and main pushes with read-only permissions. I
 
 Use one installation for initdb, postgres, pg_ctl and createdb. For Homebrew check that the directories reported by pg_config --sharedir and pg_config --pkglibdir resolve after upgrades. Do not create a default cluster for tests. A failed shutdown reports the retained temporary path for investigation.
 
-The coverage gate applies per backend and shared contract file. Minimums are 80% for statements, lines and functions and 60% for branches. Browser rehearsal is separate from CI. Schema coverage includes a seeded predecessor migration. Physical devices and independent acceptance remain separate checks.
+The coverage gate applies per backend and shared contract file. Minimums are 80% for statements, lines and functions and 60% for branches. The verification command builds the workspace, then launches synthetic browser regressions using the pinned Playwright Core dev dependency and an existing stable Google Chrome installation. Chrome and OpenSSL must be available on the runner. The tests use disposable browser contexts and isolated loopback HTTPS servers. No browser download runs during setup. Use `npm run test:browser` after a fresh build to repeat this step. Manual device rehearsal is separate. Schema coverage includes a seeded predecessor migration. Physical devices and independent acceptance remain separate checks.
 
 ## Synthetic overview study
 
 With development dependencies installed, run `./node_modules/.bin/vite frontend --host 127.0.0.1 --port 5188` and visit [the local prototype](http://127.0.0.1:5188/prototype.html). The separate HTML entry is excluded from the normal production build. E reproduces the earlier overview, E1 emphasizes a short statement and E2 exposes the signed changes. Select Review, Ordinary or Repair in the study toolbar. Changes are local to the page and reset on reload. Upload stages a fixed synthetic example only. No real data, authentication, AI or durable financial operations.
+
+## Compatibility for local rehearsal
+
+Upgrade the synthetic schema explicitly before using this client. Version 8 reserves operation identifiers per owner across routes. Historical overlaps preserve their original receipts and require separate review. Version 9 attaches unambiguous monthly category references. Ambiguous and unmapped rows remain unbudgeted. Review them in Transactions and explicitly save the appropriate current category. Existing audit labels are retained.
+
+A new allowance approval or savings split requires the ledger and dependency versions `basis.l` and `basis.r` from the displayed snapshot alongside the plan revision. A conflict requires a fresh review. Post the original request unchanged to replay a receipt. Re-read totals after confirmation. Drafts are in-memory only. Use a consistent HTTPS origin with browser storage and Web Locks available.

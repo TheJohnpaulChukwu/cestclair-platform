@@ -1,0 +1,474 @@
+import { test, before, after } from "node:test";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { chromium } from "playwright-core";
+import process from "node:process";
+import { createInterface } from "node:readline";
+import assert from "node:assert/strict";
+
+let browser;
+before(async () => {
+  browser = await chromium.launch({ channel: "chrome" });
+});
+after(async () => {
+  await browser?.close();
+});
+const click = (p, name) => p.getByRole("button", { name, exact: true }).click();
+function journey(name, work) {
+  test(name, { timeout: 40000 }, async (t) => {
+    const server = spawn(
+      process.execPath,
+      ["dist/rehearsal/tests/rehearsal.js"],
+      { stdio: ["ignore", "pipe", "inherit"] },
+    );
+    const exit = once(server, "exit");
+    const pages = [];
+    t.after(async () => {
+      await Promise.all(pages.map((p) => p.context().close()));
+      server.kill();
+      await exit;
+    });
+    const [line] = await Promise.race([
+      once(createInterface({ input: server.stdout }), "line"),
+      exit.then(() => {
+        throw Error("Launcher exited");
+      }),
+    ]);
+    const [, , url, pw] = line.split(" ");
+    assert.match(url, /^https:\/\/127\.0\.0\.1:\d+$/);
+    async function open() {
+      const p = await (
+        await browser.newContext({ ignoreHTTPSErrors: true })
+      ).newPage();
+      pages.push(p);
+      p.setDefaultTimeout(7000);
+      await p.goto(url);
+      await p.locator("input[type=password]").fill(pw);
+      await p.keyboard.press("Enter");
+      await p.locator(".vista").waitFor();
+      return p;
+    }
+    await work(await open(), open, url, pw);
+  });
+}
+async function add(p, merchant = "Fixture", value = "27.32") {
+  await click(p, "Transactions");
+  for (const [k, v] of Object.entries({
+    merchant,
+    category: "Dining",
+    amount: value,
+  }))
+    await p.locator(".add [name=" + k + "]").fill(v);
+}
+const submit = (p) => click(p, "Add entry");
+async function preview(p, i, v) {
+  await click(p, "Budget");
+  await click(p, "Adjust budget this month");
+  if (i === 0) await p.getByLabel("Category", { exact: true }).first().fill(v);
+  else await p.getByLabel("Monthly CAD").nth(i).fill(v);
+  await click(p, "Preview adjustments");
+}
+journey(
+  "rename keeps one allowance in preview, approval and drill-through",
+  async (p) => {
+    await preview(p, 0, "Housing");
+    const impact = await p.getByText(/^After ·/).textContent();
+    await click(p, "Approve this month only");
+    await p.getByText("Saved.", { exact: true }).first().waitFor();
+    await p.reload();
+    await p.locator(".vista").waitFor();
+    assert.match(impact, /1,200\.00 projected/);
+    const home = p.locator(".category").filter({ hasText: "Housing" });
+    assert.match(await home.textContent(), /1,600\.00 of/);
+    await home.locator("summary").click();
+    await home.getByText(/Lakeview/).waitFor();
+  },
+);
+journey("stale impact needs a second review", async (p, open) => {
+  const b = await open();
+  await preview(p, 2, "400");
+  await p.getByText(/^After .*1,150/).waitFor();
+  await add(b, "Surprise", "800");
+  await submit(b);
+  await b.getByText("Surprise", { exact: false }).first().waitFor();
+  const response = p.waitForResponse((r) => r.url().endsWith("/plans"));
+  await click(p, "Approve this month only");
+  assert.equal((await response).status(), 409);
+  await p.getByText(/^After .*600\.00/).waitFor();
+  await click(p, "Review updated preview");
+  await click(p, "Approve this month only");
+  await p.getByText("Saved.", { exact: true }).first().waitFor();
+});
+journey(
+  "offline logout survives reconnect, Back and reload",
+  async (p, open, url) => {
+    const b = await open();
+    await p.context().setOffline(true);
+    await click(p, "Sign out");
+    await p
+      .getByText(/unconfirmed|unavailable|pending/i)
+      .first()
+      .waitFor();
+    await p.context().setOffline(false);
+    await p.reload();
+    await p.locator("input[type=password], .vista").first().waitFor();
+    assert.equal(await p.locator(".vista").count(), 0);
+    await p.goto("about:blank");
+    await p.goBack();
+    await p.locator("input[type=password]").waitFor();
+    assert.equal((await p.request.get(url + "/api/v1/session")).status(), 401);
+    await b.reload();
+    await b.locator(".vista").waitFor();
+  },
+);
+journey(
+  "lost acknowledgement clears just the recovered add, permits deliberate repeat",
+  async (p) => {
+    await add(p);
+    let drop = true;
+    await p.route("**/api/v1/transactions", async (route) => {
+      if (!drop || route.request().method() !== "POST") return route.continue();
+      drop = false;
+      assert.equal((await route.fetch()).status(), 200);
+      await route.abort();
+    });
+    await submit(p);
+    await p
+      .getByText("Saved entry recovered.", { exact: true })
+      .first()
+      .waitFor();
+    assert.equal(await p.locator(".add [name=merchant]").inputValue(), "");
+    await submit(p);
+    assert.equal(
+      await p.locator("article").filter({ hasText: "Fixture" }).count(),
+      1,
+    );
+    await add(p);
+    await submit(p);
+    await p.locator("article").filter({ hasText: "Fixture" }).nth(1).waitFor();
+  },
+);
+journey(
+  "dirty category survives another session and needs resolution",
+  async (p, open) => {
+    const b = await open();
+    const input = (x) => x.getByLabel("Category for Juniper Table");
+    await click(p, "Transactions");
+    await click(b, "Transactions");
+    await input(p).fill("Trip draft");
+    await input(b).fill("Fuel");
+    await input(b).press("Enter");
+    await b.getByText("Saved", { exact: true }).first().waitFor();
+    await click(p, "Refresh");
+    await p.getByText(/Server.*Fuel/).waitFor();
+    assert.equal(await input(p).inputValue(), "Trip draft");
+    await click(p, "Keep my draft");
+    await input(p).press("Enter");
+    await p.getByText("Saved", { exact: true }).first().waitFor();
+    await p.reload();
+    await click(p, "Transactions");
+    assert.equal(await input(p).inputValue(), "Trip draft");
+  },
+);
+journey(
+  "unfinished entry keeps the complete date across month changes",
+  async (p) => {
+    await add(p, "Lodging", "16.00");
+    const date = p.locator(".add [name=date]");
+    await date.fill("2026-12-23");
+    await p.getByLabel("Month", { exact: true }).fill("2027-01");
+    await p.getByLabel("Month", { exact: true }).fill("2026-12");
+    assert.equal(await date.inputValue(), "2026-12-23");
+    assert.equal(await p.locator(".add [name=amount]").inputValue(), "16.00");
+  },
+);
+journey("paired repayment refusal explains why", async (p) => {
+  await add(p, "Mirror", "200");
+  await p.locator(".add select").first().selectOption("repayment");
+  await p.locator("[name=account]").selectOption("card");
+  await p.locator("[name=related]").selectOption({ index: 1 });
+  await submit(p);
+  await p.getByText(/matched counterpart/).click();
+  await p.locator("dialog [name=amount]").fill("199");
+  await p.locator("[name=reason]").fill("Test");
+  await click(p, "Confirm");
+  await p
+    .locator("dialog")
+    .getByText(/matched repayment/i)
+    .first()
+    .waitFor();
+});
+journey(
+  "sign-out hides the workspace in sibling tabs before confirmation",
+  async (p, open, url) => {
+    const sibling = await p.context().newPage();
+    sibling.setDefaultTimeout(7000);
+    await sibling.goto(url);
+    await sibling.locator(".vista").waitFor();
+    await p.context().setOffline(true);
+    await click(p, "Sign out");
+    await sibling.locator(".vista").waitFor({ state: "detached" });
+    await p.context().setOffline(false);
+    await p.locator("input[type=password]").waitFor();
+    await sibling.reload();
+    await sibling.locator("input[type=password]").waitFor();
+  },
+);
+journey(
+  "pending revocation survives a browser process restart",
+  async (p, open, url, pw) => {
+    const fs = await import("node:fs/promises");
+    const dir = await fs.mkdtemp("/tmp/cc-profile-");
+    const launch = () =>
+      chromium.launchPersistentContext(dir, {
+        channel: "chrome",
+        ignoreHTTPSErrors: true,
+      });
+    let context;
+    try {
+      context = await launch();
+      const a = await context.newPage();
+      a.setDefaultTimeout(7000);
+      await a.goto(url);
+      await a.locator("[name=password]").fill(pw);
+      await a.keyboard.press("Enter");
+      await a.locator(".vista").waitFor();
+      await context.setOffline(true);
+      await click(a, "Sign out");
+      await a.getByText("Sign-out pending").waitFor();
+      await context.close();
+      context = await launch();
+      const b = await context.newPage();
+      b.setDefaultTimeout(7000);
+      const reads = [];
+      b.on("request", (r) => {
+        if (r.url().endsWith("/transactions")) reads.push(r.method());
+      });
+      await b.goto(url);
+      await b.locator("[name=password]").waitFor();
+      assert.deepEqual(reads, []);
+      assert.equal(
+        (await b.request.get(url + "/api/v1/session")).status(),
+        401,
+      );
+      await b.locator("[name=password]").fill(pw);
+      await b.keyboard.press("Enter");
+      await b.locator(".vista").waitFor();
+    } finally {
+      await context?.close();
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  },
+);
+journey("a failed delivery keeps the exact draft for retry", async (p) => {
+  await add(p, "Retry", "30.19");
+  let drop = true;
+  await p.route("**/api/v1/transactions", (r) => {
+    if (drop && r.request().method() === "POST") {
+      drop = false;
+      return r.abort();
+    }
+    return r.continue();
+  });
+  await submit(p);
+  await p
+    .getByText(/entry was not saved/)
+    .first()
+    .waitFor();
+  assert.equal(await p.locator(".add [name=amount]").inputValue(), "30.19");
+  await submit(p);
+  await p.locator("article").filter({ hasText: "Retry" }).waitFor();
+});
+journey(
+  "refresh does not replace an amount correction with another revision",
+  async (p, open) => {
+    const b = await open();
+    for (const x of [p, b]) await click(x, "Transactions");
+    await p.getByRole("button", { name: /Juniper Table/ }).click();
+    await p.locator("dialog [name=amount]").fill("149");
+    await b.getByLabel("Category for Juniper Table").fill("Lunch");
+    await b.getByLabel("Category for Juniper Table").press("Enter");
+    await b.getByText("Saved", { exact: true }).first().waitFor();
+    await p.evaluate(() =>
+      globalThis.dispatchEvent(new globalThis.Event("focus")),
+    );
+    await p
+      .locator("dialog")
+      .getByText(/changed during editing/i)
+      .waitFor();
+    assert.equal(await p.locator("dialog [name=amount]").inputValue(), "149");
+    assert.ok(await p.getByRole("button", { name: "Confirm" }).isDisabled());
+  },
+);
+journey(
+  "a selected repayment cannot silently become unlinked after refresh",
+  async (p, open) => {
+    const b = await open();
+    for (const x of [p, b]) {
+      await add(x, "Linked", "200");
+      await x.locator(".add select").first().selectOption("repayment");
+      await x.locator("[name=account]").selectOption("card");
+      await x.locator("[name=related]").selectOption({ index: 1 });
+    }
+    await submit(b);
+    await b.getByText(/matched counterpart/).waitFor();
+    await click(p, "Refresh");
+    await p.getByText(/matched counterpart/).waitFor();
+    if (await p.getByRole("button", { name: "Add entry" }).isEnabled()) {
+      const response = p.waitForResponse(
+        (r) =>
+          r.url().endsWith("transactions") && r.request().method() === "POST",
+      );
+      await submit(p);
+      assert.fail("unlinked save status " + (await response).status());
+    }
+  },
+);
+journey(
+  "December rehearsal across two themes, four screens, keyboard and magnified layouts",
+  async (p) => {
+    let samples = 0;
+    for (const [width, height, zoom = 1] of [
+      [320, 568],
+      [390, 844],
+      [568, 320],
+      [768, 1024],
+      [1024, 768],
+      [1440, 900],
+      [720, 450, 2],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await p.evaluate((z) => {
+        globalThis.document.documentElement.style.zoom = String(z);
+      }, zoom);
+      for (const theme of ["Dark", "Light"]) {
+        for (const page of ["Overview", "Transactions", "Budget", "Goals"]) {
+          await click(p, page);
+          const size = await p.evaluate(() => [
+            globalThis.document.documentElement.scrollWidth,
+            globalThis.innerWidth,
+          ]);
+          assert.ok(
+            size[0] <= size[1],
+            JSON.stringify({ page, theme, width, height, zoom, size }),
+          );
+          samples++;
+        }
+        await click(p, theme);
+      }
+    }
+    assert.equal(samples, 56);
+    await click(p, "Overview");
+    await p.getByText("$1,240.00", { exact: true }).waitFor();
+    await p.locator(".metrics summary").nth(1).focus();
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("Tab");
+    await p.keyboard.press("Enter");
+    await p.locator("dialog[open]").waitFor();
+    await p.keyboard.press("Escape");
+    assert.ok(await p.locator(".metrics button:focus").count());
+  },
+);
+journey(
+  "plan replacement invalidates an older preview even without a new purchase",
+  async (p, open) => {
+    const b = await open();
+    await preview(p, 2, "400");
+    await preview(b, 2, "350.01");
+    await click(b, "Approve this month only");
+    await b.getByText("Saved.", { exact: true }).first().waitFor();
+    const response = p.waitForResponse((r) => r.url().endsWith("/plans"));
+    await click(p, "Approve this month only");
+    assert.equal((await response).status(), 409);
+    await p
+      .getByText(/Financial inputs changed/)
+      .first()
+      .waitFor();
+    await p.reload();
+    await click(p, "Budget");
+    await p
+      .getByText(/350\.01/)
+      .first()
+      .waitFor();
+  },
+);
+journey(
+  "unconfirmed write stays blocked through a failed lookup and recovers after reload",
+  async (p) => {
+    await add(p, "Recover", "2.79");
+    await p.route("**/api/v1/operations/*/resolve", (route) => route.abort());
+    await p.route("**/api/v1/transactions", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      assert.equal((await route.fetch()).status(), 200);
+      await route.abort();
+    });
+    await submit(p);
+    await p
+      .getByText(/Save unconfirmed/)
+      .first()
+      .waitFor();
+    assert.ok(await p.getByRole("button", { name: "Add entry" }).isDisabled());
+    await p.unrouteAll({ behavior: "wait" });
+    await p.reload();
+    await p
+      .getByText("Saved entry recovered.", { exact: true })
+      .first()
+      .waitFor();
+    await click(p, "Transactions");
+    assert.equal(
+      await p.locator("article").filter({ hasText: "Recover" }).count(),
+      1,
+    );
+  },
+);
+journey(
+  "an external profile change leaves the unfinished allowance visible",
+  async (p, open) => {
+    const b = await open();
+    await click(p, "Budget");
+    await click(p, "Adjust budget this month");
+    await p.getByLabel("Monthly CAD").first().fill("1599");
+    await preview(b, 2, "400");
+    await click(b, "Approve this month only");
+    await b.getByText("Saved.", { exact: true }).first().waitFor();
+    await click(p, "Refresh");
+    await p.getByText(/unsaved plan/i).waitFor();
+    assert.equal(
+      await p.getByLabel("Monthly CAD").first().inputValue(),
+      "1599",
+    );
+    assert.ok(
+      await p.getByRole("button", { name: "Preview adjustments" }).isDisabled(),
+    );
+    await click(p, "Discard draft and reload");
+    await p
+      .getByText(/400\.00/)
+      .first()
+      .waitFor();
+  },
+);
+journey(
+  "goal splits remain visible but cannot be applied after a competing plan update",
+  async (p, open) => {
+    const b = await open();
+    await click(p, "Goals");
+    await p
+      .locator("summary")
+      .filter({ hasText: /contribution/ })
+      .click();
+    await p.getByLabel("House fund CAD").fill("710");
+    await preview(b, 2, "400");
+    await click(b, "Approve this month only");
+    await b.getByText("Saved.", { exact: true }).first().waitFor();
+    await click(p, "Refresh");
+    await p.getByText(/unsaved plan/i).waitFor();
+    assert.equal(await p.getByLabel("House fund CAD").inputValue(), "710");
+    assert.ok(await p.getByRole("button", { name: "Save split" }).isDisabled());
+    await click(p, "Discard draft and reload");
+    await p
+      .locator("summary")
+      .filter({ hasText: /contribution/ })
+      .click();
+    assert.equal(await p.getByLabel("House fund CAD").inputValue(), "750.00");
+  },
+);

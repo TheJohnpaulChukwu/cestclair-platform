@@ -199,3 +199,7 @@ Reject unilateral amount edits with a specific reason and keep a contested repay
 ## 2026-12-16 · fix(workspace): retain unfinished plan forms during concurrent refresh
 
 Keep contested allowance and goal drafts visible until explicit discard. Four browser journeys passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · test(workspace): run synthetic Chrome journeys in the verification gate
+
+Add 17 browser journeys, seeded migration checks for versions 1–9 and rollback coverage. Browser suite and 15 focused service cases passed. Verification now requires installed Chrome and OpenSSL. Local synthetic verification only. Independent review pending.

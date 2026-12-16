@@ -37,3 +37,47 @@ test("upgrade preserves legacy purchase and recovers receipts only for the same 
     await expect(ledger.receipt("bad")).rejects.toThrow("invalid");
   }, false);
 }, 30000);
+test.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
+  "seeded schema %i reaches the current revision and reapplies cleanly",
+  (start) =>
+    isolated(async (admin, connect) => {
+      await migrate(admin, start);
+      await admin.query("insert into ledger.owners(owner) values($1)", [
+        principal,
+      ]);
+      const id = randomUUID();
+      await admin.query(
+        "insert into ledger.events(owner,id,effective,merchant,category,cents,rev) values($1,$2,'2024-02-29','Example','Trip',2301,1)",
+        [principal, id],
+      );
+      await migrate(admin);
+      await migrate(admin);
+      await checkSchema(admin);
+      await admin.query("reset role");
+      const l = new Ledger(connect(), principal);
+      const edit = await l.write({
+        action: "edit",
+        key: randomUUID(),
+        id,
+        reason: "Example",
+        rev: 1,
+        cents: 2100,
+      });
+      await l.write({
+        action: "undo",
+        key: randomUUID(),
+        id,
+        reason: "Restore",
+        rev: 2,
+        operation: edit.key,
+      });
+      expect((await l.read()).rows[0]).toMatchObject({
+        id,
+        date: "2024-02-29",
+        rev: 3,
+        category: "Trip",
+        cents: 2301,
+      });
+    }, false),
+  30000,
+);
