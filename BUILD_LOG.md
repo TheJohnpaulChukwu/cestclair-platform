@@ -253,3 +253,7 @@ Documentation-only self-review against the repository scripts and coverage confi
 ## TypeScript documentation and design review · 16 December 2026
 
 Clarified mandatory class and method contracts, added a ledger recovery example, and made OOP, SOLID, DRY and KISS explicit review checks. Documentation only. Manual review remains necessary. Formatting, links, baseline integrity and diff checks passed.
+
+## Class attribution · 16 December 2026
+
+Required author and original writing date in every hand-written class block and the review checklist. Backfilled the four existing classes using their earliest recorded introductions. Local TypeScript syntax tree inspection verified both tags on all four classes. Transpilation without comments matched the previous revision. Formatting, documentation integrity and whitespace checks passed. No runtime behavior changed. The tag inspection was a one-time check, outside CI.

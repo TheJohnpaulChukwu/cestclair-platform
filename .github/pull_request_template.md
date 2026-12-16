@@ -18,6 +18,7 @@
 
 <!-- For code changes cite affected symbols, one product guarantee and the test protecting it. Explain inapplicable checks. For prose-only changes replace this checklist with a brief scope note. -->
 
+- [ ] Every touched class has `@author Johnpaul Chukwu` and its original writing date as `@Date YYYY-MM-DD`.
 - [ ] Class and method TSDoc explains responsibility, technical behavior and product consequences.
 - [ ] OOP and SOLID reviewed for state ownership, responsibility, extension, substitution, interface size and dependency direction.
 - [ ] DRY and KISS reviewed for a single authoritative rule and the simplest safe implementation.

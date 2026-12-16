@@ -36,6 +36,7 @@ For a behavior-preserving refactor, establish characterization tests first and c
 
 Every new or modified hand-written TypeScript class, including a local class, requires a TSDoc-compatible `/** ... */` block immediately above its declaration. Changing a member counts as touching its class. Document each new or changed method, including private and static methods, constructors and accessors. Keep existing comments accurate when callers or guarantees change. Apply the same contract to exported functions and interfaces and to internal functions that make consequential decisions. Generated files stay reproducible. Document their source contract.
 
+- **Class attribution** — Every hand-written class block must include exactly one `@author Johnpaul Chukwu` and one `@Date YYYY-MM-DD` on separate lines. Use the original writing date and preserve it through edits, moves and merges. For backfills use the earliest verified introduction in project history unless better evidence exists. Flag unknown dates instead of guessing. The capitalized `@Date` is a project-specific tag.
 - **Class summary** — State the single responsibility and the product outcome it protects. In `@remarks` explain owned state, collaborators, lifecycle, boundaries and invariants where relevant. Name the operations that form a critical sequence. Keep individual method details beside their declarations.
 - **Method summary** — State the caller's intent and observable consequence. Describe relevant preconditions, side effects, persistence, units, ordering, concurrency, errors, retries and whether outcomes can be uncertain. For a private helper, explain the guarantee it provides to its caller. A simple member may cover both purpose and effect in one sentence.
 - **Tags** — Use `@param name - meaning` for inputs whose semantics need explanation, `@returns` for meaningful outcomes and `@throws` for relevant exceptions or rejected promises. Use `@example` for easily misused contracts. Leave TypeScript types in the signature. Add short inline comments beside subtle constraints.
@@ -51,6 +52,9 @@ Illustrative excerpt based on the existing ledger. This shows why an absent rece
  * @remarks
  * Uses the owner-bound database pool supplied at startup. A receipt lookup
  * only observes a result. Calling resolve can prevent a later write.
+ *
+ * @author Johnpaul Chukwu
+ * @Date 2026-12-14
  */
 class Ledger {
   /**

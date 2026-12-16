@@ -33,6 +33,18 @@ const knownCodes = new Set([
   "retryable",
   "unavailable",
 ]);
+
+/**
+ * Flags repeated ledger failures without recording transaction details.
+ *
+ * @remarks
+ * Bounds recent diagnostics and raises the first integrity alarm even when
+ * the daily event limit is reached. Failed notifications mark delivery as
+ * degraded without changing the outcome of a financial operation.
+ *
+ * @author Johnpaul Chukwu
+ * @Date 2026-12-14
+ */
 export class Signals {
   readonly recent: Signal[] = [];
   integrityEvent?: Signal;
@@ -119,8 +131,17 @@ type Controls = {
 };
 const admitted = new WeakMap<pg.Pool, number>();
 
-// A trusted composition supplies a dedicated login pool for one owner.
-// No client field can select it. No routes are installed by this module.
+/**
+ * Coordinates one owner’s ledger operations and recovery after a lost reply.
+ *
+ * @remarks
+ * Trusted startup code supplies the owner and dedicated database pool.
+ * A client cannot select either. A receipt lookup observes a saved result,
+ * while resolving an uncommitted key can prevent a delayed duplicate write.
+ *
+ * @author Johnpaul Chukwu
+ * @Date 2026-12-14
+ */
 export class Ledger {
   readonly signals: Signals;
   private readonly now: () => number;
