@@ -92,20 +92,22 @@ export function display(current: View, incoming: View) {
 }
 
 export function totals(
-  rows: Pick<View["rows"][number], "cents" | "kind" | "account">[],
+  rows: (Pick<View["rows"][number], "cents" | "kind" | "account"> & {
+    related?: string | null;
+  })[],
 ) {
   let total = 0,
     income = 0,
     debtChange = 0,
     savings = 0;
-  for (const { kind, cents, account } of rows) {
+  for (const { kind, cents, account, related } of rows) {
     const expense =
       kind === "purchase" ? cents : kind === "refund" ? -cents : 0;
     total += expense;
     if (kind === "income") income += cents;
     if (kind === "contribution") savings += cents;
     if (kind === "withdrawal") savings -= cents;
-    if (kind === "repayment") debtChange -= cents;
+    if (kind === "repayment" && !related) debtChange -= cents;
     else if (account === "card") debtChange += expense;
   }
   return { total, income, debtChange, savings };

@@ -102,7 +102,13 @@ export async function post(
     pending = c.pending ?? false;
     if (pending && c.kind && c.kind !== "purchase")
       throw new Refusal("invalid");
-    if (
+    if (c.kind === "repayment" && c.related) {
+      const match = await db.query(
+        "select 1 from ledger.events a where a.owner=$1 and a.id=$2 and a.kind='repayment' and a.related is null and a.cents=$3 and ((a.account='card' and $4 in ('chequing','savings')) or (a.account in ('chequing','savings') and $4='card')) and not exists(select 1 from ledger.events b where b.owner=a.owner and b.related=a.id)",
+        [owner, c.related, c.cents, c.account],
+      );
+      if (!match.rowCount) throw new Refusal("invalid");
+    } else if (
       c.related &&
       (c.kind !== "refund" ||
         !(
@@ -168,6 +174,16 @@ export async function post(
     }
   }
   if (c.action !== "add") {
+    if (
+      previous !== cents &&
+      (
+        await db.query(
+          "select 1 from ledger.events where owner=$1 and kind='repayment' and (related=$2 or (id=$2 and related is not null))",
+          [owner, id],
+        )
+      ).rowCount
+    )
+      throw new Refusal("conflict");
     const allocated =
       (await readPlans(db, owner)).assignments?.[id]?.parts.reduce(
         (sum, x) => sum + x.cents,

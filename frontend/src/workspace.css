@@ -298,3 +298,6 @@ progress {
     font-size: 36px;
   }
 }
+.line > input[type="month"] {
+  width: auto;
+}

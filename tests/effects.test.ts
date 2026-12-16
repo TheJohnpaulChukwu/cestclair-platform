@@ -77,3 +77,43 @@ test(
     }),
   30000,
 );
+test(
+  "a confirmed second leg cannot repay the debt twice or invent utilization",
+  () =>
+    isolated(async (_, connect) => {
+      const l = new Ledger(connect(), principal);
+      const payment = (account: string, related?: string, cents = 5000) =>
+        l.write({
+          action: "add",
+          key: randomUUID(),
+          currency: "CAD",
+          date: "2026-12-02",
+          merchant: "Card",
+          category: "Payment",
+          account,
+          kind: "repayment",
+          cents,
+          related,
+        });
+      const t = await payment("chequing");
+      await expect(payment("chequing", t.id)).rejects.toThrow();
+      await expect(payment("card", t.id, 5001)).rejects.toThrow();
+      await payment("card", t.id);
+      await expect(payment("card", t.id)).rejects.toThrow();
+      await expect(
+        l.write({
+          action: "edit",
+          key: randomUUID(),
+          id: t.id,
+          rev: 1,
+          cents: 4000,
+          reason: "Change",
+        }),
+      ).rejects.toThrow();
+      const v = await l.read();
+      expect(v.debtChange).toBe(-5000);
+      expect(v.total).toBe(0);
+      expect(v).not.toHaveProperty("utilization");
+    }),
+  30000,
+);

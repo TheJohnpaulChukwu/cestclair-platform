@@ -269,7 +269,9 @@ function Workspace() {
                 aria-label="Month"
                 type="month"
                 value={month}
-                onChange={(e) => period(e.target.value)}
+                onChange={(e) => {
+                  if (e.target.value) period(e.target.value);
+                }}
               />
               <button onClick={() => void refresh()}>Refresh</button>
             </div>
@@ -373,16 +375,25 @@ function Workspace() {
                         <input type="checkbox" name="pending" />
                       </label>
                     )}
-                    {kind === "refund" && (
+                    {(kind === "refund" || kind === "repayment") && (
                       <label>
-                        Purchase
+                        {kind === "refund"
+                          ? "Purchase"
+                          : "Same payment on other account"}
                         <select name="related">
                           <option value="">Unlinked</option>
                           {view.rows
-                            .filter((x) => x.kind === "purchase")
+                            .filter((x) =>
+                              kind === "refund"
+                                ? x.kind === "purchase"
+                                : x.kind === "repayment" &&
+                                  !x.related &&
+                                  !view.rows.some((y) => y.related === x.id),
+                            )
                             .map((x) => (
                               <option key={x.id} value={x.id}>
-                                {x.date} · {x.merchant} {money(x.cents)}
+                                {x.date} · {x.account} · {x.merchant}{" "}
+                                {money(x.cents)}
                               </option>
                             ))}
                         </select>
@@ -441,6 +452,9 @@ function Workspace() {
                       {r.merchant}
                       <small>
                         {r.date} · {r.kind}
+                        {r.kind === "repayment" && r.related
+                          ? " · matched counterpart"
+                          : ""}
                         {r.pending ? " · pending" : ""} · Details
                       </small>
                     </button>

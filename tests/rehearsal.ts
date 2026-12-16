@@ -1,0 +1,95 @@
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { createServer } from "node:https";
+import { join, extname } from "node:path";
+import { once } from "node:events";
+import { createApp } from "../backend/src/app.js";
+import { passwordHash } from "../backend/src/access.js";
+import { Ledger } from "../backend/src/ledger.js";
+import { isolated, principal } from "./manual-fixture.js";
+import { seed } from "./seed.js";
+function tls() {
+  const dir = mkdtempSync("/tmp/cc-local-");
+  try {
+    const key = join(dir, "key"),
+      cert = join(dir, "cert");
+    execFileSync(
+      "openssl",
+      [
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-days",
+        "1",
+        "-subj",
+        "/CN=localhost",
+        "-keyout",
+        key,
+        "-out",
+        cert,
+      ],
+      { stdio: "ignore" },
+    );
+    return { key: readFileSync(key), cert: readFileSync(cert) };
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+}
+await isolated(async (admin, connect) => {
+  const pool = connect(),
+    password = randomBytes(18).toString("base64url");
+  await admin.query("insert into ledger.login values($1,$2)", [
+    principal,
+    await passwordHash(password),
+  ]);
+  await seed(new Ledger(pool, principal));
+  const server = createServer(tls());
+  server.listen(0, "127.0.0.1");
+  try {
+    await once(server, "listening");
+    const addr = server.address();
+    if (!addr || typeof addr === "string") throw Error("No local address");
+    const host = "127.0.0.1:" + addr.port,
+      origin = "https://" + host;
+    const app = createApp({ pool, origin, owner: principal });
+    await app.ready();
+    const mime: Record<string, string> = {
+      ".css": "text/css",
+      ".js": "text/javascript",
+      ".png": "image/png",
+      ".svg": "image/svg+xml",
+      ".html": "text/html; charset=utf-8",
+    };
+    const assets = new Map([["/", "index.html"]]);
+    for (const f of readdirSync("frontend/dist/assets"))
+      if (mime[extname(f)]) assets.set("/assets/" + f, "assets/" + f);
+    server.on("request", (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader(
+        "Content-Security-Policy",
+        "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
+      );
+      if (req.headers.host !== host) return res.writeHead(403).end();
+      const path = req.url ?? "",
+        file = assets.get(path);
+      if (file && req.method === "GET")
+        return res
+          .writeHead(200, { "Content-Type": mime[extname(file)]! })
+          .end(readFileSync(join("frontend/dist", file)));
+      if (path.startsWith("/api/v1/")) return app.routing(req, res);
+      res.writeHead(404).end();
+    });
+    console.log("Synthetic only", origin, password);
+    await new Promise<void>((resolve) => {
+      process.once("SIGINT", () => resolve());
+      process.once("SIGTERM", () => resolve());
+    });
+    await app.close();
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});
