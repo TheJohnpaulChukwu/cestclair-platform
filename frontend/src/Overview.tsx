@@ -296,17 +296,41 @@ export function Goals({ p, month, rows, submit }: Data) {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
                 try {
-                  const parts = goals
-                    .map((g) => ({
-                      goal: g.id,
-                      cents: amount(String(f.get(g.id) || "0")),
-                    }))
-                    .filter((x) => x.cents);
+                  const previous = p.assignments?.[r.id]?.parts ?? [];
+                  const parts: { goal: string; cents: number }[] = [],
+                    release: string[] = [];
+                  for (const goal of goals) {
+                    const assigned = previous.some(
+                      (part) => part.goal === goal.id,
+                    );
+                    if (assigned && goal.archived) {
+                      warn(
+                        "Restore the archived goal before changing the split.",
+                      );
+                      return;
+                    }
+                    if (goal.archived || goal.start >= r.date) continue;
+                    const value = f.get(goal.id);
+                    if (typeof value !== "string" || !value.trim()) {
+                      warn(
+                        "Enter zero to release an allocation. A missing amount cannot change the split.",
+                      );
+                      return;
+                    }
+                    const cents = amount(value);
+                    if (cents) parts.push({ goal: goal.id, cents });
+                    else if (assigned) release.push(goal.id);
+                  }
                   if (parts.reduce((t, x) => t + x.cents, 0) > r.cents) {
                     warn("Split exceeds transfer.");
                     return;
                   }
-                  void submit({ action: "assign", event: r.id, parts });
+                  void submit({
+                    action: "assign",
+                    event: r.id,
+                    parts,
+                    release,
+                  });
                 } catch {
                   warn("Check amounts.");
                 }

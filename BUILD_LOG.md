@@ -215,3 +215,7 @@ Require an explicit independent or counterpart decision on new repayments after 
 ## 2026-12-16 · fix(workspace): preserve contested links through edits and navigation
 
 Use controlled per-month fields with an explicit relationship decision. Block stale submission, including Enter and direct submit. Seven Chrome cases and types passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(goals): require explicit release of existing allocations
+
+Keep omitted amounts distinct from zero. Validate release IDs against prior allocations and block archived changes until restoration. Three service tests, two browser cases and types passed. Local synthetic verification only. Independent review pending.

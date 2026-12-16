@@ -82,6 +82,20 @@ export async function savePlan(
       )
     )
       throw new Refusal("invalid");
+    const before = p.assignments?.[c.event]?.parts ?? [];
+    const removed = before.filter(
+      (part) => !c.parts.some((next) => part.goal === next.goal),
+    );
+    const release = c.release ?? [];
+    if (
+      removed.length !== release.length ||
+      removed.some(
+        (part) =>
+          !release.includes(part.goal) ||
+          !p.goals?.some((g) => g.id === part.goal && !g.archived),
+      )
+    )
+      throw new Refusal("invalid");
     p.assignments ??= {};
     p.assignments[c.event] = {
       date: row.date,

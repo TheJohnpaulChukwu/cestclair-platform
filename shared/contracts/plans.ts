@@ -51,6 +51,7 @@ export const change = z.discriminatedUnion("action", [
     action: z.literal("assign"),
     basis,
     event: z.uuid(),
+    release: z.array(z.uuid()).max(50).optional(),
     parts: z
       .array(split)
       .max(50)

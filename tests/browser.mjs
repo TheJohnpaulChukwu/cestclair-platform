@@ -711,3 +711,29 @@ journey(
     assert.ok(await p.getByRole("button", { name: "Add entry" }).isDisabled());
   },
 );
+journey(
+  "a blank assigned amount is not an instruction to release savings",
+  async (p) => {
+    await click(p, "Goals");
+    await p
+      .locator("summary")
+      .filter({ hasText: /contribution/ })
+      .click();
+    const v = await snapshot(p);
+    await p.getByLabel("House fund CAD").fill("");
+    await click(p, "Save split");
+    await p
+      .getByText(/enter zero/i)
+      .first()
+      .waitFor();
+    assert.deepEqual(await snapshot(p), v);
+    await p.getByLabel("House fund CAD").fill("0");
+    await click(p, "Save split");
+    await p.getByText("Saved.", { exact: true }).first().waitFor();
+    const after = await snapshot(p),
+      event = v.rows.find((r) => r.kind === "contribution");
+    assert.deepEqual(after.plans.assignments[event.id].parts, []);
+    assert.equal(after.savings, v.savings);
+    assert.equal(after.l, v.l);
+  },
+);

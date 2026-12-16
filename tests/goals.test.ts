@@ -1,3 +1,4 @@
+import { seed } from "./seed.js";
 import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
 import { Ledger } from "../backend/src/ledger.js";
@@ -74,5 +75,72 @@ test(
         progress(plans, { ...g, deadline: undefined }, month).required,
       ).toBeNull();
     }, true),
+  30000,
+);
+test(
+  "an omitted archived allocation cannot be erased by replacing the split",
+  () =>
+    isolated(async (_, connect) => {
+      const l = new Ledger(connect(), principal);
+
+      await seed(l);
+      const month = "2026-12",
+        v = await l.read(),
+        goal = v.plans!.goals![0]!,
+        event = v.rows.find((x) => x.kind === "contribution")!.id;
+      await l.plan({
+        action: "goal",
+        rev: v.plans!.rev,
+        month,
+        key: id(),
+        goal: { ...goal, archived: true },
+      });
+      const held = await l.read();
+      await expect(
+        l.plan({
+          action: "assign",
+          event,
+          key: id(),
+          month,
+          rev: held.plans!.rev,
+          basis: { l: held.l, r: held.r },
+          parts: [],
+        }),
+      ).rejects.toThrow("invalid");
+      expect(await l.read()).toEqual(held);
+    }),
+  30000,
+);
+test(
+  "releasing a prior allocation requires a specific explicit decision",
+  () =>
+    isolated(async (_, connect) => {
+      const l = new Ledger(connect(), principal);
+
+      await seed(l);
+      const v = await l.read(),
+        goal = v.plans!.goals![0]!,
+        event = v.rows.find((x) => x.kind === "contribution")!.id;
+      const change = {
+        action: "assign",
+        event,
+        key: id(),
+        month: "2026-12",
+        rev: v.plans!.rev,
+        basis: { l: v.l, r: v.r },
+        parts: [],
+      };
+      await expect(l.plan(change)).rejects.toThrow("invalid");
+      await expect(l.plan({ ...change, release: [id()] })).rejects.toThrow(
+        "invalid",
+      );
+      expect(await l.read()).toEqual(v);
+      const accepted = { ...change, release: [goal.id] };
+      const result = await l.plan(accepted);
+      expect(await l.plan(accepted)).toEqual(result);
+      const after = await l.read();
+      expect(after.plans!.assignments?.[event]?.parts).toEqual([]);
+      expect(after.savings).toBe(v.savings);
+    }),
   30000,
 );
