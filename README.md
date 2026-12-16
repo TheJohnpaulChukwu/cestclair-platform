@@ -1,5 +1,7 @@
 # C’est Clair
 
+Contributors must follow the [engineering standard](docs/engineering-standard.md) and [review template](.github/pull_request_template.md).
+
 V1 synthetic workspace for manual transactions, budgets and savings. Local rehearsal only. No live data or deployment.
 
 ## Rehearse December

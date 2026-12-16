@@ -243,3 +243,9 @@ Use the draft date for suggestions and consent. Keep unchanged and normalized la
 ## 2026-12-16 · fix(workspace): require explicit category review after a draft conflict
 
 Keep unresolved category decisions separate from draft text. Eight new Chrome cases failed before the change and passed after it, covering purchases, refunds, typed reversals, explicit choices and receipt recovery. Rechecked paste input and date reversal. Type, lint and documentation checks passed. Local synthetic verification only. Independent review pending.
+
+## Engineering standards · 16 December 2026
+
+Added a mandatory contributor standard and PR template for small reviewable changes, test-first evidence, code clarity, real integration dependencies and failure recovery. Linked the existing intent-preservation playbook. No runtime, schema, CI, dependency or frozen baseline changes.
+
+Documentation-only self-review against the repository scripts and coverage configuration. Formatting, documentation integrity, link and whitespace checks passed. No behavior tests or independent acceptance claimed.
