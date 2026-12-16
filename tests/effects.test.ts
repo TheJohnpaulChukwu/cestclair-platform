@@ -22,7 +22,7 @@ test(
         });
       const purchase = await add("purchase", 10000, "card");
       await add("refund", 1500, "card", { related: purchase.id });
-      await add("repayment", 5000, "chequing");
+      await add("repayment", 5000, "chequing", { payment: "independent" });
       await add("contribution", 20000, "chequing");
       await add("transfer", 3000, "savings");
       expect(await l.read()).toMatchObject({
@@ -94,6 +94,9 @@ test(
           kind: "repayment",
           cents,
           related,
+          ...(related
+            ? { payment: "counterpart", relatedRev: 1 }
+            : { payment: "independent" }),
         });
       const t = await payment("chequing");
       await expect(payment("chequing", t.id)).rejects.toThrow();
@@ -133,6 +136,9 @@ test.each(["card", "chequing"])(
           action: "add",
           account,
           related,
+          ...(related
+            ? { payment: "counterpart", relatedRev: 1 }
+            : { payment: "independent" }),
           currency: "CAD",
         });
       const a = await add(first),

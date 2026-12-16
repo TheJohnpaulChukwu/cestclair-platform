@@ -29,6 +29,9 @@ export const command = z.discriminatedUnion("action", [
     account: z.enum(["unknown", "chequing", "card", "savings"]).optional(),
     pending: z.boolean().optional(),
     related: z.uuid().optional(),
+    // Older receipts must still parse. New writes require an explicit decision after replay lookup.
+    payment: z.enum(["independent", "counterpart"]).optional(),
+    relatedRev: positive.optional(),
     planRev: z.int().nonnegative().optional(),
     category: text,
     cents: positive,

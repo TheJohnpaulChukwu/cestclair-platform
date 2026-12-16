@@ -99,12 +99,26 @@ export async function post(
     pending = c.pending ?? false;
     if (pending && c.kind && c.kind !== "purchase")
       throw new Refusal("invalid");
-    if (c.kind === "repayment" && c.related) {
-      const match = await db.query(
-        "select 1 from ledger.events a where a.owner=$1 and a.id=$2 and a.kind='repayment' and a.related is null and a.cents=$3 and ((a.account='card' and $4 in ('chequing','savings')) or (a.account in ('chequing','savings') and $4='card')) and not exists(select 1 from ledger.events b where b.owner=a.owner and b.related=a.id)",
-        [owner, c.related, c.cents, c.account],
-      );
-      if (!match.rowCount) throw new Refusal("invalid");
+    if (c.kind === "repayment") {
+      if (c.payment === "independent") {
+        if (c.related || c.relatedRev) throw new Refusal("invalid");
+      } else {
+        if (c.payment !== "counterpart" || !c.related || !c.relatedRev)
+          throw new Refusal("invalid");
+        // The owner lock serializes link checks with competing adds and edits.
+        const match = await db.query(
+          `select 1 from ledger.events a
+          where a.owner=$1 and a.id=$2 and a.kind='repayment'
+            and a.related is null and a.cents=$3 and a.rev=$5
+            and ((a.account='card' and $4 in ('chequing','savings'))
+              or (a.account in ('chequing','savings') and $4='card'))
+            and not exists(select 1 from ledger.events b where b.owner=a.owner and b.related=a.id)`,
+          [owner, c.related, c.cents, c.account, c.relatedRev],
+        );
+        if (!match.rowCount) throw new Refusal("conflict");
+      }
+    } else if (c.payment || c.relatedRev) {
+      throw new Refusal("invalid");
     } else if (
       c.related &&
       (c.kind !== "refund" ||

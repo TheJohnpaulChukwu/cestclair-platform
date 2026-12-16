@@ -207,3 +207,7 @@ Add 17 browser journeys, seeded migration checks for versions 1–9 and rollback
 ## 2026-12-16 · fix(workspace): distinguish pending receipt checks from failed lookups
 
 Wait for the actual failed resolution and match the recovered key across reload. Five consecutive focused browser runs passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(ledger): require explicit repayment intent and current counterpart evidence
+
+Require an explicit independent or counterpart decision on new repayments after historical replay. Recheck evidence revision while locked. Eighteen focused cases and types passed. Local synthetic verification only. Independent review pending.

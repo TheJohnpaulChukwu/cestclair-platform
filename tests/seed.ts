@@ -65,6 +65,7 @@ export async function seed(l: Ledger) {
       date: month + "-" + day,
       merchant,
       kind,
+      ...(kind === "repayment" ? { payment: "independent" } : {}),
       category,
       cents: dollars * 100,
       currency: "CAD",
