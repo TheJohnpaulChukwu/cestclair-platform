@@ -167,3 +167,11 @@ Explore spending, posted income, budget remaining and forecast assumptions. Spli
 Recheck source capacity under the same owner lock as ledger corrections. Goal settings are current preferences, with retained plan history. Required contributions count the selected month. Manual coverage stays explicit.
 
 Local npm run verify passed 73 tests including split limits, source corrections, anchored progress, overdue and upward cent rounding. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.7 · test(workspace): rehearse December and reconcile repayment evidence
+
+Run npm run rehearse for an isolated local December. A $20 purchase reduces the budget from $1,240 to $1,220 and a $10 allowance change brings it to $1,230. Manual card payment evidence can explicitly link the opposite leg without a second debt reduction.
+
+The disposable launcher uses loopback TLS, a generated credential and a private PostgreSQL socket. It discards synthetic data on normal shutdown. Owner locking rejects duplicate or unequal counterpart links and independent amount changes on matched payments. Automatic matching and unlinking remain outside this rehearsal.
+
+Local npm run verify passed 75 tests. Chrome exercised two sessions, stale edit rejection, undo, keyboard, reload, goals, paired repayment, logout and 48 layout combinations. Browser evidence is separate from CI. Physical devices, full accessibility review and independent sign-off remain open. Synthetic only. Independent review pending.

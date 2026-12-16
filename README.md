@@ -1,6 +1,14 @@
 # C’est Clair
 
-Local M0 foundation. The React placeholder and injected Fastify health route prove the build boundary. There is no live ledger, login, application listener or deployment yet.
+V1 synthetic workspace for manual transactions, budgets and savings. Local rehearsal only. No live data or deployment.
+
+## Rehearse December
+
+After verification, run `npm run rehearse` with OpenSSL available. The launcher creates a fresh disposable PostgreSQL cluster and prints a loopback HTTPS address and a random one-run password. Use a disposable browser profile for the local self-signed certificate. Check the exact loopback address and port. Never install a trust root or override warnings on other sites. Do not share the terminal output.
+
+Open two separate browser profiles. Confirm $1,240 remaining, add a $20 Dining purchase and refresh the other session for $1,220. Preview a $10 increase to Home and approve for December. Reload for $1,230. Edit a category in both sessions from the same revision. Only the first save should succeed. Inspect the history and undo with a reason. Try the same journeys by keyboard and in both themes.
+
+Reload preserves state within the run. Ctrl+C stops the launcher and removes the temporary database. Each new run starts fresh. The launcher has no external listener, bank connection or production seed route. When recording a second observation of a card repayment, explicitly choose the original opposite account entry. Linked amounts cannot be edited separately. No automatic import matching.
 
 ## Verify
 
@@ -25,7 +33,7 @@ CI is configured for pull requests and main pushes with read-only permissions. I
 
 Use one installation for initdb, postgres, pg_ctl and createdb. For Homebrew check that the directories reported by pg_config --sharedir and pg_config --pkglibdir resolve after upgrades. Do not create a default cluster for tests. A failed shutdown reports the retained temporary path for investigation.
 
-The coverage gate applies per backend and shared contract file. Minimums are 80% for statements, lines and functions and 60% for branches. The current two liveness files have no branches. The frontend only has a placeholder. Component and browser verification begin with design work. A18 fresh schema and upgrade evidence requires M2.
+The coverage gate applies per backend and shared contract file. Minimums are 80% for statements, lines and functions and 60% for branches. Browser rehearsal is separate from CI. Schema coverage includes a seeded predecessor migration. Physical devices and independent acceptance remain separate checks.
 
 ## Synthetic overview study
 
