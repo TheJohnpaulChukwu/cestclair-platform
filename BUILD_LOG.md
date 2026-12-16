@@ -159,3 +159,11 @@ Edit, duplicate and retire profiles. Preview a monthly adjustment with the effec
 Append-only owner snapshots use a revision lock, replay keys and effective defaults. Category lines have IDs. Manual transaction matching still uses normalized names, so renames need explicit reconciliation. Snapshot storage trades space for simplicity.
 
 Local npm run verify passed 72 tests including concurrent replacement, replay, rollover and the $2,350 to $2,400 reallocation example. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.6 · feat(workspace): explain monthly totals and allocate savings
+
+Explore spending, posted income, budget remaining and forecast assumptions. Split deposits and withdrawals across named goals with dated opening balances and deadlines.
+
+Recheck source capacity under the same owner lock as ledger corrections. Goal settings are current preferences, with retained plan history. Required contributions count the selected month. Manual coverage stays explicit.
+
+Local npm run verify passed 73 tests including split limits, source corrections, anchored progress, overdue and upward cent rounding. Synthetic only. Independent review pending.

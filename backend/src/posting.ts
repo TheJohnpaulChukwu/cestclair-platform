@@ -167,6 +167,14 @@ export async function post(
       category = source.old_category ?? event.category;
     }
   }
+  if (c.action !== "add") {
+    const allocated =
+      (await readPlans(db, owner)).assignments?.[id]?.parts.reduce(
+        (sum, x) => sum + x.cents,
+        0,
+      ) ?? 0;
+    if (allocated > cents) throw new Refusal("invalid");
+  }
   if (basis.closed.includes(month)) throw new Refusal("closed");
   if (c.action === "add") {
     await db.query(

@@ -23,7 +23,35 @@ const base = {
   rev: z.int().nonnegative(),
   month: z.string().regex(/^\d{4}-(0[1-9]|1[012])$/),
 };
+const goal = z
+  .strictObject({
+    id: z.uuid(),
+    name,
+    start: z.iso.date(),
+    opening: cash,
+    target: cash.refine((n) => n > 0),
+    monthly: cash,
+    deadline: base.month.optional(),
+    priority: z.int().positive(),
+    archived: z.boolean(),
+  })
+  .refine((g) => !g.deadline || g.deadline >= g.start.slice(0, 7));
+export type Goal = z.infer<typeof goal>;
+const split = z.strictObject({
+  goal: z.uuid(),
+  cents: cash.refine((n) => n > 0),
+});
 export const change = z.discriminatedUnion("action", [
+  z.strictObject({ ...base, action: z.literal("goal"), goal }),
+  z.strictObject({
+    ...base,
+    action: z.literal("assign"),
+    event: z.uuid(),
+    parts: z
+      .array(split)
+      .max(50)
+      .refine((ls) => new Set(ls.map((l) => l.goal)).size === ls.length),
+  }),
   z.strictObject({ ...base, action: z.literal("save"), profile }),
   z.strictObject({ ...base, action: z.literal("default"), id: z.uuid() }),
   z.strictObject({ ...base, action: z.literal("retire"), id: z.uuid() }),
@@ -34,6 +62,11 @@ export type Template = z.infer<typeof profile>;
 export type Pair = z.infer<typeof pair>;
 export type Plans = {
   rev: number;
+  goals?: Goal[];
+  assignments?: Record<
+    string,
+    { date: string; sign: number; parts: z.infer<typeof split>[] }
+  >;
   profiles: Template[];
   defaults: { month: string; value: Template }[];
   months: Record<string, Pair>;

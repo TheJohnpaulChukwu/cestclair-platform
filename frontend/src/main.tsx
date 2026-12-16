@@ -1,3 +1,4 @@
+import { Goals, Overview } from "./Overview";
 import { kinds } from "../../shared/contracts/manual";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
@@ -36,7 +37,7 @@ export async function api<T>(
 }
 const keyName = "cc.operation";
 function Workspace() {
-  const [page, go] = useState("Transactions");
+  const [page, go] = useState("Overview");
   const [kind, choose] = useState<string>("purchase");
   const [dark, theme] = useState(false),
     [view, setView] = useState<View>(),
@@ -273,7 +274,7 @@ function Workspace() {
               <button onClick={() => void refresh()}>Refresh</button>
             </div>
             <nav>
-              {["Transactions", "Budget"].map((n) => (
+              {["Overview", "Transactions", "Budget", "Goals"].map((n) => (
                 <button
                   key={n}
                   aria-current={page === n ? "page" : undefined}
@@ -283,7 +284,28 @@ function Workspace() {
                 </button>
               ))}
             </nav>
-            {plans && page === "Budget" ? (
+            {plans && page === "Overview" ? (
+              <Overview
+                p={plans}
+                month={month}
+                rows={monthly}
+                submit={configure}
+                inspect={(id) => {
+                  select(id);
+                  dialog.current?.showModal();
+                }}
+              />
+            ) : plans && page === "Goals" ? (
+              <fieldset disabled={busy}>
+                <Goals
+                  key={month + plans.rev}
+                  p={plans}
+                  month={month}
+                  rows={monthly}
+                  submit={configure}
+                />
+              </fieldset>
+            ) : plans && page === "Budget" ? (
               <fieldset disabled={busy}>
                 <Settings
                   key={month + plans.rev}
@@ -447,91 +469,85 @@ function Workspace() {
                     <strong>{money(r.cents)}</strong>
                   </article>
                 ))}
-                <dialog ref={dialog} aria-label="Entry history">
-                  {row && (
-                    <>
-                      <button onClick={() => dialog.current?.close()}>
-                        Close
-                      </button>
-                      <h2>{row.merchant}</h2>
-                      <p>
-                        {row.account} · {row.posted ?? row.date} ·{" "}
-                        {row.category} · {money(row.cents)}
-                      </p>
-                      <form
-                        key={row.rev}
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const d = new FormData(e.currentTarget);
-                          try {
-                            void save({
-                              id: row.id,
-                              rev: row.rev,
-                              reason: d.get("reason"),
-                              ...(d.get("mode") === "undo"
-                                ? {
-                                    action: "undo",
-                                    operation: row.history[0]?.operation,
-                                  }
-                                : {
-                                    action: "edit",
-                                    ...(d.get("posted")
-                                      ? { posted: d.get("posted") }
-                                      : {}),
-                                    cents: amount(String(d.get("amount"))),
-                                  }),
-                            });
-                          } catch (err) {
-                            fail(err);
-                          }
-                        }}
-                      >
-                        <label>
-                          Change
-                          <select name="mode">
-                            <option value="edit">Correct amount</option>
-                            {row.history[0]?.action === "edit" && (
-                              <option value="undo">Undo last edit</option>
-                            )}
-                          </select>
-                        </label>
-                        <label>
-                          Amount
-                          <input
-                            name="amount"
-                            defaultValue={(row.cents / 100).toFixed(2)}
-                          />
-                        </label>
-                        {row.pending && (
-                          <label>
-                            Settlement date (optional)
-                            <input type="date" name="posted" min={row.date} />
-                          </label>
-                        )}
-                        <label>
-                          Reason
-                          <input name="reason" required />
-                        </label>
-                        <button
-                          disabled={busy || !!pending}
-                          className="primary"
-                        >
-                          Confirm
-                        </button>
-                      </form>
-                      <p role="status">{msg}</p>
-                      <h3>History</h3>
-                      {row.history.map((h) => (
-                        <p key={h.operation}>
-                          {h.action} · {h.category} · {money(h.cents)}{" "}
-                          {h.reason}
-                        </p>
-                      ))}
-                    </>
-                  )}
-                </dialog>
               </>
             )}
+            <dialog ref={dialog} aria-label="Entry history">
+              {row && (
+                <>
+                  <button onClick={() => dialog.current?.close()}>Close</button>
+                  <h2>{row.merchant}</h2>
+                  <p>
+                    {row.account} · {row.posted ?? row.date} · {row.category} ·{" "}
+                    {money(row.cents)}
+                  </p>
+                  <form
+                    key={row.rev}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const d = new FormData(e.currentTarget);
+                      try {
+                        void save({
+                          id: row.id,
+                          rev: row.rev,
+                          reason: d.get("reason"),
+                          ...(d.get("mode") === "undo"
+                            ? {
+                                action: "undo",
+                                operation: row.history[0]?.operation,
+                              }
+                            : {
+                                action: "edit",
+                                ...(d.get("posted")
+                                  ? { posted: d.get("posted") }
+                                  : {}),
+                                cents: amount(String(d.get("amount"))),
+                              }),
+                        });
+                      } catch (err) {
+                        fail(err);
+                      }
+                    }}
+                  >
+                    <label>
+                      Change
+                      <select name="mode">
+                        <option value="edit">Correct amount</option>
+                        {row.history[0]?.action === "edit" && (
+                          <option value="undo">Undo last edit</option>
+                        )}
+                      </select>
+                    </label>
+                    <label>
+                      Amount
+                      <input
+                        name="amount"
+                        defaultValue={(row.cents / 100).toFixed(2)}
+                      />
+                    </label>
+                    {row.pending && (
+                      <label>
+                        Settlement date (optional)
+                        <input type="date" name="posted" min={row.date} />
+                      </label>
+                    )}
+                    <label>
+                      Reason
+                      <input name="reason" required />
+                    </label>
+                    <button disabled={busy || !!pending} className="primary">
+                      Confirm
+                    </button>
+                  </form>
+                  <p role="status">{msg}</p>
+                  <h3>History</h3>
+                  {row.history.map((h) => (
+                    <p key={h.operation}>
+                      {h.action} · {h.category} · {money(h.cents)} {h.reason}
+                    </p>
+                  ))}
+                </>
+              )}
+            </dialog>
           </>
         )}
       </main>
