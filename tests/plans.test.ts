@@ -45,8 +45,8 @@ test(
         },
       };
       const result = await Promise.allSettled([
-        op(4, "apply", { next }),
-        op(4, "apply", { next }),
+        op(4, "apply", { next, basis: { l: 0, r: 4 } }),
+        op(4, "apply", { next, basis: { l: 0, r: 4 } }),
       ]);
       expect(result.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       await expect(op(5, "retire", { id: profile.id })).rejects.toThrow(

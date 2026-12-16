@@ -40,6 +40,7 @@ test(
         w = await transfer("withdrawal");
       const assign = (event: string, a: number, b: number) => ({
         action: "assign",
+        basis: { l: 2, r: event === t.id ? 4 : 5 },
         event,
         parts: [
           { goal: g.id, cents: a },

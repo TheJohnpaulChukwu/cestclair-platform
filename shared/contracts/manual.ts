@@ -73,6 +73,7 @@ export type View = {
     pending: boolean;
     related: string | null;
     category: string;
+    categoryId: string | null;
     history: {
       operation: string;
       action: string;

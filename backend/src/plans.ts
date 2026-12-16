@@ -25,7 +25,7 @@ export async function savePlan(
   const c = parsed.data,
     { month, key } = c,
     intent = JSON.stringify(c);
-  const { closed } = await state(db, owner, true);
+  const { closed, l, r } = await state(db, owner, true);
   const old = (
     await db.query(
       "select rev,intent from ledger.plans where owner=$1 and operation=$2",
@@ -35,6 +35,11 @@ export async function savePlan(
   if (old) {
     if (old.intent !== intent) throw new Refusal("conflict");
     return { rev: Number(old.rev) };
+  }
+  // Keep replay of receipts from the pre-basis protocol above this gate.
+  if (c.action === "apply" || c.action === "assign") {
+    if (!c.basis) throw new Refusal("invalid");
+    if (c.basis.l !== l || c.basis.r !== r) throw new Refusal("conflict");
   }
   const p = await readPlans(db, owner);
   const replay = await claim(

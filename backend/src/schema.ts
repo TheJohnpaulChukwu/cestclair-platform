@@ -89,6 +89,17 @@ INSERT INTO ledger.operations(owner,operation,route)
 ALTER TABLE ledger.operations ENABLE ROW LEVEL SECURITY;
 CREATE POLICY bound ON ledger.operations TO ledger_writer USING(owner=current_user) WITH CHECK(owner=current_user);
 GRANT SELECT,INSERT ON ledger.operations TO ledger_writer;`,
+  `ALTER TABLE ledger.events ADD COLUMN category_id uuid;
+ALTER TABLE ledger.audit ADD COLUMN old_category_id uuid, ADD COLUMN new_category_id uuid;
+GRANT UPDATE(category_id) ON ledger.events TO ledger_writer;
+WITH candidates AS (
+ SELECT p.owner,m.key AS period, lower(line->>'name') AS label,min(line->>'id')::uuid AS identity
+ FROM ledger.plans p CROSS JOIN LATERAL jsonb_each(p.body->'months') m
+ CROSS JOIN LATERAL jsonb_array_elements(m.value->'budget'->'lines') line
+ GROUP BY p.owner,m.key,lower(line->>'name') HAVING count(DISTINCT line->>'id')=1
+)
+UPDATE ledger.events e SET category_id=c.identity FROM candidates c
+ WHERE c.owner=e.owner AND c.period=to_char(e.effective,'YYYY-MM') AND c.label=lower(e.category);`,
 ];
 const hashes = steps.map((sql) =>
   createHash("sha256").update(sql).digest("hex"),

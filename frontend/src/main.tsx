@@ -173,11 +173,20 @@ function Workspace() {
         key: crypto.randomUUID(),
         month,
         rev: plans.rev,
+        ...("action" in data && data.action === "assign" && view
+          ? { basis: { l: view.l, r: view.r } }
+          : {}),
         ...data,
       });
       if (g === generation.current) note("Saved.");
     } catch (e) {
-      if (g === generation.current) fail(e);
+      if (g === generation.current) {
+        if (e instanceof Failure && e.status === 409)
+          note(
+            "Financial inputs changed. Check the latest plan before approving.",
+          );
+        else fail(e);
+      }
     } finally {
       lock(false);
       if (g === generation.current) await refresh();
@@ -310,6 +319,7 @@ function Workspace() {
             ) : plans && page === "Budget" ? (
               <fieldset disabled={busy}>
                 <Settings
+                  basis={{ l: view.l, r: view.r }}
                   key={month + plans.rev}
                   p={plans}
                   month={month}

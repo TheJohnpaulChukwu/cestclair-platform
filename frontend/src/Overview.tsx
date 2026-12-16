@@ -1,3 +1,4 @@
+import { groupKey } from "../../shared/contracts/plans";
 import { useState } from "react";
 import { current, forecast, type Goal } from "../../shared/contracts/plans";
 import type { View } from "../../shared/contracts/manual";
@@ -106,7 +107,7 @@ export function Overview({
         <p>Add a budget or record a purchase to get started.</p>
       )}
       {f.lines.map((l) => (
-        <details className="category" key={l.name}>
+        <details className="category" key={l.key}>
           <summary>
             {l.name} · {money(l.spent)}{" "}
             {l.planned ? "of " + money(l.limit) : "unbudgeted"}{" "}
@@ -121,11 +122,7 @@ export function Overview({
               />
             )}
           </summary>
-          {list(
-            spending.filter(
-              (r) => r.category.toLowerCase() === l.name.toLowerCase(),
-            ),
-          )}
+          {list(spending.filter((r) => groupKey(plan, r) === l.key))}
           Remaining · {money(l.limit - l.spent)}
         </details>
       ))}

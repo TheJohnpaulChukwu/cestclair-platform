@@ -179,3 +179,7 @@ Local npm run verify passed 75 tests. Chrome exercised two sessions, stale edit 
 ## 2026-12-16 · fix(ledger): reserve owner operation keys across financial routes
 
 Serialize route claims with the owner lock. Preserve prior receipts, cancellation and already-open month replay. Ten focused tests and types passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(plans): bind spending to stable categories and approval to its snapshot
+
+Retain category references on edits and undo. Recheck ledger, dependency and plan versions while locked. Six focused cases, types and two browser journeys passed. Local synthetic verification only. Independent review pending.

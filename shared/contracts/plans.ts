@@ -41,11 +41,15 @@ const split = z.strictObject({
   goal: z.uuid(),
   cents: cash.refine((n) => n > 0),
 });
+const basis = z
+  .strictObject({ l: z.int().nonnegative(), r: z.int().nonnegative() })
+  .optional();
 export const change = z.discriminatedUnion("action", [
   z.strictObject({ ...base, action: z.literal("goal"), goal }),
   z.strictObject({
     ...base,
     action: z.literal("assign"),
+    basis,
     event: z.uuid(),
     parts: z
       .array(split)
@@ -56,7 +60,7 @@ export const change = z.discriminatedUnion("action", [
   z.strictObject({ ...base, action: z.literal("default"), id: z.uuid() }),
   z.strictObject({ ...base, action: z.literal("retire"), id: z.uuid() }),
   z.strictObject({ ...base, action: z.literal("open") }),
-  z.strictObject({ ...base, action: z.literal("apply"), next: pair }),
+  z.strictObject({ ...base, action: z.literal("apply"), basis, next: pair }),
 ]);
 export type Template = z.infer<typeof profile>;
 export type Pair = z.infer<typeof pair>;
@@ -89,12 +93,28 @@ export function current(p: Plans, month: string): Pair {
   }
   return p.months[month] ?? { budget: pick("budget"), income: pick("income") };
 }
-export type Entry = { kind: string; category: string; cents: number };
+export type Entry = {
+  kind: string;
+  category: string;
+  categoryId?: string | null;
+  cents: number;
+};
+// Only fixture inputs predating attribution can omit categoryId. Explicit null
+// means unassigned, including ambiguous upgrades. Never infer it from a new name.
+export function groupKey(plan: Pair, r: Entry) {
+  const id =
+    r.categoryId === undefined
+      ? plan.budget.lines.find(
+          (l) => l.name.toLowerCase() === r.category.toLowerCase(),
+        )?.id
+      : r.categoryId;
+  return id ?? "unassigned:" + r.category.toLowerCase();
+}
 export function forecast(plan: Pair, rows: Entry[]) {
   const categories = new Map(
     plan.budget.lines.map((l) => [
-      l.name.toLowerCase(),
-      { name: l.name, limit: l.cents, spent: 0, planned: true },
+      l.id,
+      { key: l.id, name: l.name, limit: l.cents, spent: 0, planned: true },
     ]),
   );
   let spent = 0,
@@ -102,8 +122,9 @@ export function forecast(plan: Pair, rows: Entry[]) {
   for (const r of rows) {
     if (r.kind === "income") income += r.cents;
     if (r.kind !== "purchase" && r.kind !== "refund") continue;
-    const k = r.category.toLowerCase(),
+    const k = groupKey(plan, r),
       a = categories.get(k) ?? {
+        key: k,
         name: r.category,
         limit: 0,
         spent: 0,

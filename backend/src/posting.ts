@@ -1,3 +1,4 @@
+import { current } from "../../shared/contracts/plans.js";
 import { claim } from "./operations.js";
 import { readPlans } from "./plans.js";
 import { totals } from "../../shared/contracts/manual.js";
@@ -36,7 +37,7 @@ export async function snapshot(
   const { l, r } = await state(db, owner, false);
   await afterVersion?.();
   const result = await db.query(
-    "select id,effective::text as date,merchant,kind,account,pending,posted::text,related,category,cents,rev,(select json_agg(json_build_object('operation',operation,'action',action,'rev',a.rev,'reason',reason,'cents',a.cents,'category',new_category) order by a.rev desc) from ledger.audit a where a.owner=e.owner and a.event=e.id) history from ledger.events e where owner=$1 order by effective,id",
+    "select id,effective::text as date,merchant,kind,account,pending,posted::text,related,category,category_id,cents,rev,(select json_agg(json_build_object('operation',operation,'action',action,'rev',a.rev,'reason',reason,'cents',a.cents,'category',new_category) order by a.rev desc) from ledger.audit a where a.owner=e.owner and a.event=e.id) history from ledger.events e where owner=$1 order by effective,id",
     [owner],
   );
   const rows = result.rows.map((item) => ({
@@ -49,6 +50,7 @@ export async function snapshot(
     related: item.related,
     posted: item.posted,
     category: item.category,
+    categoryId: item.category_id,
     history: item.history ?? [],
     rev: safe(item.rev),
     cents: safe(item.cents),
@@ -88,6 +90,8 @@ export async function post(
     prior: string | null = null,
     posted: string | null = null;
   let id: string, month: string, cents: number, rev: number;
+  let oldId: string | null = null,
+    categoryId: string | null = null;
   let category: string,
     oldCategory: string | null = null;
   let previous: number | null = null;
@@ -121,7 +125,7 @@ export async function post(
     id = c.id;
     const event = (
       await db.query(
-        "select rev,cents,category,pending,posted::text,effective::text as day from ledger.events where owner=$1 and id=$2",
+        "select rev,cents,category,category_id,pending,posted::text,effective::text as day from ledger.events where owner=$1 and id=$2",
         [owner, id],
       )
     ).rows[0];
@@ -133,6 +137,7 @@ export async function post(
     prior = posted = event.posted;
     rev = safe(BigInt(event.rev) + 1n);
     oldCategory = event.category;
+    oldId = categoryId = event.category_id;
     if (c.action === "edit") {
       if (
         (c.cents !== undefined && !c.reason) ||
@@ -155,7 +160,7 @@ export async function post(
     } else {
       const source = (
         await db.query(
-          "select previous,old_category,was_pending,prior_posted::text from ledger.audit where owner=$1 and event=$2 and operation=$3 and rev=$4 and action='edit'",
+          "select previous,old_category,old_category_id,was_pending,prior_posted::text from ledger.audit where owner=$1 and event=$2 and operation=$3 and rev=$4 and action='edit'",
           [owner, id, c.operation, c.rev],
         )
       ).rows[0];
@@ -164,6 +169,7 @@ export async function post(
       pending = source.was_pending ?? false;
       posted = source.prior_posted;
       category = source.old_category ?? event.category;
+      categoryId = source.old_category_id;
     }
   }
   if (c.action !== "add") {
@@ -184,10 +190,17 @@ export async function post(
       ) ?? 0;
     if (allocated > cents) throw new Refusal("invalid");
   }
+  if (c.action === "add" || (c.action === "edit" && c.category !== undefined)) {
+    const plan = current(await readPlans(db, owner), month);
+    categoryId =
+      plan.budget.lines.find(
+        (line) => line.name.toLowerCase() === category.toLowerCase(),
+      )?.id ?? null;
+  }
   if (basis.closed.includes(month)) throw new Refusal("closed");
   if (c.action === "add") {
     await db.query(
-      "insert into ledger.events(owner,id,effective,merchant,category,cents,rev,kind,account,pending,related) values($1,$2,$3,$4,$5,$6,1,$7,$8,$9,$10)",
+      "insert into ledger.events(owner,id,effective,merchant,category,cents,rev,kind,account,pending,related,category_id) values($1,$2,$3,$4,$5,$6,1,$7,$8,$9,$10,$11)",
       [
         owner,
         id,
@@ -199,12 +212,13 @@ export async function post(
         c.account ?? "unknown",
         pending,
         c.related,
+        categoryId,
       ],
     );
   } else {
     await db.query(
-      "update ledger.events set cents=$3,rev=$4,category=$5,pending=$6,posted=$7 where owner=$1 and id=$2",
-      [owner, id, cents, rev, category, pending, posted],
+      "update ledger.events set cents=$3,rev=$4,category=$5,pending=$6,posted=$7,category_id=$8 where owner=$1 and id=$2",
+      [owner, id, cents, rev, category, pending, posted, categoryId],
     );
   }
   const sum = await db.query(
@@ -225,8 +239,8 @@ export async function post(
     r: safe(updated.rows[0].r),
   };
   await db.query(
-    `insert into ledger.audit(owner,actor,operation,event,rev,action,previous,cents,reason,affected_month,compensates,old_category,new_category,was_pending,prior_posted,posted_on)
- values($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+    `insert into ledger.audit(owner,actor,operation,event,rev,action,previous,cents,reason,affected_month,compensates,old_category,new_category,was_pending,prior_posted,posted_on,old_category_id,new_category_id)
+ values($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
     [
       owner,
       c.key,
@@ -243,6 +257,8 @@ export async function post(
       wasPending,
       prior,
       posted,
+      oldId,
+      categoryId,
     ],
   );
   await db.query(

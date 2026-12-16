@@ -75,6 +75,7 @@ export async function seed(l: Ledger) {
     if (kind === "contribution")
       await plan({
         action: "assign",
+        basis: { l: t.l, r: t.r },
         event: t.id,
         parts: [{ goal, cents: t.cents }],
       });

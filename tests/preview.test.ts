@@ -1,0 +1,50 @@
+import { expect, test } from "vitest";
+import { randomUUID as id } from "node:crypto";
+import { isolated, principal } from "./manual-fixture.js";
+import { Ledger } from "../backend/src/ledger.js";
+import { seed } from "./seed.js";
+import { forecast, current } from "../shared/contracts/plans.js";
+test(
+  "approval is bound to ledger and plan inputs and exact retry replays",
+  () =>
+    isolated(async (_, connect) => {
+      const a = new Ledger(connect(), principal),
+        b = new Ledger(connect(), principal),
+        month = "2026-12";
+      await seed(a);
+      const v = await a.read(),
+        next = current(v.plans!, month);
+      next.budget.lines.find((x) => x.name === "Dining")!.cents = 40000;
+      expect(forecast(next, v.rows).projected).toBe(115000);
+      const cmd = {
+        key: id(),
+        month,
+        rev: v.plans!.rev,
+        action: "apply",
+        next,
+      };
+      await b.write({
+        key: id(),
+        action: "add",
+        category: "Dining",
+        currency: "CAD",
+        date: month + "-12",
+        merchant: "Surprise",
+        cents: 80000,
+      });
+      await expect(a.plan(cmd)).rejects.toThrow("invalid");
+      await expect(
+        a.plan({ ...cmd, basis: { l: v.l, r: v.r } }),
+      ).rejects.toThrow("conflict");
+      const fresh = await a.read();
+      expect(fresh.plans!.rev).toBe(v.plans!.rev);
+      expect(forecast(next, fresh.rows).projected).toBe(60000);
+      const approved = { ...cmd, basis: { l: fresh.l, r: fresh.r } };
+      const saved = await a.plan(approved);
+      await expect(b.plan({ ...approved, key: id() })).rejects.toThrow(
+        "conflict",
+      );
+      expect(await b.plan(approved)).toEqual(saved);
+    }),
+  30000,
+);

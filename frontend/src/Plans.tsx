@@ -14,13 +14,25 @@ export type Props = {
   rows: Entry[];
   submit: (data: object) => Promise<void>;
 };
-export function Settings({ p, month, rows, submit }: Props) {
+export function Settings({
+  p,
+  month,
+  rows,
+  submit,
+  basis,
+}: Props & { basis: { l: number; r: number } }) {
   const plan = current(p, month),
     defaults = current({ ...p, months: {} }, month);
   const [draft, set] = useState<Template>(),
     [once, mode] = useState(false),
-    [preview, show] = useState<Pair>(),
+    [preview, setPreview] = useState<Pair>(),
+    [seen, acknowledge] = useState(basis),
     [error, warn] = useState("");
+  function show(pair?: Pair) {
+    setPreview(pair);
+    acknowledge(basis);
+  }
+  const stale = seen.l !== basis.l || seen.r !== basis.r;
   function edit(t: Template, monthly = false) {
     set(t);
     mode(monthly);
@@ -54,12 +66,25 @@ export function Settings({ p, month, rows, submit }: Props) {
             ))}
           </div>
         ))}
-        <button
-          className="primary"
-          onClick={() => void submit({ action: "apply", next: preview })}
-        >
-          Approve this month only
-        </button>{" "}
+        {stale ? (
+          <>
+            <p role="alert">
+              The figures changed. Check the new comparison before approving.
+            </p>
+            <button onClick={() => acknowledge(basis)}>
+              Review updated preview
+            </button>
+          </>
+        ) : (
+          <button
+            className="primary"
+            onClick={() =>
+              void submit({ action: "apply", basis: seen, next: preview })
+            }
+          >
+            Approve this month only
+          </button>
+        )}{" "}
         <button onClick={() => show(undefined)}>Cancel</button>
       </section>
     );
