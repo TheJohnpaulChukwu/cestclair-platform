@@ -402,14 +402,29 @@ journey(
       assert.equal((await route.fetch()).status(), 200);
       await route.abort();
     });
+    const interrupted = p.waitForEvent("requestfailed", (r) =>
+      r.url().endsWith("/resolve"),
+    );
     await submit(p);
+    await interrupted;
+    const key = await p.evaluate(() =>
+      globalThis.localStorage.getItem("cc.operation"),
+    );
+    assert.ok(key);
     await p
       .getByText(/Save unconfirmed/)
       .first()
       .waitFor();
     assert.ok(await p.getByRole("button", { name: "Add entry" }).isDisabled());
     await p.unrouteAll({ behavior: "wait" });
+    const recovered = p.waitForResponse((r) =>
+      r.url().endsWith("/" + key + "/resolve"),
+    );
     await p.reload();
+    assert.deepEqual(await (await recovered).json(), { committed: true });
+    await p.waitForFunction(
+      () => !globalThis.localStorage.getItem("cc.operation"),
+    );
     await p
       .getByText("Saved entry recovered.", { exact: true })
       .first()

@@ -203,3 +203,7 @@ Keep contested allowance and goal drafts visible until explicit discard. Four br
 ## 2026-12-16 · test(workspace): run synthetic Chrome journeys in the verification gate
 
 Add 17 browser journeys, seeded migration checks for versions 1–9 and rollback coverage. Browser suite and 15 focused service cases passed. Verification now requires installed Chrome and OpenSSL. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): distinguish pending receipt checks from failed lookups
+
+Wait for the actual failed resolution and match the recovered key across reload. Five consecutive focused browser runs passed. Local synthetic verification only. Independent review pending.

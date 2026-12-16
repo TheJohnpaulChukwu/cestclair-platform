@@ -261,8 +261,7 @@ function Workspace() {
           }
         } catch (e) {
           if (!(e instanceof Failure) || e.status >= 500) {
-            if (g === generation.current)
-              note("Save unconfirmed. Refresh to check the receipt.");
+            if (g === generation.current) note("Checking the save receipt…");
             return;
           }
           if (g === generation.current) fail(e);
