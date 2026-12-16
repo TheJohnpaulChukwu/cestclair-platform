@@ -1,3 +1,5 @@
+import { URL } from "node:url";
+import console from "node:console";
 import { test, before, after } from "node:test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -485,5 +487,227 @@ journey(
       .filter({ hasText: /contribution/ })
       .click();
     assert.equal(await p.getByLabel("House fund CAD").inputValue(), "750.00");
+  },
+);
+
+async function snapshot(p) {
+  const res = await p.request.get(
+    new URL("/api/v1/transactions", p.url()).href,
+  );
+  assert.equal(res.status(), 200);
+  return res.json();
+}
+const field = (p, name) => p.locator(".add [name=" + name + "]");
+async function selectPayment(p, original, account = "card") {
+  await add(p, "Second observation", "200");
+  await field(p, "kind").selectOption("repayment");
+  await field(p, "account").selectOption(account);
+  await field(p, "date").fill("2026-12-10");
+  await field(p, "related").selectOption(original);
+}
+async function contest(a, open) {
+  const b = await open(),
+    initial = await snapshot(a);
+  const original = initial.rows.find((r) => r.kind === "repayment").id;
+  await selectPayment(a, original);
+  await selectPayment(b, original);
+  await submit(b);
+  await b.getByText(/matched counterpart/).waitFor();
+  await click(a, "Refresh");
+  await a.getByText(/matched counterpart/).waitFor();
+  assert.ok(await a.getByRole("button", { name: "Add entry" }).isDisabled());
+  const matched = await snapshot(a);
+  assert.equal(matched.l, initial.l + 1);
+  assert.equal(matched.rows.filter((x) => x.related === original).length, 1);
+  return { original, matched };
+}
+for (const [name, value] of [
+  ["merchant", "Updated store"],
+  ["amount", "200.00"],
+]) {
+  journey(
+    "contested payment persists after editing " + name,
+    async (p, open) => {
+      const { original, matched } = await contest(p, open);
+      await field(p, name).fill(value);
+      const selection = await field(p, "related").inputValue();
+      const enabled = await p
+        .getByRole("button", { name: "Add entry" })
+        .isEnabled();
+      if (enabled) {
+        const posted = p.waitForResponse(
+          (r) =>
+            r.url().endsWith("/transactions") &&
+            r.request().method() === "POST",
+        );
+        await submit(p);
+        assert.equal((await posted).status(), 200);
+      }
+      await p.reload();
+      await p.locator(".vista").waitFor();
+      const v = await snapshot(p);
+      const result = {
+        selectionHeld: selection === original,
+        enabled,
+        debt: v.debtChange,
+        spent: v.total,
+        observations: v.rows.filter((x) => x.kind === "repayment").length,
+        writes: v.l - matched.l,
+      };
+      console.info("payment result", name, JSON.stringify(result));
+      assert.deepEqual(result, {
+        selectionHeld: true,
+        enabled: false,
+        debt: 33000,
+        spent: 236000,
+        observations: 2,
+        writes: 0,
+      });
+      assert.deepEqual(v, matched);
+    },
+  );
+}
+journey(
+  "conflict survives editing, navigation and keyboard or direct submission until cancellation",
+  async (p, open) => {
+    const { original, matched } = await contest(p, open);
+    const posts = [];
+    p.on("request", (r) => {
+      if (r.method() === "POST" && r.url().endsWith("/transactions"))
+        posts.push(r.postDataJSON());
+    });
+    async function held() {
+      assert.equal(await field(p, "related").inputValue(), original);
+      assert.ok(
+        await p.getByRole("button", { name: "Add entry" }).isDisabled(),
+      );
+      await p
+        .getByRole("alert")
+        .filter({ hasText: /matched/ })
+        .waitFor();
+    }
+    for (const [k, v] of [
+      ["date", "2026-12-11"],
+      ["category", "Transfer"],
+      ["account", "savings"],
+      ["merchant", "Changed"],
+      ["amount", "200.00"],
+    ]) {
+      if (k === "account") await field(p, k).selectOption(v);
+      else await field(p, k).fill(v);
+      await held();
+    }
+    assert.ok(await field(p, "kind").isDisabled());
+    await field(p, "amount").press("Enter");
+    await p.locator(".add").evaluate((f) => f.requestSubmit());
+    for (let i = 0; i < 2; i++) {
+      await click(p, "Refresh");
+      await held();
+    }
+    await p.evaluate(() =>
+      globalThis.dispatchEvent(new globalThis.Event("focus")),
+    );
+    await click(p, "Overview");
+    await click(p, "Transactions");
+    await held();
+    await p.getByLabel("Month", { exact: true }).fill("2027-01");
+    await p.getByLabel("Month", { exact: true }).fill("2026-12");
+    await held();
+    await field(p, "merchant").fill("Another edit");
+    await held();
+    assert.equal(posts.length, 0);
+    const v = await snapshot(p);
+    assert.equal(v.l, matched.l);
+    assert.deepEqual(v.rows, matched.rows);
+    assert.deepEqual([v.debtChange, v.total], [33000, 236000]);
+    await click(p, "Cancel selection");
+    assert.equal(await field(p, "related").inputValue(), "");
+    assert.ok(await p.getByRole("button", { name: "Add entry" }).isDisabled());
+    await field(p, "kind").selectOption("income");
+    await field(p, "kind").selectOption("repayment");
+    assert.ok(await p.getByRole("button", { name: "Add entry" }).isDisabled());
+    await field(p, "account").selectOption("card");
+    await field(p, "related").selectOption("independent");
+    await submit(p);
+    await p.getByText("Saved", { exact: true }).first().waitFor();
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].payment, "independent");
+    assert.equal(posts[0].related, undefined);
+    await p.reload();
+    await p.locator(".vista").waitFor();
+    const deliberate = await snapshot(p);
+    assert.deepEqual(
+      [deliberate.debtChange, deliberate.total, deliberate.l],
+      [13000, 236000, matched.l + 1],
+    );
+  },
+);
+journey(
+  "card first, competing match, explicit reselection and dropped reply",
+  async (p, open) => {
+    const b = await open();
+    for (const name of ["Card A", "Card B"]) {
+      await add(b, name, "200");
+      await field(b, "kind").selectOption("repayment");
+      await field(b, "account").selectOption("card");
+      await field(b, "related").selectOption("independent");
+      await submit(b);
+      await b.locator("article").filter({ hasText: name }).waitFor();
+      await b.locator(".add [name=merchant]:enabled").waitFor();
+    }
+    const v = await snapshot(b);
+    const id = (name) => v.rows.find((r) => r.merchant === name).id;
+    await click(p, "Refresh");
+    for (const x of [p, b]) await selectPayment(x, id("Card A"), "chequing");
+    await submit(b);
+    await b.getByText(/matched counterpart/).waitFor();
+    await click(p, "Refresh");
+    await p.getByText(/matched counterpart/).waitFor();
+    await field(p, "amount").fill("200.00");
+    assert.equal(await field(p, "related").inputValue(), id("Card A"));
+    await click(p, "Cancel selection");
+    await field(p, "related").selectOption(id("Card B"));
+    let saves = 0;
+    await p.route("**/api/v1/transactions", async (r) => {
+      if (r.request().method() !== "POST") return r.continue();
+      saves++;
+      assert.equal((await r.fetch()).status(), 200);
+      await r.abort();
+    });
+    await submit(p);
+    await p
+      .getByText("Saved entry recovered.", { exact: true })
+      .first()
+      .waitFor();
+    await submit(p);
+    await p.reload();
+    await p.locator(".vista").waitFor();
+    assert.equal(saves, 1);
+    const final = await snapshot(p);
+    assert.equal(final.l, v.l + 2);
+    assert.equal(final.debtChange, v.debtChange);
+    assert.equal(final.total, 236000);
+    for (const label of ["Card A", "Card B"]) {
+      const legs = final.rows.filter((r) => r.related === id(label));
+      assert.equal(legs.length, 1);
+      assert.equal(legs[0].history.length, 1);
+    }
+  },
+);
+journey(
+  "a refund selection survives ordinary edits and must be cancelled before switching type",
+  async (p) => {
+    await add(p, "Refund", "40");
+    await field(p, "kind").selectOption("refund");
+    const r = (await snapshot(p)).rows.find((x) => x.kind === "purchase");
+    await field(p, "related").selectOption(r.id);
+    await field(p, "merchant").fill("Return");
+    assert.ok(await field(p, "kind").isDisabled());
+    await click(p, "Budget");
+    await click(p, "Transactions");
+    assert.equal(await field(p, "related").inputValue(), r.id);
+    await click(p, "Cancel selection");
+    await field(p, "kind").selectOption("repayment");
+    assert.ok(await p.getByRole("button", { name: "Add entry" }).isDisabled());
   },
 );

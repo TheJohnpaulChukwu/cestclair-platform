@@ -211,3 +211,7 @@ Wait for the actual failed resolution and match the recovered key across reload.
 ## 2026-12-16 · fix(ledger): require explicit repayment intent and current counterpart evidence
 
 Require an explicit independent or counterpart decision on new repayments after historical replay. Recheck evidence revision while locked. Eighteen focused cases and types passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): preserve contested links through edits and navigation
+
+Use controlled per-month fields with an explicit relationship decision. Block stale submission, including Enter and direct submit. Seven Chrome cases and types passed. Local synthetic verification only. Independent review pending.

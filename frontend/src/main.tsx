@@ -1,6 +1,6 @@
 import { current } from "../../shared/contracts/plans";
 import { Goals, Overview } from "./Overview";
-import { kinds } from "../../shared/contracts/manual";
+import { blankEntry, EntryForm, type EntryDraft } from "./EntryForm";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
 import type { View } from "../../shared/contracts/manual";
@@ -57,15 +57,12 @@ function Workspace() {
   );
   const [editing, hold] = useState<View>();
   const [page, go] = useState("Overview");
-  const [entries, setEntries] = useState<
-    Record<string, Record<string, string>>
-  >({});
+  const [entries, setEntries] = useState<Record<string, EntryDraft>>({});
   const [edits, setEdits] = useState<
     Record<string, { label: string; rev: number; plan: number }>
   >({});
   const [investigation, inspect] = useState(0);
   const intent = useRef<{ key: string; done: () => void } | null>(null);
-  const [reset, bump] = useState(0);
 
   const [dark, theme] = useState(false),
     [view, setView] = useState<View>(),
@@ -75,8 +72,7 @@ function Workspace() {
     [month, period] = useState("2026-12"),
     [active, select] = useState(""),
     [pending, setPending] = useState(localStorage.getItem(keyName));
-  const draft = entries[month] ?? {};
-  const kind = draft.kind ?? "purchase";
+  const draft = entries[month] ?? blankEntry(month);
   function discard(id: string) {
     setEdits((previous) => {
       const next = { ...previous };
@@ -90,7 +86,6 @@ function Workspace() {
       delete next[month];
       return next;
     });
-    bump((v) => v + 1);
   }
   const writing = useRef(false);
   const generation = useRef(0),
@@ -324,17 +319,9 @@ function Workspace() {
       void configure({ action: "open" });
   }, [month, plans?.rev]);
   const budget = plans ? current(plans, month).budget.lines : [];
-  const selectionLost =
-    kind === "repayment" &&
-    !!draft.related &&
-    view?.rows.some(
-      (r) => r.kind === "repayment" && r.related === draft.related,
-    );
   const selectedCategory = (value: string) =>
     budget.find((l) => l.name.toLowerCase() === value.trim().toLowerCase())
       ?.id ?? "";
-  const categoryChanged =
-    !!draft.category && draft.selected !== selectedCategory(draft.category);
   const label = (r: View["rows"][number]) =>
     budget.find((line) => line.id === r.categoryId)?.name ?? r.category;
   function investigate(id: string) {
@@ -512,196 +499,23 @@ function Workspace() {
             ) : (
               <>
                 <fieldset disabled={busy || !!pending}>
-                  <form
-                    className="add"
-                    key={month + ":" + reset}
-                    onChange={(e) => {
-                      const form = e.currentTarget;
-                      const values: Record<string, string> = {};
-                      new FormData(form).forEach((v, k) => {
-                        values[k] = String(v);
-                      });
-                      values.selected =
-                        values.category === draft.category
-                          ? (draft.selected ?? "")
-                          : selectedCategory(values.category ?? "");
-                      if (values.kind !== kind) {
-                        delete values.pending;
-                        delete values.related;
-                      }
-                      setEntries((all) => ({ ...all, [month]: values }));
+                  <EntryForm
+                    draft={draft}
+                    view={view}
+                    categoryId={selectedCategory}
+                    fail={fail}
+                    update={(fields) => {
+                      setEntries((previous) => ({
+                        ...previous,
+                        [month]: {
+                          ...(previous[month] ?? blankEntry(month)),
+                          ...fields,
+                        },
+                      }));
                       note("");
                     }}
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      if (selectionLost || categoryChanged) return;
-                      const f = e.currentTarget,
-                        d = new FormData(f);
-                      try {
-                        await save(
-                          {
-                            action: "add",
-                            currency: "CAD",
-                            planRev: plans?.rev,
-                            kind,
-                            account: d.get("account"),
-                            pending: d.has("pending"),
-                            ...(d.get("related")
-                              ? { related: d.get("related") }
-                              : {}),
-                            merchant: d.get("merchant"),
-                            date: d.get("date"),
-                            category: d.get("category") || kind,
-                            cents: amount(String(d.get("amount"))),
-                          },
-                          clearEntry,
-                        );
-                      } catch (err) {
-                        fail(err);
-                      }
-                    }}
-                  >
-                    <label>
-                      Type
-                      <select name="kind" defaultValue={kind}>
-                        {kinds.map((k) => (
-                          <option key={k}>{k}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Account
-                      <select name="account" defaultValue={draft.account}>
-                        <option>unknown</option>
-                        <option>chequing</option>
-                        <option>savings</option>
-                        <option>card</option>
-                      </select>
-                    </label>
-                    {kind === "purchase" && (
-                      <label>
-                        Pending
-                        <input
-                          type="checkbox"
-                          name="pending"
-                          defaultChecked={!!draft.pending}
-                        />
-                      </label>
-                    )}
-                    {(kind === "refund" || kind === "repayment") && (
-                      <label>
-                        {kind === "refund"
-                          ? "Purchase"
-                          : "Same payment on other account"}
-                        <select
-                          key={kind}
-                          name="related"
-                          value={draft.related ?? ""}
-                          onChange={(e) => {
-                            const related = e.target.value;
-                            setEntries((all) => ({
-                              ...all,
-                              [month]: { ...draft, related },
-                            }));
-                          }}
-                        >
-                          {selectionLost && (
-                            <option value={draft.related} disabled>
-                              Already matched
-                            </option>
-                          )}
-                          <option value="">Unlinked</option>
-                          {view.rows
-                            .filter((x) =>
-                              kind === "refund"
-                                ? x.kind === "purchase"
-                                : x.kind === "repayment" &&
-                                  !x.related &&
-                                  !view.rows.some((y) => y.related === x.id),
-                            )
-                            .map((x) => (
-                              <option key={x.id} value={x.id}>
-                                {x.date} · {x.account} · {x.merchant}{" "}
-                                {money(x.cents)}
-                              </option>
-                            ))}
-                        </select>
-                      </label>
-                    )}
-                    <label>
-                      Date
-                      <input
-                        key={month}
-                        type="date"
-                        name="date"
-                        defaultValue={draft.date ?? month + "-01"}
-                        required
-                      />
-                    </label>
-                    <label>
-                      Merchant
-                      <input
-                        required
-                        maxLength={160}
-                        name="merchant"
-                        defaultValue={draft.merchant}
-                      />
-                    </label>
-                    <label>
-                      Category
-                      <input
-                        required={kind === "purchase" || kind === "refund"}
-                        name="category"
-                        list="allowances"
-                        defaultValue={draft.category}
-                        maxLength={160}
-                      />
-                    </label>
-                    <label>
-                      CAD
-                      <input
-                        required
-                        name="amount"
-                        inputMode="decimal"
-                        defaultValue={draft.amount}
-                        placeholder="0.00"
-                      />
-                    </label>
-                    {selectionLost && (
-                      <p role="alert">
-                        Another entry already matched this payment. Check the
-                        ledger before selecting a different payment. Choose
-                        Unlinked only for a separate payment.
-                      </p>
-                    )}
-                    {categoryChanged && (
-                      <p role="alert">
-                        This category changed. Check the current allowances.{" "}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEntries((all) => ({
-                              ...all,
-                              [month]: {
-                                ...draft,
-                                selected: selectedCategory(
-                                  draft.category ?? "",
-                                ),
-                              },
-                            }))
-                          }
-                        >
-                          Use current category
-                        </button>
-                      </p>
-                    )}
-                    <button
-                      disabled={!!selectionLost || categoryChanged}
-                      className="primary"
-                    >
-                      Add entry
-                    </button>
-                  </form>
+                    submit={(command) => save(command, clearEntry)}
+                  />
                 </fieldset>
                 <input
                   aria-label="Search"
