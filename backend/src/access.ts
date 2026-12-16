@@ -1,3 +1,4 @@
+import { Refusal } from "./posting.js";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
@@ -50,15 +51,37 @@ export function access(app: FastifyInstance, ctx: Access) {
     if (token?.length === 64) {
       const now = time();
       const result = await pool.query(
-        "update ledger.sessions s set touched=$1 where owner=$2 and digest=$3 and issued>$4 and touched>$5 and exists(select 1 from ledger.owners where owner=$2 and not suspended) returning issued",
-        [now, owner, digest(token), now - ttl * 1000, now - idle],
+        "update ledger.sessions s set touched=case when $6 then touched else $1 end where owner=$2 and digest=$3 and issued>$4 and touched>$5 and exists(select 1 from ledger.owners where owner=$2 and not suspended) returning issued",
+        [
+          now,
+          owner,
+          digest(token),
+          now - ttl * 1000,
+          now - idle,
+          req.routeOptions.url === path && req.method === "GET",
+        ],
       );
       if (result.rowCount) return;
     }
     return reply.code(401).send({ code: "expired" });
   });
   app.setErrorHandler((error: Error & { statusCode?: number }, _, reply) => {
-    const code = error.statusCode === 413 ? 413 : 400;
+    if (error instanceof Refusal) {
+      const status: Record<string, number> = {
+        invalid: 422,
+        range: 422,
+        conflict: 409,
+        closed: 409,
+        denied: 403,
+        missing: 404,
+        size: 413,
+      };
+      return reply
+        .code(status[error.message] ?? 503)
+        .send({ code: error.message });
+    }
+    const code =
+      error instanceof z.ZodError ? 422 : error.statusCode === 413 ? 413 : 503;
     reply.code(code).send({ code: "request" });
   });
   app.get(path, async () => ({ authenticated: true }));

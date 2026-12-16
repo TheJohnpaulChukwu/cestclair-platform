@@ -135,3 +135,11 @@ Sign in separately on two devices and revoke one session without logging out the
 Adds owner-scoped login and session tables, scrypt password validation, hashed session IDs, strict origin checks, rate limits, no-store responses and secure cookies. Trial expiry is 30 minutes idle or seven days absolute. No credentials or network listener bundled.
 
 Local npm run verify passed 69 tests including simultaneous sessions, invalid login, revocation, stale cookies and foreign origin. Private network and hardware validation remain separate. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.3 · feat(workspace): connect transaction entry, history and undo
+
+Sign in, record a purchase and correct its category inline. Inspect revisions and undo the last edit in the detail dialog.
+
+Append category history and cancelled operation keys. Resolve uncertain writes under the owner lock before another submission. Persist only the opaque pending ID in the browser. Session probes preserve idle expiry.
+
+Local npm run verify passed 70 tests. API integration covers two sessions, stale edit, forged owner, recovery and late submissions. Browser rehearsal follows in V1.7. Synthetic only. Independent review pending.
