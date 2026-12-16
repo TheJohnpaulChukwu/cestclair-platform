@@ -257,3 +257,7 @@ Clarified mandatory class and method contracts, added a ledger recovery example,
 ## Class attribution · 16 December 2026
 
 Required author and original writing date in every hand-written class block and the review checklist. Backfilled the four existing classes using their earliest recorded introductions. Local TypeScript syntax tree inspection verified both tags on all four classes. Transpilation without comments matched the previous revision. Formatting, documentation integrity and whitespace checks passed. No runtime behavior changed. The tag inspection was a one-time check, outside CI.
+
+## Documentation ownership · 16 December 2026
+
+Moved API and compatibility guidance to the implemented architecture guide. The README owns setup and rehearsal. Contributor instructions point to the engineering standard and the standard points to executable coverage configuration. The frozen baseline remains historical. Compared the route inventory with registration and session code. Documentation-only formatting, links, baseline digests and whitespace checks passed. No runtime or CI changes.
