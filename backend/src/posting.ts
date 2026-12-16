@@ -1,3 +1,4 @@
+import { readPlans } from "./plans.js";
 import { totals } from "../../shared/contracts/manual.js";
 import { createHash, randomUUID } from "node:crypto";
 import type pg from "pg";
@@ -55,6 +56,7 @@ export async function snapshot(
     l,
     r,
     rows,
+    plans: await readPlans(db, owner),
     ...totals(rows),
   };
 }

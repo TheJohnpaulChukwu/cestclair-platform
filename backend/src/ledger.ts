@@ -1,3 +1,4 @@
+import { savePlan } from "./plans.js";
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import {
@@ -173,6 +174,9 @@ export class Ledger {
       );
       return { committed: false };
     });
+  }
+  async plan(input: unknown) {
+    return this.run("write", (db) => savePlan(db, this.owner, input));
   }
   async read(): Promise<View> {
     return this.run("read", (db) =>

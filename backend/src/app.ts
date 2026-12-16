@@ -10,6 +10,7 @@ export function createApp(ctx?: Access) {
     app.register(async (api) => {
       access(api, ctx);
       const ledger = new Ledger(ctx.pool, ctx.owner);
+      api.post("/api/v1/plans", (req) => ledger.plan(req.body));
       api.get("/api/v1/transactions", () => ledger.read());
       api.post("/api/v1/transactions", (req) => ledger.write(req.body));
       api.post<{ Params: { key: string } }>(
