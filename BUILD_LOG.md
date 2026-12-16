@@ -109,3 +109,137 @@ The synthetic Batch receipt at 720 × 450 with 200% CSS zoom left the forecast 5
 ## 2026-12-14 · fix(design): restore review focus and fit weekly changes
 
 Reproduced lost focus after Escape, confirmation and Undo, 561 px of movement overflow at 720 × 450 under simulated 2× magnification and a 41 × 44 Undo target. Close the nested dialog before removal, move focus to Undo and back to the reopened choice, and stack movements when the overview is narrow. Undo now measures at least 44 × 44. Local synthetic Chrome checks passed 22 journeys and 36 sampled axe scans. All runs reached the $721 receipt. Native zoom, hardware and independent retest remain open. No calculation changes.
+
+## 2026-12-14 · feat(ledger): establish versioned purchase storage
+
+Two tests failed before the first migration. Fresh disposable PostgreSQL 17 now installs schema v1, preserves both zero seeds on recheck and refuses missing, incompatible and changed migration history. Separate synthetic logins exercised row policies and denied DDL and history changes. Full local verification passed 51 tests. No successor migration exists for upgrade verification. No live connection or service route.
+
+## 2026-12-14 · feat(ledger): reconcile manual purchase decisions across sessions
+
+The isolated manual exercise adds a 2,000-cent dinner, corrects it to 1,800 and compensates the correction. A client restarting after a missing acknowledgement can resume the original saved request. A full snapshot replaces displayed totals. The normal app exposes no manual endpoint. Synthetic clients, identity setup and temporary storage are confined to tests.
+
+Started with failing posting, denial and deadline cases. Local verification passed 67 tests including both writer orders, a split read, client restart, rollback and bounded failure paths. A previous client fixture timeout required disposable cleanup. The revised client wait has a deadline. No production authentication, hosted verification, device approval, schema upgrade or broader financial acceptance is claimed.
+
+## 2026-12-16 · V1.1 · feat(ledger): integrate durable purchase receipts and verify schema upgrades
+
+Recover a committed dinner by operation ID after a lost response. Integrate the isolated purchase, correction and undo lifecycle with the accessibility baseline.
+
+A second migration adds lookup indexes and preserves seeded v1 rows. Owner-bound database roles, revision checks and immutable receipts protect retries. No served ledger routes yet.
+
+Local npm run verify passed 68 tests including upgrade, foreign receipt denial, concurrent modifications and rollback. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.2 · feat(auth): bind device sessions to the authenticated workspace
+
+Sign in separately on two devices and revoke one session without logging out the other.
+
+Adds owner-scoped login and session tables, scrypt password validation, hashed session IDs, strict origin checks, rate limits, no-store responses and secure cookies. Trial expiry is 30 minutes idle or seven days absolute. No credentials or network listener bundled.
+
+Local npm run verify passed 69 tests including simultaneous sessions, invalid login, revocation, stale cookies and foreign origin. Private network and hardware validation remain separate. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.3 · feat(workspace): connect transaction entry, history and undo
+
+Sign in, record a purchase and correct its category inline. Inspect revisions and undo the last edit in the detail dialog.
+
+Append category history and cancelled operation keys. Resolve uncertain writes under the owner lock before another submission. Persist only the opaque pending ID in the browser. Session probes preserve idle expiry.
+
+Local npm run verify passed 70 tests. API integration covers two sessions, stale edit, forged owner, recovery and late submissions. Browser rehearsal follows in V1.7. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.4 · feat(ledger): separate spending, transfers and settlement effects
+
+A $100 card charge with a $15 refund and $50 repayment yields $85 spending and $35 attributable debt change. Record a transfer as one manual event. Settle a pending charge without moving its purchase month.
+
+Adds owner-bound source and refund references, typed effects and reversible settlement fields. The manual ledger assumes explicit decisions. Counterpart matching, multiple source observations and coverage verification belong to ingestion.
+
+Local npm run verify passed 71 tests including the example, savings flows, a rejected missing purchase and cross-year settlement with undo. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.5 · feat(plans): version monthly budgets and income profiles
+
+Edit, duplicate and retire profiles. Preview a monthly adjustment with the effect on projected surplus before approval.
+
+Append-only owner snapshots use a revision lock, replay keys and effective defaults. Category lines have IDs. Manual transaction matching still uses normalized names, so renames need explicit reconciliation. Snapshot storage trades space for simplicity.
+
+Local npm run verify passed 72 tests including concurrent replacement, replay, rollover and the $2,350 to $2,400 reallocation example. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.6 · feat(workspace): explain monthly totals and allocate savings
+
+Explore spending, posted income, budget remaining and forecast assumptions. Split deposits and withdrawals across named goals with dated opening balances and deadlines.
+
+Recheck source capacity under the same owner lock as ledger corrections. Goal settings are current preferences, with retained plan history. Required contributions count the selected month. Manual coverage stays explicit.
+
+Local npm run verify passed 73 tests including split limits, source corrections, anchored progress, overdue and upward cent rounding. Synthetic only. Independent review pending.
+
+## 2026-12-16 · V1.7 · test(workspace): rehearse December and reconcile repayment evidence
+
+Run npm run rehearse for an isolated local December. A $20 purchase reduces the budget from $1,240 to $1,220 and a $10 allowance change brings it to $1,230. Manual card payment evidence can explicitly link the opposite leg without a second debt reduction.
+
+The disposable launcher uses loopback TLS, a generated credential and a private PostgreSQL socket. It discards synthetic data on normal shutdown. Owner locking rejects duplicate or unequal counterpart links and independent amount changes on matched payments. Automatic matching and unlinking remain outside this rehearsal.
+
+Local npm run verify passed 75 tests. Chrome exercised two sessions, stale edit rejection, undo, keyboard, reload, goals, paired repayment, logout and 48 layout combinations. Browser evidence is separate from CI. Physical devices, full accessibility review and independent sign-off remain open. Synthetic only. Independent review pending.
+
+## 2026-12-16 · fix(ledger): reserve owner operation keys across financial routes
+
+Serialize route claims with the owner lock. Preserve prior receipts, cancellation and already-open month replay. Ten focused tests and types passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(plans): bind spending to stable categories and approval to its snapshot
+
+Retain category references on edits and undo. Recheck ledger, dependency and plan versions while locked. Six focused cases, types and two browser journeys passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(session): complete pending sign-out before workspace refresh
+
+Lock sibling tabs, serialize reauthentication and retry pending sign-out on return. Three browser checks passed, including a fresh browser process. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): reconcile submitted intents and preserve contested drafts
+
+Tie completion to its originating form. Retain month drafts in memory and pin category and correction revisions. Five browser cases and two revision tests passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(payments): keep contested links explicit and explain paired amount locks
+
+Reject unilateral amount edits with a specific reason and keep a contested repayment selected until the user decides. Four service and two browser tests passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): retain unfinished plan forms during concurrent refresh
+
+Keep contested allowance and goal drafts visible until explicit discard. Four browser journeys passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · test(workspace): run synthetic Chrome journeys in the verification gate
+
+Add 17 browser journeys, seeded migration checks for versions 1–9 and rollback coverage. Browser suite and 15 focused service cases passed. Verification now requires installed Chrome and OpenSSL. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): distinguish pending receipt checks from failed lookups
+
+Wait for the actual failed resolution and match the recovered key across reload. Five consecutive focused browser runs passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(ledger): require explicit repayment intent and current counterpart evidence
+
+Require an explicit independent or counterpart decision on new repayments after historical replay. Recheck evidence revision while locked. Eighteen focused cases and types passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): preserve contested links through edits and navigation
+
+Use controlled per-month fields with an explicit relationship decision. Block stale submission, including Enter and direct submit. Seven Chrome cases and types passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(goals): require explicit release of existing allocations
+
+Keep omitted amounts distinct from zero. Validate release IDs against prior allocations and block archived changes until restoration. Three service tests, two browser cases and types passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · docs(engineering): require durable checks after financial conflicts
+
+Document explicit choices and a transferable regression recipe. Documentation checks passed. Both prior repayment receipts replayed without a new effect in a disposable upgrade check. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(ledger): validate the reviewed purchase revision on linked refunds
+
+Reject stale or incomplete purchase references inside the owner transaction after receipt lookup. Thirteen focused service tests and type checks passed, including correction order, rollback and recovery. Standalone refunds remain supported. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): submit the selected refund purchase revision
+
+Retain the reviewed revision on submit and require reselection after a stale link. Five targeted Chrome journeys passed, including refresh, keyboard, navigation and recovery. Extend the playbook to both serialization orders and missing references. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(ledger): bind category identity and snapshot the effective month atomically
+
+Validate reviewed month, allowance ID or null and plan revision under the owner lock. First use shares one posting operation with the snapshot. Thirteen focused cases passed including serialized orders, partial defaults, replay and rollback. Existing synthetic callers carry the new fields. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): preserve reviewed categories across dates and conflicts
+
+Use the draft date for suggestions and consent. Keep unchanged and normalized labels inert. Expose deliberate replacement, retry a failed open on refresh and resume after busy navigation. Eight focused browser journeys passed. Documentation and type checks passed. Local synthetic verification only. Independent review pending.
+
+## 2026-12-16 · fix(workspace): require explicit category review after a draft conflict
+
+Keep unresolved category decisions separate from draft text. Eight new Chrome cases failed before the change and passed after it, covering purchases, refunds, typed reversals, explicit choices and receipt recovery. Rechecked paste input and date reversal. Type, lint and documentation checks passed. Local synthetic verification only. Independent review pending.
