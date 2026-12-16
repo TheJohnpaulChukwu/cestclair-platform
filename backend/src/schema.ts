@@ -66,6 +66,13 @@ GRANT UPDATE(category) ON ledger.events TO ledger_writer;`,
 ALTER TABLE ledger.cancelled ENABLE ROW LEVEL SECURITY;
 CREATE POLICY bound ON ledger.cancelled TO ledger_writer USING(owner=current_user) WITH CHECK(owner=current_user);
 GRANT SELECT,INSERT ON ledger.cancelled TO ledger_writer;`,
+  `ALTER TABLE ledger.events DROP CONSTRAINT events_kind_check,
+ ADD CONSTRAINT supported_kind CHECK(kind IN ('purchase','refund','income','repayment','transfer','contribution','withdrawal')),
+ ADD COLUMN account text NOT NULL DEFAULT 'unknown' CHECK(account IN ('unknown','card','savings','chequing')),
+ ADD COLUMN pending boolean NOT NULL DEFAULT false CHECK(NOT pending OR kind='purchase'),
+ ADD COLUMN related uuid, ADD FOREIGN KEY(owner,related) REFERENCES ledger.events(owner,id);
+ALTER TABLE ledger.audit ADD COLUMN was_pending boolean, ADD COLUMN prior_posted date, ADD COLUMN posted_on date;
+GRANT UPDATE(posted,pending) ON ledger.events TO ledger_writer;`,
 ];
 const hashes = steps.map((sql) =>
   createHash("sha256").update(sql).digest("hex"),
