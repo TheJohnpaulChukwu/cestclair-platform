@@ -1,14 +1,21 @@
+import { localStorage } from "./imports/storage.js";
+import { registerIntake } from "./imports/routes.js";
 import { Ledger } from "./ledger.js";
 
 import { access, type Access } from "./access.js";
 import Fastify from "fastify";
 import { healthResponse } from "../../shared/contracts/health.js";
-export function createApp(ctx?: Access) {
+/** Only an explicit private root enables synthetic intake. */
+export function createApp(ctx?: Access, intakeRoot?: string) {
   const app = Fastify({ logger: false, bodyLimit: 16384 });
   app.get("/api/v1/health", () => healthResponse.parse({ status: "ok" }));
   if (ctx)
     app.register(async (api) => {
       access(api, ctx);
+      if (intakeRoot)
+        api.register(async (scope) =>
+          registerIntake(scope, ctx, await localStorage(intakeRoot, ctx.owner)),
+        );
       const ledger = new Ledger(ctx.pool, ctx.owner);
       api.post("/api/v1/plans", (req) => ledger.plan(req.body));
       api.get("/api/v1/transactions", () => ledger.read());

@@ -32,6 +32,30 @@ export async function passwordHash(secret: string) {
 }
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
+/** Resolve only the host session cookie. Never persist or log the bearer value. */
+export function sessionDigest(cookie: string | undefined) {
+  const token = cookie
+    ?.split(/;\s*/)
+    .find((v) => v.startsWith(cookieName + "="))
+    ?.slice(cookieName.length + 1);
+  return token?.length === 64 ? digest(token) : undefined;
+}
+
+/** Serialize final receipt against logout without renewing a revoked or expired session. */
+export async function confirmSession(
+  db: pg.PoolClient,
+  owner: string,
+  session: string | undefined,
+  now: number,
+) {
+  const active = await db.query(
+    "select 1 from ledger.sessions where owner=$1 and digest=$2 and issued>$3 and touched>$4 for share",
+    [owner, session, now - ttl * 1000, now - idle],
+  );
+  if (!active.rowCount) throw new Refusal("expired");
+}
+
+/** Apply origin, session and safe diagnostics to every authenticated route. */
 export function access(app: FastifyInstance, ctx: Access) {
   const { pool, owner, origin } = ctx;
   if (!origin.startsWith("https://") || new URL(origin).origin !== origin)
@@ -44,21 +68,20 @@ export function access(app: FastifyInstance, ctx: Access) {
     if (req.method !== "GET" && req.headers.origin !== origin)
       return reply.code(403).send({ code: "origin" });
     if (req.method === "POST" && req.routeOptions.url === path) return;
-    const token = req.headers.cookie
-      ?.split(/;\s*/)
-      .find((v) => v.startsWith(cookieName + "="))
-      ?.slice(cookieName.length + 1);
-    if (token?.length === 64) {
+    const session = sessionDigest(req.headers.cookie);
+    if (session) {
       const now = time();
       const result = await pool.query(
         "update ledger.sessions s set touched=case when $6 then touched else $1 end where owner=$2 and digest=$3 and issued>$4 and touched>$5 and exists(select 1 from ledger.owners where owner=$2 and not suspended) returning issued",
         [
           now,
           owner,
-          digest(token),
+          session,
           now - ttl * 1000,
           now - idle,
-          req.routeOptions.url === path && req.method === "GET",
+          req.method === "GET" &&
+            (req.routeOptions.url === path ||
+              req.routeOptions.url?.startsWith("/api/v1/imports")),
         ],
       );
       if (result.rowCount) return;
@@ -76,6 +99,8 @@ export function access(app: FastifyInstance, ctx: Access) {
         denied: 403,
         missing: 404,
         size: 413,
+        expired: 401,
+        busy: 429,
       };
       return reply
         .code(status[error.message] ?? 503)
@@ -138,13 +163,9 @@ export function access(app: FastifyInstance, ctx: Access) {
     }
   });
   app.delete(path, async (req, reply) => {
-    const token = req.headers
-      .cookie!.split(/;\s*/)
-      .find((v) => v.startsWith(cookieName + "="))!
-      .slice(cookieName.length + 1);
     await pool.query(
       "delete from ledger.sessions where owner=$1 and digest=$2",
-      [owner, digest(token)],
+      [owner, sessionDigest(req.headers.cookie)],
     );
     return reply
       .header(

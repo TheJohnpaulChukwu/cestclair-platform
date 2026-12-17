@@ -1,3 +1,4 @@
+import { intakeMigration } from "./imports/schema.js";
 import { createHash } from "node:crypto";
 import type pg from "pg";
 
@@ -100,6 +101,7 @@ WITH candidates AS (
 )
 UPDATE ledger.events e SET category_id=c.identity FROM candidates c
  WHERE c.owner=e.owner AND c.period=to_char(e.effective,'YYYY-MM') AND c.label=lower(e.category);`,
+  intakeMigration,
 ];
 const hashes = steps.map((sql) =>
   createHash("sha256").update(sql).digest("hex"),

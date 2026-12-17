@@ -2,11 +2,12 @@ import type pg from "pg";
 import { Refusal } from "./posting.js";
 // Under the owner lock. Existing route-specific receipts replay before claiming.
 // Even an already-open month must bind the key without advancing plan revisions.
+/** Reserve an owner-wide key after checking the original route for a replay. */
 export async function claim(
   db: pg.PoolClient,
   owner: string,
   key: string,
-  route: "plan" | "transaction" | "cancel",
+  route: "plan" | "transaction" | "cancel" | "batch" | "document",
   intent?: string,
   noChange?: number,
 ) {

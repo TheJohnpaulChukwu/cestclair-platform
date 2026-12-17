@@ -323,3 +323,13 @@ Local feature/v2-1-2-synthetic-fixtures from 0c8bad3. The [fixture guide](docs/s
 Red — uv run --locked pytest tests/corpus -q first lacked a comparator. A totals-only comparator then accepted all 11 deliberate corruptions. Strict ordered comparison rejects each, including a one-cent error and a missing debit/refund pair. Added explicit tests for incomplete page sets, clipped direction, pending status and input integrity. Artwork was authored separately with ReportLab 4.4.10, Pillow 13.0.0 and Poppler. Inspected rendered pages and checked text and image layers with pypdf 6.21.4. No project dependencies added. Remove the corpus, narrow image exceptions and related documentation together to roll back. Independent hidden QA cases and actual extraction accuracy remain open.
 
 Full local npm run verify passed 131 Vitest checks, 21 pytest cases and 40 Chrome journeys. A separate offline worker checkout using the local uv cache passed all 21 cases. The manifest freezes bytes across checkouts using explicit Git attributes.
+
+## V2.1.3 · Local batch intake and storage
+
+Branch feature/v2-1-3-batch-intake from 0c8bad3 carries the local V2.1.2 fixtures. [Intake guide](docs/intake.md) covers opt-in operation, limits, recovery and rollback. SHA-256 of the ordered shasum -a 256 output for backend/src/imports/_.ts and backend/tests/intake_.ts is 262162e79eed3cf4b6a5fd6f0a3151ea8669b54b35b581a39f2966c9171a5cb2.
+
+TDD started with a missing route returning 404 instead of 202. Tests also exposed acceptance of a symlink root, a stream truncation error, a changed reservation reply on replay and a revoked session accepted during transfer. Nine intake tests now pass including interruption at seven of ten, concurrent reservations, a lost reply, the exact 12 MiB boundary and one byte over. Disposable PostgreSQL verified fresh and populated upgrades, migration failure rollback and old receipt replay. Restart recovery after a forced insert failure removed the orphan and kept committed bytes.
+
+Pinned @fastify/busboy 3.2.7 from npm (MIT, lockfile integrity, no new transitive dependencies) behind the upload adapter for streaming multipart parsing with backpressure. Replace it there to change parsers. Node 24 npm ci and npm audit --omit=dev passed with zero reported vulnerabilities. Independent security review remains open.
+
+Local npm run verify passed 140 Vitest cases, 21 Python cases and 40 Chrome journeys. Synthetic only. Two unexpired batches per owner can tie up both reservations for seven days. Expiry blocks further uploads. Deletion, cancellation, job delivery and upload UI remain pending. No real ingestion, hosted CI, live migration or publication.

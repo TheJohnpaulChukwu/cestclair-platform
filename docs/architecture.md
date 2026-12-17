@@ -49,7 +49,7 @@ After a category conflict in a new draft, editing the text updates the suggestio
 
 ## Extraction boundary
 
-[Versioned worker messages and provider contracts](extraction.md) are checked in isolation. No import route is enabled.
+[Versioned worker messages and provider contracts](extraction.md) are checked in isolation. Schema 10 supports [batch intake](intake.md) in explicitly configured synthetic tests. Rehearsal keeps these routes disabled.
 
 ## Verification boundaries
 
