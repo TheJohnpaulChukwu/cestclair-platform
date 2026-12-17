@@ -16,3 +16,10 @@ private/
 pgdata/
 .DS_Store
 .idea/
+
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.pytest_cache/

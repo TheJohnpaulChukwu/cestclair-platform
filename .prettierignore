@@ -2,3 +2,11 @@ docs/baseline/
 **/dist/
 package-lock.json
 coverage/
+
+.venv/
+.mypy_cache/
+.ruff_cache/
+**/.venv/
+**/.pytest_cache/
+**/.mypy_cache/
+**/coverage/

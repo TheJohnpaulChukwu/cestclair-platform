@@ -1,0 +1,12 @@
+services:
+  frontend:
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+  backend:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+  intelligence:
+    build:
+      context: ../intelligence

@@ -1,0 +1,41 @@
+[project]
+name = "cestclair-intelligence"
+version = "0.0.0"
+requires-python = ">=3.13,<3.14"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I","B","UP","D100","D101","D102","D103","S","SIM","RUF"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+disallow_any_explicit = true
+files = ["src", "tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["src/intelligence"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
+
+[dependency-groups]
+dev = [
+    "coverage==7.18.0",
+    "mypy==2.5.0",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config"

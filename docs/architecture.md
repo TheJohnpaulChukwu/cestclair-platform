@@ -46,3 +46,13 @@ For an add or category edit, send the effective transaction month (`planMonth`, 
 The first posting with eligible defaults snapshots that month's budget and income within the same transaction. One operation advances the workspace once. Unavailable profiles remain provisional. An unchanged row cannot reassign a retired or unbudgeted entry. Use the explicit assignment action and Save to adopt a replacement bearing the same name.
 
 After a category conflict in a new draft, editing the text updates the suggestion. Choose the original allowance, confirm the suggested destination or confirm an unmatched label as unassigned before submitting. Returning the text or date to an earlier value keeps the review pending.
+
+## Extraction boundary
+
+[Versioned worker messages and provider contracts](extraction.md) are checked in isolation. No import route is enabled.
+
+## Verification boundaries
+
+The frontend and backend are private npm workspaces with independent manifests, tests and builds. They share TypeScript contracts, the npm lockfile and baseline compiler and lint settings. Each workspace can be checked with the sibling manifest present and its source absent. Python owns its uv project, source and tests under intelligence. The server validates the versioned wire schema under shared/schemas. No application imports another application's implementation.
+
+The integration directory owns browser journeys, repository checks and cross-runtime fixtures. The contract test launches the worker test peer with synthetic frames over standard input. This is test plumbing only. CI runs three independent application jobs and a combined verification job. The Compose file describes disposable verification containers only.

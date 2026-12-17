@@ -26,3 +26,5 @@
 ## Scope and trying it
 
 <!-- Give reproducible synthetic steps and expected outcomes, deferred work and deployment status. Link to reviewer-accessible guidance with full URLs. Include safe implemented UI images for visual changes or state capture limitations. Label prototype references. -->
+
+- [ ] Python changes meet the same documentation and attribution rules and pass locked Ruff, mypy, pytest and coverage checks.

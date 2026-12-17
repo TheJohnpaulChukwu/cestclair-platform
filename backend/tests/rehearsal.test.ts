@@ -1,0 +1,25 @@
+import { test, expect } from "vitest";
+import { Ledger } from "../src/ledger.js";
+import { isolated, principal } from "./manual-fixture.js";
+import { seed } from "./seed.js";
+import { forecast, current } from "../../shared/contracts/plans.js";
+test(
+  "rehearsal persists December and matches hand totals after replacing the client pool",
+  () =>
+    isolated(async (_, connect) => {
+      const first = connect();
+      await seed(new Ledger(first, principal));
+      await first.end();
+      const v = await new Ledger(connect(), principal).read();
+      expect(v.rows.length).toBe(11);
+      expect(forecast(current(v.plans!, "2026-12"), v.rows)).toMatchObject({
+        budget: 360000,
+        spent: 236000,
+        income: 480000,
+        left: 124000,
+        projected: 120000,
+      });
+      expect(v.savings).toBe(75000);
+    }),
+  30000,
+);

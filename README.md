@@ -16,6 +16,18 @@ Reload preserves state within the run. Ctrl+C stops the launcher and removes the
 
 ## Verify
 
+Install uv 0.13.13 and run `uv sync --directory intelligence --locked --no-build --python 3.13.18`. Worker runtime code uses the standard library. See [worker contracts](docs/extraction.md).
+
+| Scope                                 | Run from repository root              |
+| ------------------------------------- | ------------------------------------- |
+| Browser application                   | `npm run verify --workspace frontend` |
+| Server with disposable PostgreSQL 17  | `npm run verify --workspace backend`  |
+| Python without Node                   | `sh intelligence/verify.sh`           |
+| Repository and wire compatibility     | `npm run test:integration`            |
+| All checks including browser journeys | `npm run verify`                      |
+
+Use `npm ci --ignore-scripts --workspace frontend` or the equivalent for backend for an isolated install. The two npm workspaces share one lockfile. Run a full install before integration checks. Tests live with their application. Cross-runtime checks and HTTPS browser journeys live under integration. The optional `docker compose -f infrastructure/docker-compose.yml run --build --rm frontend` also accepts backend or intelligence. These containers run checks and exit. No production server or worker entrypoint is enabled.
+
 Use Node 24 from .nvmrc, npm 11 and native PostgreSQL 17 tools on PATH. On Apple silicon with the standard Homebrew installation, run the following from the project root.
 
 ```sh

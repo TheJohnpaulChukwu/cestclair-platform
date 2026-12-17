@@ -30,7 +30,13 @@ For a behavior-preserving refactor, establish characterization tests first and c
 - Keep UI, use cases, domain and adapters separate. UI renders results and collects decisions. Domain logic must run without React, a browser, a database or a model. Wire dependencies at startup. Inject clocks, schedulers and external adapters when behavior depends on them. Keep server modules and privileged configuration out of browser and shared imports.
 - Keep strict TypeScript, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. Treat external data as unknown until parsed. Validate input and output at trust boundaries, including database values, files and model results. Keep transport, persistence and view types distinct when their meanings differ. Use explicit union states and narrowing. No unchecked cast, assertion, suppression or `any` as a substitute for validation.
 - Give each async task a lifetime. Await work or supervise it with cancellation, deadlines and cleanup. Guard against late responses with session and generation identity. No import-time work, unhandled promises, swallowed failures or reliance on page unload for durability. Return distinguishable conflict, denied, invalid, expired, unavailable and unknown-outcome states.
-- Keep dependencies explicit, minimal and pinned under one root lockfile. Record purpose, alternatives, compatibility, provenance, relevant advisories and removal path for additions. Review lockfile and generated diffs. Reproduce outputs from canonical sources. No private parent dependency or machine-specific build path.
+- Keep dependencies explicit, minimal and pinned under the root npm lockfile and the intelligence uv lockfile. Record purpose, alternatives, compatibility, provenance, relevant advisories and removal path for additions. Review lockfile and generated diffs. Reproduce outputs from canonical sources. No private parent dependency or machine-specific build path.
+
+### Python and application boundaries
+
+Apply the same test-first, review, documentation, attribution and safety rules to Python. Use docstrings for classes, methods and consequential functions. Preserve the original author and date tags. Run `sh intelligence/verify.sh` with locked uv dependencies. Ruff checks formatting, imports, documentation and unsafe patterns. Strict mypy complements runtime validation of unknown input. pytest runs synthetic examples with branch coverage and a 90% combined floor. Use `npm run format:python` to format.
+
+Keep each application's tests with its source. Only integration checks may exercise multiple applications. Use shared TypeScript contracts and versioned schemas for compatibility. Run the affected workspace gate and the full gate. Unit coverage excludes browser journeys.
 
 ### 3.1 TypeScript documentation contract
 

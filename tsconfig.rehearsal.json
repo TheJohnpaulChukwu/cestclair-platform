@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "outDir": "dist/rehearsal", "rootDir": "." },
-  "include": ["tests/rehearsal.ts"]
+  "include": ["integration/e2e/rehearsal.ts"]
 }
