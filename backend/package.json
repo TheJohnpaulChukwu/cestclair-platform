@@ -7,8 +7,9 @@
     "lint": "cd .. && eslint backend shared --max-warnings=0",
     "types": "tsc -p tsconfig.tests.json --noEmit && tsc --noEmit",
     "test": "cd .. && vitest run backend/tests",
-    "verify": "prettier --check src tests && npm run lint && npm run types && npm run test:coverage && npm run build",
-    "test:coverage": "cd .. && vitest run backend/tests --config backend/vitest.config.ts --coverage"
+    "verify": "npm run verify:static && npm run test:coverage",
+    "test:coverage": "cd .. && vitest run backend/tests --config backend/vitest.config.ts --coverage",
+    "verify:static": "prettier --check src tests && npm run lint && npm run types && npm run build"
   },
   "dependencies": {
     "pg": "8.23.1",

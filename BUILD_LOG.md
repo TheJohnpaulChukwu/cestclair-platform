@@ -287,3 +287,21 @@ December 17, 2026. Three existing Python tests passed before the split. The new 
 The 16 integration checks passed. Added cases for omitted layout, malformed coordinates and noncanonical bytes. The standalone worker gate passed Ruff, strict mypy and five pytest tests, covering 124 statements and 32 branches.
 
 Full npm run verify passed with 127 Vitest checks and 40 Chrome journeys. Reran the standalone Python gate after the final test addition.
+
+## CI timing · 17 December 2026
+
+Local chore/ci-performance from 727c147. Hosted run 50176285747 spent 180 seconds on integration, including 106.19 seconds for Chrome. Target 90 seconds to the slowest parallel job. Keep application jobs independent and measure queue delays separately. No application, dependency, data or permission changes.
+
+Red — npm run test:integration failed the new workflow check because no browser matrix existed. Green — 17 integration checks passed with three browser jobs, fail-fast disabled, and a focused repository and compatibility command. Backend verification now includes shared contracts. Compared the scoped and aggregate coverage JSON reports with deep equality. All 12 files and totals matched. No thresholds changed.
+
+The first parallel rehearsal exposed an early Node before hook. Moved the shard count check after journey registration. Invalid 0/3, 4/3 and 1/41 selections failed closed. Local concurrent Chrome runs passed 14, 13 and 13 journeys in 35.34, 33.50 and 35.39 seconds excluding setup. Compared names and multiplicities with the previous full run. All 40 matched. Independent runners repeat setup and frontend builds. Actual hosted duration and runner capacity remain unverified. To roll back, restore the prior workflow and CI assertions together. The full local command remains available.
+
+Full npm run verify passed 128 Vitest checks, five Python tests and 40 unpartitioned Chrome journeys. Focused npm run verify:integration also passed.
+
+## CI timing · second pass
+
+Target 60 seconds on hosted runners with a 90-second ceiling. Before this change the npm cache regression failed in npm run test:integration. The updated job definitions use setup-node with the npm lockfile key and retain clean installs. Four browser jobs trade another runner for shorter browser work. PostgreSQL setup overlaps npm installation and the build. Both processes must succeed. No new dependencies or custom images.
+
+Parsed the workflows and ran both setup blocks under Bash with simulated commands. Each returned failure for a PostgreSQL error and separately for an npm error, and success when both succeeded. Bash syntax passed for the shared installer. Linux installation and cache restore remain unmeasured. Local concurrent groups passed ten journeys each in 32.26, 26.83, 26.02 and 28.22 seconds. Names and counts match the original 40. Some backend checks ran concurrently on this machine, so the comparison is indicative. Backend verification passed all 89 tests. To roll back scheduling, restore the prior matrix, sequential installation and workflow assertions together.
+
+Final npm run verify passed 129 Vitest checks, five Python tests and all 40 Chrome journeys. The focused integration gate passed 18 checks. Backend and full verification coverage reports matched file by file.

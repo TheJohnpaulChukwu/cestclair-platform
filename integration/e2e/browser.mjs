@@ -8,6 +8,14 @@ import process from "node:process";
 import { createInterface } from "node:readline";
 import assert from "node:assert/strict";
 
+// Assign by registration order so parameterized journeys also run exactly once.
+const selection = process.env.JOURNEY_SHARD ?? "1/1";
+if (!/^[1-9]\d*\/[1-9]\d*$/.test(selection))
+  throw Error("Invalid journey shard");
+const [shard, count] = selection.split("/").map(Number);
+if (!Number.isSafeInteger(count) || shard > count)
+  throw Error("Invalid journey shard");
+let registered = 0;
 let browser;
 before(async () => {
   browser = await chromium.launch({ channel: "chrome" });
@@ -17,6 +25,9 @@ after(async () => {
 });
 const click = (p, name) => p.getByRole("button", { name, exact: true }).click();
 function journey(name, work) {
+  const assigned = (registered % count) + 1;
+  registered += 1;
+  if (assigned !== shard) return;
   test(name, { timeout: 40000 }, async (t) => {
     const server = spawn(
       process.execPath,
@@ -1245,3 +1256,5 @@ for (const [kind, cross, refresh, choice, expected] of [
         );
     },
   );
+
+if (registered < count) throw Error("More shards than journeys");

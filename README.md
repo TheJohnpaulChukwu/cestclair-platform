@@ -52,3 +52,7 @@ See the [verification requirements](docs/engineering-standard.md) and [executabl
 ## Synthetic overview study
 
 With development dependencies installed, run `./node_modules/.bin/vite frontend --host 127.0.0.1 --port 5188` and visit [the local prototype](http://127.0.0.1:5188/prototype.html). The separate HTML entry is excluded from the normal production build. E reproduces the earlier overview, E1 emphasizes a short statement and E2 exposes the signed changes. Select Review, Ordinary or Repair in the study toolbar. Changes are local to the page and reset on reload. Upload stages a fixed synthetic example only. No real data, authentication, AI or durable financial operations.
+
+### CI timing
+
+Run `npm run verify` locally for the complete suite. In CI, `npm run verify:integration` checks repository rules, types, docs and cross-runtime compatibility alongside the three independent application checks. Four parallel browser jobs split the full journey list. To reproduce one after building the frontend, run `JOURNEY_SHARD=1/4 npm run test:browser` with the appropriate shard number. Leave JOURNEY_SHARD unset for all journeys. Parallel jobs trade extra runner setup for a shorter wait. All jobs must pass.
