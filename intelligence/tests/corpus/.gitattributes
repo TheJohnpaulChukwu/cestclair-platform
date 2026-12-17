@@ -1,0 +1,3 @@
+# Preserve the reviewed byte digests across checkout line-ending settings.
+*.json text eol=lf
+v1/* binary

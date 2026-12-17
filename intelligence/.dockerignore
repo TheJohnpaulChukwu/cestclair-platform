@@ -6,3 +6,6 @@
 !tests/
 !tests/**/*.py
 !verify.sh
+
+!tests/corpus/*.json
+!tests/corpus/v1/*

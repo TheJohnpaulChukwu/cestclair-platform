@@ -37,3 +37,5 @@ The [shared suite](../integration/contracts/extraction.test.ts) invokes a [Pytho
 The messaging package owns claim metadata, the queue interface and canonical JSON encoding. The frame codec checks byte limits and channel direction and normalizes failures to a safe error. The extraction application validator checks job identity, fields, page coordinates and gaps. It performs no I/O. Call the codec for untrusted bytes.
 
 The extraction domain owns Region. The OCR and PDF ports return this same evidence type. The source store requires a Claim. Each class lives in its own module. Tests mirror these boundaries under intelligence/tests. Run `sh intelligence/verify.sh` for worker checks and `npm run test:integration` for cross-runtime compatibility.
+
+See the [synthetic answer key](synthetic-fixtures.md) for offline evaluation and its limitations.
