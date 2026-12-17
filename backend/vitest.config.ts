@@ -10,7 +10,7 @@ export default defineConfig({
         statements: 80,
         branches: 60,
       },
-      include: ["backend/src/**/*.{ts,tsx}"],
+      include: ["backend/src/**/*.{ts,tsx}", "shared/contracts/**/*.ts"],
       reportsDirectory: "backend/coverage",
       reporter: ["text", "json-summary"],
     },

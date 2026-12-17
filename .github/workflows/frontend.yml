@@ -15,7 +15,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .nvmrc
-          package-manager-cache: false
+          cache: npm
+          cache-dependency-path: package-lock.json
       - run: npm install --global --ignore-scripts npm@11.19.0
       - run: npm ci --ignore-scripts --workspace frontend
       - run: npm run verify --workspace frontend

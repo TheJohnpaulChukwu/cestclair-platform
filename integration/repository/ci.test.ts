@@ -6,18 +6,23 @@ test("workflow uses immutable action revisions and read-only checkout", () => {
     workflow.matchAll(/uses:\s+(\S+)/g),
     (match) => match[1] ?? "",
   );
-  expect(revisions).toHaveLength(5);
+  expect(revisions).toHaveLength(7);
   for (const app of ["frontend", "backend", "intelligence"]) {
     const path = ".github/workflows/" + app + ".yml";
     expect(revisions).toContain("./" + path);
     const job = readFileSync(path, "utf8");
     expect(job).toContain("contents: read");
     expect(job).toContain("persist-credentials: false");
-    expect(job).toContain(
-      app === "intelligence"
-        ? "sh intelligence/verify.sh"
-        : "npm run verify --workspace " + app,
-    );
+    if (app === "backend") {
+      expect(job).toContain("npm run verify:static --workspace backend");
+      expect(job).toContain("npm run test:coverage --workspace backend");
+    } else {
+      expect(job).toContain(
+        app === "intelligence"
+          ? "sh intelligence/verify.sh"
+          : "npm run verify --workspace frontend",
+      );
+    }
     for (const [, ref] of job.matchAll(/uses:\s+(\S+)/g))
       expect(ref).toMatch(/^actions\/(checkout|setup-node)@[0-9a-f]{40}$/);
   }
@@ -57,10 +62,55 @@ test("each application owns a test suite and can run its checks separately", () 
   for (const app of pkg.workspaces) {
     const manifest = JSON.parse(readFileSync(app + "/package.json", "utf8"));
     expect(manifest.scripts.test).toContain(app + "/tests");
-    expect(manifest.scripts.verify).toContain("npm run lint");
+    if (app === "backend") {
+      expect(manifest.scripts.verify).toBe(
+        "npm run verify:static && npm run test:coverage",
+      );
+      expect(manifest.scripts["verify:static"]).toBe(
+        "prettier --check src tests && npm run lint && npm run types && npm run build",
+      );
+    } else expect(manifest.scripts.verify).toContain("npm run lint");
     expect(manifest.scripts.verify).not.toContain("uv ");
   }
   expect(readFileSync("intelligence/pyproject.toml", "utf8")).toContain(
     "pytest",
   );
+});
+
+test("CI partitions browser work and retains integration and shared coverage", async () => {
+  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  expect(workflow).toContain("shard: [1, 2, 3, 4]");
+  expect(workflow).toContain("fail-fast: false");
+  expect(workflow).toContain(
+    "JOURNEY_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}",
+  );
+  expect(workflow).toContain("npm run verify:integration");
+  expect(workflow).toContain("npm run test:browser");
+  expect(workflow).not.toMatch(/run: npm run verify$/m);
+  for (const step of [
+    "format:check",
+    "lint",
+    "types",
+    "docs",
+    "test:integration",
+  ])
+    expect(pkg.scripts["verify:integration"].split(" && ")).toContain(
+      "npm run " + step,
+    );
+  const backend = (await import("../../backend/vitest.config.js")).default.test
+    ?.coverage;
+  const root = (await import("../../vitest.config.js")).default.test?.coverage;
+  expect(backend?.include).toContain("shared/contracts/**/*.ts");
+  expect(backend?.thresholds).toEqual(root?.thresholds);
+});
+
+test("CI caches npm downloads and retains clean, locked installs", () => {
+  for (const name of ["backend", "frontend", "verify"]) {
+    const yaml = readFileSync(".github/workflows/" + name + ".yml", "utf8");
+    for (const job of yaml.split("actions/setup-node@").slice(1)) {
+      expect(job).toContain("cache: npm");
+      expect(job).toContain("cache-dependency-path: package-lock.json");
+      expect(job).toContain("npm ci --ignore-scripts");
+    }
+  }
 });
