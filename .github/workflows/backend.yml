@@ -6,6 +6,10 @@ permissions:
   contents: read
 jobs:
   backend:
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [static, coverage]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -17,14 +21,18 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: package-lock.json
-      - name: Prepare PostgreSQL alongside the Node build
+      - name: Install dependencies and prepare database tools for coverage
+        env:
+          CHECK: ${{ matrix.check }}
         run: |
-          bash scripts/ci-postgres.sh &
+          if [[ "$CHECK" == coverage ]]; then bash scripts/ci-postgres.sh; fi &
           pg=$!
           trap 'wait "$pg" || true' EXIT
           npm install --global --ignore-scripts npm@11.19.0
           npm ci --ignore-scripts --workspace backend
-          npm run verify:static --workspace backend
           trap - EXIT
           wait "$pg"
-      - run: npm run test:coverage --workspace backend
+      - if: matrix.check == 'static'
+        run: npm run verify:static --workspace backend
+      - if: matrix.check == 'coverage'
+        run: npm run test:coverage --workspace backend

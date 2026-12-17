@@ -1,6 +1,6 @@
 import { URL } from "node:url";
 import console from "node:console";
-import { test, before, after } from "node:test";
+import { test, before, after, describe } from "node:test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { chromium } from "playwright-core";
@@ -15,6 +15,10 @@ if (!/^[1-9]\d*\/[1-9]\d*$/.test(selection))
 const [shard, count] = selection.split("/").map(Number);
 if (!Number.isSafeInteger(count) || shard > count)
   throw Error("Invalid journey shard");
+const concurrency = process.env.JOURNEY_CONCURRENCY ?? "1";
+if (!["1", "2"].includes(concurrency))
+  throw Error("Invalid journey concurrency");
+const selected = [];
 let registered = 0;
 let browser;
 before(async () => {
@@ -28,6 +32,10 @@ function journey(name, work) {
   const assigned = (registered % count) + 1;
   registered += 1;
   if (assigned !== shard) return;
+  selected.push({ name, work });
+}
+
+function registerJourney({ name, work }) {
   test(name, { timeout: 40000 }, async (t) => {
     const server = spawn(
       process.execPath,
@@ -37,9 +45,12 @@ function journey(name, work) {
     const exit = once(server, "exit");
     const pages = [];
     t.after(async () => {
-      await Promise.all(pages.map((p) => p.context().close()));
-      server.kill();
-      await exit;
+      try {
+        await Promise.all(pages.map((p) => p.context().close()));
+      } finally {
+        server.kill();
+        await exit;
+      }
     });
     const [line] = await Promise.race([
       once(createInterface({ input: server.stdout }), "line"),
@@ -1258,3 +1269,11 @@ for (const [kind, cross, refresh, choice, expected] of [
   );
 
 if (registered < count) throw Error("More shards than journeys");
+
+describe(
+  "Isolated Chrome journeys",
+  { concurrency: Number(concurrency) },
+  () => {
+    for (const entry of selected) registerJourney(entry);
+  },
+);
