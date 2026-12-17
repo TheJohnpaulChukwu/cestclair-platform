@@ -114,3 +114,20 @@ test("CI caches npm downloads and retains clean, locked installs", () => {
     }
   }
 });
+
+test("CI prepares native PostgreSQL privately and bounds browser concurrency", () => {
+  const installer = readFileSync("scripts/ci-postgres.sh", "utf8");
+  expect(installer).toContain("signed-by=");
+  expect(installer).toContain("Dir::Etc::sourceparts=-");
+  expect(installer).toContain("dpkg-deb --extract");
+  expect(installer).not.toContain("sudo");
+  expect(workflow).toContain('JOURNEY_CONCURRENCY: "2"');
+});
+
+test("backend coverage runs independently of static checks", () => {
+  const job = readFileSync(".github/workflows/backend.yml", "utf8");
+  expect(job).toContain("check: [static, coverage]");
+  expect(job).toContain("fail-fast: false");
+  expect(job).toContain("if: matrix.check == 'static'");
+  expect(job).toContain("if: matrix.check == 'coverage'");
+});
