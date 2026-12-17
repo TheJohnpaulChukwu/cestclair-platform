@@ -6,7 +6,13 @@ on:
 permissions:
   contents: read
 jobs:
-  local-contracts:
+  frontend:
+    uses: ./.github/workflows/frontend.yml
+  backend:
+    uses: ./.github/workflows/backend.yml
+  intelligence:
+    uses: ./.github/workflows/intelligence.yml
+  integration:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -27,5 +33,7 @@ jobs:
           fi
           test -x /usr/lib/postgresql/17/bin/initdb
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - run: pipx install uv==0.13.13
+      - run: cd intelligence && uv sync --locked --no-build --python 3.13.18
       - run: npm ci --ignore-scripts
       - run: npm run verify

@@ -1,0 +1,38 @@
+"""Bounded canonical JSON transport for extraction messages."""
+
+import json
+from collections.abc import Mapping
+
+from intelligence.extraction.application.frame_validator import validate_frame
+
+
+def _compact(value: object) -> bytes:
+    """Serialize canonical wire bytes."""
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def parse_frame(
+    raw: bytes, expected: Mapping[str, str], channel: str
+) -> dict[str, object]:
+    """Validate bounded bytes against trusted job metadata. Never echo raw data."""
+    try:
+        if len(raw) > 1048576:
+            raise ValueError
+        message: object = json.loads(raw.decode("utf-8"))
+        if _compact(message) != raw:
+            raise ValueError
+        validated = validate_frame(message, expected)
+        if channel != ("job" if validated["type"] == "job" else "reply"):
+            raise ValueError
+        return validated
+    except (KeyError, TypeError, ValueError, RecursionError, OverflowError):
+        raise ValueError("invalid extraction frame") from None
+
+
+def encode_frame(
+    message: Mapping[str, object], expected: Mapping[str, str], channel: str
+) -> bytes:
+    """Validate worker output before publication."""
+    raw = _compact(message)
+    parse_frame(raw, expected, channel)
+    return raw

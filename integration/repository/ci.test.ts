@@ -1,0 +1,66 @@
+import { expect, test } from "vitest";
+import { readFileSync } from "node:fs";
+const workflow = readFileSync(".github/workflows/verify.yml", "utf8");
+test("workflow uses immutable action revisions and read-only checkout", () => {
+  const revisions = Array.from(
+    workflow.matchAll(/uses:\s+(\S+)/g),
+    (match) => match[1] ?? "",
+  );
+  expect(revisions).toHaveLength(5);
+  for (const app of ["frontend", "backend", "intelligence"]) {
+    const path = ".github/workflows/" + app + ".yml";
+    expect(revisions).toContain("./" + path);
+    const job = readFileSync(path, "utf8");
+    expect(job).toContain("contents: read");
+    expect(job).toContain("persist-credentials: false");
+    expect(job).toContain(
+      app === "intelligence"
+        ? "sh intelligence/verify.sh"
+        : "npm run verify --workspace " + app,
+    );
+    for (const [, ref] of job.matchAll(/uses:\s+(\S+)/g))
+      expect(ref).toMatch(/^actions\/(checkout|setup-node)@[0-9a-f]{40}$/);
+  }
+  for (const ref of revisions.filter((ref) => !ref.startsWith("./")))
+    expect(ref).toMatch(/^actions\/(checkout|setup-node)@[0-9a-f]{40}$/);
+  expect(workflow).toContain("contents: read");
+  expect(workflow).toContain("persist-credentials: false");
+});
+test("CI uses the pinned npm release and skips dependency lifecycle scripts", () => {
+  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  expect(workflow).toContain(pkg.packageManager);
+  expect(workflow).toContain("npm ci --ignore-scripts");
+  expect(workflow).toContain("npm run verify");
+});
+
+test("local and hosted verification require the locked Python gate", () => {
+  const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
+  expect(scripts.verify.split(" && ")).toContain("npm run verify:python");
+  for (const check of [
+    "ruff format --check",
+    "ruff check",
+    "mypy",
+    "coverage run",
+    "coverage report",
+  ]) {
+    expect(scripts["verify:python"]).toContain("sh verify.sh");
+    expect(readFileSync("intelligence/verify.sh", "utf8")).toContain(check);
+  }
+  expect(workflow).toContain("uv sync --locked");
+  expect(workflow.indexOf("uv sync --locked")).toBeLessThan(
+    workflow.indexOf("npm run verify"),
+  );
+});
+test("each application owns a test suite and can run its checks separately", () => {
+  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  expect(pkg.workspaces).toEqual(["frontend", "backend"]);
+  for (const app of pkg.workspaces) {
+    const manifest = JSON.parse(readFileSync(app + "/package.json", "utf8"));
+    expect(manifest.scripts.test).toContain(app + "/tests");
+    expect(manifest.scripts.verify).toContain("npm run lint");
+    expect(manifest.scripts.verify).not.toContain("uv ");
+  }
+  expect(readFileSync("intelligence/pyproject.toml", "utf8")).toContain(
+    "pytest",
+  );
+});

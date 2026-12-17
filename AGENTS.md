@@ -1,5 +1,7 @@
-# Local engineering agreement
+# Contributor entry point
 
-Read the [standards](docs/baseline/docs/engineering.md), roadmap and relevant specifications first. Use synthetic data only. Define acceptance, demonstrate a failing behaviour test, implement, verify, self-review, update BUILD_LOG.md and the parent planning work log, then make focused verified local commits. Record blocked checks honestly. Only push to origin with the owner’s explicit permission. Creating a remote, merging, deploying, migration of real data, paid services and external processing require their own authorization. Preserve the private planning parent outside Git. Respect the owner checkpoints in the roadmap review.
+Follow the [mandatory engineering standard](docs/engineering-standard.md) for every change. It owns test-first evidence, class documentation, design review, verification, Git and handoff rules. Use the [intent playbook](docs/intent-preservation.md) for consequential writes and the [PR template](.github/pull_request_template.md) for review.
 
-For changes to consequential writes, follow the [intent-preservation playbook](docs/intent-preservation.md). Test the next interaction after a conflict and verify durable outcomes in the service and browser gates.
+Read the [implemented architecture](docs/architecture.md), applicable approved requirements and owner checkpoints. The [frozen baseline](docs/baseline-v2.md) records historical decisions. Keep it immutable. Follow current approved amendments. Use the [README](README.md) for setup and [build log](BUILD_LOG.md) for implementation evidence. Update the internal work log when available. Work in separate single-agent passes unless expressly directed otherwise.
+
+Use synthetic data only. Never include private planning material in this repository. Obtain explicit owner authorization for publication, merging, deployment, real data, migration, paid services and external processing.

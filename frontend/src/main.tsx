@@ -12,6 +12,17 @@ import "./workspace.css";
 
 import { money, amount } from "./amount";
 import { Settings } from "./Plans";
+
+/**
+ * Carries an API rejection to the workspace for user-facing recovery.
+ *
+ * @remarks
+ * The status guides session and conflict handling. The paired flag allows
+ * the workspace to explain why a matched repayment cannot be edited alone.
+ *
+ * @author Johnpaul Chukwu
+ * @Date 2026-12-16
+ */
 class Failure extends Error {
   constructor(
     public status: number,

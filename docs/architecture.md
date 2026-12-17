@@ -1,0 +1,58 @@
+# Implemented architecture and API
+
+This guide covers the synthetic V1 workspace. For each revision the registered [routes](../backend/src/app.ts), [session handler](../backend/src/access.ts), [request schemas](../shared/contracts) and [ordered migrations](../backend/src/schema.ts) define the executable contract. Change those and this explanation together. The historical [specification snapshot](baseline-v2.md) includes proposals and cannot establish route availability.
+
+## A save from screen to receipt
+
+1. [Workspace](../frontend/src/main.tsx) and [entry form](../frontend/src/EntryForm.tsx) collect the user's decision. A changed label alone cannot confirm a replacement category. The browser talks to Fastify over the same origin.
+2. The server supplies the authenticated owner's database context. [Ledger](../backend/src/ledger.ts) validates commands and owns the read or write transaction. A consistent snapshot keeps the displayed rows, plans and totals together.
+3. [Posting](../backend/src/posting.ts) checks the owner's current state and prior receipts. [Operations](../backend/src/operations.ts) prevents a command key being reused for a different purpose. [Plans](../backend/src/plans.ts) handles plan changes. Native PostgreSQL persists events, revisions, history and receipts.
+4. A successful reply acknowledges the original intent. A missing reply leaves the outcome uncertain. Consult the receipt and resolve the original key before considering a new command. The [intent playbook](intent-preservation.md) defines the regression cases.
+
+## Current HTTP surface
+
+All paths below are relative to `/api/v1`. Only the health route is installed when the application is constructed without access configuration.
+
+| Method            | Path                       | Effect                                                                                              |
+| ----------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
+| GET               | `/health`                  | Minimal liveness response                                                                           |
+| POST, GET, DELETE | `/session`                 | Authenticate, inspect or revoke the current session                                                 |
+| GET               | `/transactions`            | Read workspace rows, totals, plans and revisions                                                    |
+| POST              | `/transactions`            | Submit a validated [manual command](../shared/contracts/manual.ts) for add, edit or undo            |
+| POST              | `/plans`                   | Apply a [plan command](../shared/contracts/plans.ts)                                                |
+| GET               | `/operations/:key`         | Look up a transaction receipt. Absence at read time does not cancel a write                         |
+| POST              | `/operations/:key/resolve` | Resolve a transaction key under lock. An unused key can be cancelled, preventing delayed submission |
+
+Send the command key in the validated request body for transaction and plan writes. Do not assume a separate idempotency header supplies it. A conflict calls for review of the current state. The client must preserve the draft through that review. The separate study page uses synthetic in-memory interactions. Its upload and review screens do not establish import endpoints.
+
+## Compatibility for local rehearsal
+
+Upgrade the synthetic schema explicitly before using this client. Version 8 reserves operation identifiers per owner across routes. Historical overlaps preserve their original receipts and require separate review. Version 9 attaches unambiguous monthly category references. Ambiguous and unmapped rows remain unbudgeted. Review them in Transactions and explicitly save the appropriate current category. Existing audit labels are retained.
+
+A new allowance approval or savings split requires the ledger and dependency versions `basis.l` and `basis.r` from the displayed snapshot alongside the plan revision. A conflict requires a fresh review. Post the original request unchanged to replay a receipt. Re-read totals after confirmation. Drafts are in-memory only. Use a consistent HTTPS origin with browser storage and Web Locks available.
+
+### Explicit decisions in the synthetic workspace
+
+For a new repayment, choose **Separate payment** only for a distinct payment. To record the other side, select the existing observation. Cancel a contested selection before choosing again. New add commands require either `payment: "independent"` with no link or `payment: "counterpart"` with `related` and `relatedRev`. Existing receipts remain replayable.
+
+To release an active savings allocation, enter zero. A replacement must identify removed goals in `release`. Archived allocations stay protected. See the [engineering playbook](intent-preservation.md).
+
+A new linked refund must send the purchase ID in `related` and its reviewed revision in `relatedRev`. If the purchase changes, keep the draft, cancel the selection and review the current purchase before reselecting. A standalone refund omits both fields. This check does not limit refund amounts.
+
+### Effective month and category consent
+
+For an add or category edit, send the effective transaction month (`planMonth`, YYYY-MM), reviewed `planRev` and stable `categoryId` (or explicit null for an unmatched label). Use the transaction date even when entering from a different month. A stale revision or inconsistent identity requires a fresh decision. When neither a snapshot nor effective defaults exist, a legacy command without those fields records an unassigned entry. Exact historical retries still return their original receipts.
+
+The first posting with eligible defaults snapshots that month's budget and income within the same transaction. One operation advances the workspace once. Unavailable profiles remain provisional. An unchanged row cannot reassign a retired or unbudgeted entry. Use the explicit assignment action and Save to adopt a replacement bearing the same name.
+
+After a category conflict in a new draft, editing the text updates the suggestion. Choose the original allowance, confirm the suggested destination or confirm an unmatched label as unassigned before submitting. Returning the text or date to an earlier value keeps the review pending.
+
+## Extraction boundary
+
+[Versioned worker messages and provider contracts](extraction.md) are checked in isolation. No import route is enabled.
+
+## Verification boundaries
+
+The frontend and backend are private npm workspaces with independent manifests, tests and builds. They share TypeScript contracts, the npm lockfile and baseline compiler and lint settings. Each workspace can be checked with the sibling manifest present and its source absent. Python owns its uv project, source and tests under intelligence. The server validates the versioned wire schema under shared/schemas. No application imports another application's implementation.
+
+The integration directory owns browser journeys, repository checks and cross-runtime fixtures. The contract test launches the worker test peer with synthetic frames over standard input. This is test plumbing only. CI runs three independent application jobs and a combined verification job. The Compose file describes disposable verification containers only.

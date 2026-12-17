@@ -13,7 +13,9 @@
   },
   "include": [
     "backend/src",
-    "tests",
+    "backend/tests",
+    "frontend/tests",
+    "integration",
     "shared",
     "vitest.config.ts",
     "frontend/vite.config.ts"

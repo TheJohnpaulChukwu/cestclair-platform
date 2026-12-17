@@ -243,3 +243,47 @@ Use the draft date for suggestions and consent. Keep unchanged and normalized la
 ## 2026-12-16 · fix(workspace): require explicit category review after a draft conflict
 
 Keep unresolved category decisions separate from draft text. Eight new Chrome cases failed before the change and passed after it, covering purchases, refunds, typed reversals, explicit choices and receipt recovery. Rechecked paste input and date reversal. Type, lint and documentation checks passed. Local synthetic verification only. Independent review pending.
+
+## Engineering standards · 16 December 2026
+
+Added a mandatory contributor standard and PR template for small reviewable changes, test-first evidence, code clarity, real integration dependencies and failure recovery. Linked the existing intent-preservation playbook. No runtime, schema, CI, dependency or frozen baseline changes.
+
+Documentation-only self-review against the repository scripts and coverage configuration. Formatting, documentation integrity, link and whitespace checks passed. No behavior tests or independent acceptance claimed.
+
+## TypeScript documentation and design review · 16 December 2026
+
+Clarified mandatory class and method contracts, added a ledger recovery example, and made OOP, SOLID, DRY and KISS explicit review checks. Documentation only. Manual review remains necessary. Formatting, links, baseline integrity and diff checks passed.
+
+## Class attribution · 16 December 2026
+
+Required author and original writing date in every hand-written class block and the review checklist. Backfilled the four existing classes using their earliest recorded introductions. Local TypeScript syntax tree inspection verified both tags on all four classes. Transpilation without comments matched the previous revision. Formatting, documentation integrity and whitespace checks passed. No runtime behavior changed. The tag inspection was a one-time check, outside CI.
+
+## Documentation ownership · 16 December 2026
+
+Moved API and compatibility guidance to the implemented architecture guide. The README owns setup and rehearsal. Contributor instructions point to the engineering standard and the standard points to executable coverage configuration. The frozen baseline remains historical. Compared the route inventory with registration and session code. Documentation-only formatting, links, baseline digests and whitespace checks passed. No runtime or CI changes.
+
+## 17 December 2026 · V2.1.1 · Extraction contracts
+
+Local feature/v2-1-1-extraction-contracts on 2c26487. Added the [wire contract](docs/extraction.md), provider ports and originalExpiresAt. No running import, dependency installation, schema migration or financial change. The independent Python validator trades duplicated rules for no new packages. Check both directions whenever a field changes.
+
+Red — ./node_modules/.bin/vitest run tests/extraction.test.ts and the Python peer first failed on missing modules. Added behavioural regressions for wrong channels, optional layout evidence, blank Unicode fields and controls. The latter two groups failed in both runtimes before correction. Corrected an incomplete expected fixture to declare its absent date. Fixed a target-incompatible string check and lint issue. Green — five focused tests passed with Python 3.9.6 and 3.12.16. Four additional local probes covered 1,000 rows, inverted vertical bounds and a missing amount with and without an issue.
+
+Final local npm run verify passed on macOS, Node 24.21.0, npm 11.19.0, PostgreSQL 17.12 and system Python 3.9.6. 125 Vitest checks and 40 Chrome journeys passed. Extraction TypeScript coverage 100% statements, 97.87% branches. Schema SHA-256 a1ee024daaaaa0da0f29e3fa9c893d570c3109d6830dae9f2dd9450edf43a636. Reviewed schema, identity checks, strict rejection, expiry and provider separation. Earlier peers are simulated. Linux, actual decoder containment, deletion, independent review and hosted CI remain unverified. Next planned slice is independent synthetic fixtures.
+
+## V2.1.1 · Application ownership and Python quality checks
+
+December 17, 2026. Local refactor on the existing extraction branch. The original 125 Vitest checks and 40 browser journeys characterize the pre-move behavior. The new CI checks first failed under Vitest because the root verification omitted Python and the npm workspace list was undefined. The moved suite now enforces separate commands and locked worker verification. Browser and cross-runtime checks stay under integration. No changes to transactions, schema migrations, network listeners or retention policy.
+
+Clean scoped installs with the sibling source absent passed 22 frontend and 89 backend tests plus builds. Frontend unit coverage now guards the observed 17.59% line baseline. Browser journeys are additional evidence. Backend line coverage was 97.62%. The 16 repository and contract checks include Python interoperability. Strict mypy initially reported eight errors. The worker now narrows unknown objects before validation. A clean offline run from the local uv cache passed Ruff, strict mypy and three pytest tests with 98% combined statement and branch coverage.
+
+Development tooling only. uv 0.13.13 resolves pinned, hashed PyPI packages in intelligence/uv.lock. Ruff combines formatting and linting, mypy checks types, pytest collects unittest and function tests, and coverage measures branches. Standard-library unittest alone lacks lint, type and coverage gates. Replacing these tools affects verification scripts and the lockfile only. No OCR dependency or production Python package added. Hosted Linux, image execution and independent dependency and security review remain open. Compose configuration validated locally. Revert manifests, test moves and workflows together to roll back. No data rollback needed.
+
+Final local npm ci --ignore-scripts and npm run verify passed with 127 Vitest checks, 3 Python tests and 40 Chrome journeys. All 34 previously tracked test and helper files have one destination each. No publication.
+
+## V2.1.1 · Worker package refactor
+
+December 17, 2026. Three existing Python tests passed before the split. The new provider test failed to import the missing extraction domain under uv run --locked pytest. It now checks that both readers return Region and that the queue and source store accept the same Claim. Moved all six classes with their original attribution and separated JSON transport from validation. Updated the synthetic peer and its TypeScript launcher together. No new dependency, wire format, ledger behavior or runtime adapter. Roll back the worker and peer paths together.
+
+The 16 integration checks passed. Added cases for omitted layout, malformed coordinates and noncanonical bytes. The standalone worker gate passed Ruff, strict mypy and five pytest tests, covering 124 statements and 32 branches.
+
+Full npm run verify passed with 127 Vitest checks and 40 Chrome journeys. Reran the standalone Python gate after the final test addition.
