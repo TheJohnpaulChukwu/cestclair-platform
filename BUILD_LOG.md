@@ -344,3 +344,7 @@ Local feature/v2-1-4-durable-delivery stacks on 518c561 after V2.1.2 and V2.1.3.
 - Dependency. Pin Psycopg and its binary distribution 3.3.10 from PyPI with wheel hashes in uv.lock. Installed metadata reports LGPL-3.0-only. Binary wheels avoid a host libpq setup and include CPython 3.13 Linux x86-64 and ARM64 builds. Windows additionally resolves tzdata. Replace the PostgreSQL adapter to remove this dependency. Local uv audit --locked --no-dev reported no known advisories. Bundled library and distribution review remain open.
 
 Local npm run verify passed 28 Python cases, 145 Vitest checks and 40 Chrome journeys. Separate npm run verify --workspace backend passed 102 tests and npm run verify:integration passed 21. Node 24, Python 3.13 and disposable PostgreSQL 17 only. No hosted CI, production migration or real documents. Synthetic tests invoke a single manager cycle and consumer explicitly. No deployed poller, OCR, sandbox or retention cleanup. Independent security assessment remains open. Next planned task is decoder containment.
+
+## Domain organization · 17 December 2026
+
+JP requested reviewable paths across projects. The live standard and PR checklist now cover domain ownership, role-specific filenames, native React and Python conventions, dependencies and matching tests. Existing projects adopt the rule incrementally. Documentation only on b6acdce. Verified formatting, documentation links and diff whitespace. No runtime or schema change.

@@ -38,6 +38,17 @@ Apply the same test-first, review, documentation, attribution and safety rules t
 
 Keep each application's tests with its source. Only integration checks may exercise multiple applications. Use shared TypeScript contracts and versioned schemas for compatibility. Run the affected workspace gate and the full gate. Unit coverage excludes browser journeys.
 
+### Organize by domain and name each responsibility
+
+Apply this rule across the backend, frontend, intelligence, shared packages and future projects. A reviewer scanning a diff should be able to identify the business capability, the role of each changed file and where to find its tests.
+
+- Start with a specific capability such as `document-intake`, `job-processing` or `plans`. Keep related roles together. Split subfolders when they aid navigation. Reserve the source root for entry points and dependency wiring.
+- Name TypeScript modules `subject.role.ts`. Routes translate HTTP, services coordinate use cases, repositories own persistence, policies express rules, contracts describe data, codecs encode and validate frames, parsers interpret input, ports describe external capabilities and adapters implement them. Keep authorization and transaction ordering visible. Routes must not contain SQL or business rules.
+- Follow native conventions. React uses feature folders with named PascalCase components and `use…` hooks. Python uses snake_case packages and descriptive modules such as `job_processing/postgres_queue.py`. Shared contracts name the capability they describe. Preserve framework-required filenames.
+- Give each hand-written source file one primary responsibility and at most one primary class. Keep supporting private functions and local types beside the code they serve. Introduce a role only for real work. Avoid empty folders, forwarding layers, catch-all utilities and names such as `repository.ts` that lose meaning outside their directory.
+- Keep dependencies acyclic. Move a genuinely shared rule to its narrowest common owner. Infrastructure implements domain ports. Wire implementations at startup. Keep unrelated application internals private.
+- Mirror domain paths under each application's own tests. Keep fixtures with their consumers, reusable test infrastructure in scoped test support and cross-application journeys in integration. Check conventions automatically where practical. When moving files, verify importers, executable paths, documentation, migration bytes and coverage. Migrate existing projects incrementally with related work.
+
 ### 3.1 TypeScript documentation contract
 
 Every new or modified hand-written TypeScript class, including a local class, requires a TSDoc-compatible `/** ... */` block immediately above its declaration. Changing a member counts as touching its class. Document each new or changed method, including private and static methods, constructors and accessors. Keep existing comments accurate when callers or guarantees change. Apply the same contract to exported functions and interfaces and to internal functions that make consequential decisions. Generated files stay reproducible. Document their source contract.
