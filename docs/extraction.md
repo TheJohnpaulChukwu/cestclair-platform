@@ -19,9 +19,9 @@
 3. A transient I/O error requests a retry after one second, then four seconds. A crashed worker loses the job at lease expiry. Both paths share three attempts total. Invalid frames yield a fixed terminal error. A lost finish acknowledgement must be resolved through durable state.
 4. A successful finish stores the bounded reply and marks it ready in one transaction. The [owner consumer](../backend/src/job-processing/result-consumer.service.ts) locks a ready row, checks the bound frame and expiry, and marks it published, quarantined or failed. Publication means a durable validated message, including a possible error. It creates no financial entry. Cancellation wins until publication commits. Terminal rows cannot be requeued by the application.
 
-Run `./node_modules/.bin/vitest run backend/tests/job-processing/delivery.test.ts integration/contracts/delivery.test.ts` to reproduce the [lease and race checks](../backend/tests/job-processing/delivery.test.ts) and [offline restart](../integration/contracts/delivery.test.ts). The latter closes the API and its database pool before launching the [test worker](../intelligence/tests/messaging/delivery_peer.py). The test invokes consumption explicitly after restart. No continuous service, decoder sandbox, user cancellation route or automatic file deletion is enabled.
+Run `./node_modules/.bin/vitest run backend/tests/job-processing/delivery.test.ts integration/contracts/delivery.test.ts` to reproduce the [lease and race checks](../backend/tests/job-processing/delivery.test.ts) and [offline restart](../integration/contracts/delivery.test.ts). The latter closes the API and its database pool before launching the [test worker](../intelligence/tests/messaging/delivery_peer.py). The test invokes consumption explicitly after restart. The synthetic decoder sends SIGTERM to its own test process during work. No persistent service, decoder sandbox, user cancellation route or automatic file deletion is enabled.
 
-For rollback, stop polling and retain a schema-compatible reader. Older builds reject version 11. Restore a pre-upgrade disposable snapshot for a full rehearsal reset. Do not discard accepted replies on a live system.
+For rollback, stop polling and retain a schema-compatible reader. Older builds reject newer schema histories. Restore a pre-upgrade disposable snapshot for a full rehearsal reset. Do not discard accepted replies on a live system.
 
 ### Delivery policy
 
@@ -32,6 +32,16 @@ Drain workers before changing the singleton. Update the row in one transaction. 
 ### Result queue boundary
 
 The [consumer](../backend/src/job-processing/result-consumer.service.ts) depends on the [result queue port](../backend/src/job-processing/job-queue.port.ts). It decides whether a frame matches trusted metadata. The [PostgreSQL adapter](../backend/src/job-processing/postgres-result-queue.adapter.ts) owns row locking, durable settlement and commit. A different provider must preserve cancellation, expiry and replay safety. Intake still registers work atomically with the PostgreSQL receipt. An external broker would need reliable forwarding from that transaction.
+
+### Worker lifecycle
+
+[run_worker](../intelligence/src/intelligence/messaging/postgres_worker.py) takes a trusted connection configuration and an asynchronous decoder. It runs in the foreground on a POSIX main event loop. Only the synthetic integration peer wires a decoder today.
+
+- The [supervisor](../intelligence/src/intelligence/messaging/worker.py) reuses one connection and polls again immediately after accepted work. An idle poll waits one second. Connection errors close the failed session and back off exponentially from one to 30 seconds. A new session starts with a fresh claim. A lost finish acknowledgement never triggers a blind resend.
+- SIGINT or SIGTERM stops new polling and interrupts idle waits. The current cycle gets 15 seconds to drain. Then the supervisor requests cooperative cancellation and closes the connection. A subsequent worker can reclaim an unfinished job after lease expiry. These process settings are separate from the database retry policy.
+- Unexpected programming errors propagate. A deployment supervisor must restart a dead process. A decoder that blocks the event loop requires process isolation and forced termination in V2.1.5. Keep this disabled outside disposable tests.
+
+See the [lifecycle tests](../intelligence/tests/messaging/test_worker.py) for reconnect, idle shutdown, graceful drain and cancellation. Run `sh intelligence/verify.sh` and the offline delivery test above. To disable polling stop the foreground worker and leave durable jobs intact.
 
 ## Wire rules
 

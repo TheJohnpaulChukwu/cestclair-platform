@@ -371,3 +371,11 @@ Local feature/delivery-hardening from 96d1c53. Tree before this entry 72122cf6b1
 ## Shared delivery timing · 17 December 2026
 
 Local tree 8b092e8294423f81e92ffa05444a762b4601e0b4 before this entry, following 8825147. The delivery test first found no policy relation and the Python adapter test found no heartbeat on Claim. Migration 12 now controls lease and attempt lengths, heartbeat and retry delays in one restricted record. One initial attempt plus the number of delays determines exhaustion. A custom schedule and rejected worker writes passed. The [policy notes](docs/extraction.md) cover default values, upgrade order, the new getter grant and rollback. No v11 edits. Disposable databases only. Local npm run verify passed 151 Vitest, 28 Python and 40 Chrome cases. Independent permission review and deployment remain open.
+
+## Continuous worker lifecycle · 17 December 2026
+
+Local candidate e1da36e76cf157cdf75d5ea65436b08e8bb5896b before this log on 1ca8bae. The [worker tests](intelligence/tests/messaging/test_worker.py) began with a missing serve entry point. The loop reuses a healthy session, sleeps when idle and backs off after connection loss. The POSIX supervisor stops polling, drains active work and requests cooperative cancellation at 15 seconds. Unexpected process failures remain the deployment supervisor's responsibility. See [worker lifecycle](docs/extraction.md) for timing choices, limitations and rollback.
+
+The real synthetic peer received SIGTERM during decoding and committed before exit. Two additional disposable PostgreSQL checks delivered jobs across an idle gap with one attempt each, then forced a manager session disconnect and observed a new session and clean idle shutdown. No production service, real decoder, credentials or private data used. Hard termination of noncooperative decoders remains V2.1.5. Local backend verification passed 105 tests. No hosted CI or independent security assessment.
+
+Final npm run verify passed 151 Vitest checks, 32 Python cases and 40 Chrome journeys. Python coverage was 98%. No coverage thresholds changed.
