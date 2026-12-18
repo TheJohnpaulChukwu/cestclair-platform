@@ -425,3 +425,7 @@ The missing IsolatedDecoder failed test collection first. The manager binds cano
 ## V2.1.5 · Rootless rehearsal
 
 A synthetic probe observed the runtime's automatic RHSM directory under /run/secrets. Masked the directory and disabled host mappings. The mode bit check on /tmp was misleading on a read-only mount, so the test attempts a real write. Both explicit Podman tests passed, including a stalled child, excess output, removal and subsequent work. The Python gate passed 53 tests. Only the existing local Linux arm64 BusyBox 1.37.0 (GPLv2) fixture was used. No image downloads.
+
+## V2.1.5 · API-to-container rehearsal
+
+The opt-in delivery assertion first found dummy instead of isolated. With CC_TEST_PODMAN=1 the Python peer now opens the actual synthetic owner directory after the API stops. The BusyBox fixture checks the five staged bytes before returning invented evidence. The manager drains on SIGTERM, the application consumes exactly once and the ledger remains unchanged. The isolated delivery run and the ordinary database and delivery suites passed on disposable PostgreSQL 17. The ordinary path keeps its in-process dummy and requires no Podman.

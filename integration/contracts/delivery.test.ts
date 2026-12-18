@@ -64,6 +64,11 @@ test(
         } = await admin.query(
           "select current_setting('unix_socket_directories') as host",
         );
+        const isolatedDecoder = process.env.CC_TEST_PODMAN === "1";
+        const directory = join(
+          root,
+          createHash("sha256").update(principal).digest("hex"),
+        );
         const child = spawnSync(
           "uv",
           [
@@ -77,10 +82,11 @@ test(
             "-m",
             "tests.messaging.delivery_peer",
             host,
+            ...(isolatedDecoder ? [directory] : []),
           ],
           {
             env: { ...process.env, PYTHONPATH: "src" },
-            timeout: 10000,
+            timeout: isolatedDecoder ? 15000 : 10000,
             encoding: "utf8",
           },
         );
@@ -88,6 +94,12 @@ test(
         expect(
           (await admin.query("select status from ledger.import_jobs")).rows,
         ).toEqual([{ status: "ready" }]);
+        const evidence = await admin.query(
+          "select convert_from(reply,'utf8')::json->>'engine' as engine from ledger.import_jobs",
+        );
+        expect(evidence.rows).toEqual([
+          { engine: isolatedDecoder ? "isolated" : "dummy" },
+        ]);
         const restarted = connect();
         app = createApp({ ...ctx, pool: restarted }, root);
         await app.ready();
