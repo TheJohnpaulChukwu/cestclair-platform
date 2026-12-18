@@ -1,39 +1,39 @@
 import { appConfig } from "../config/app.config.js";
 import { z } from "zod";
-import { Refusal } from "../common/refusal.error.js";
+import { OperationRejectedError } from "../common/operation-rejected.error.js";
 
 const { upload } = appConfig;
-export const slot = z.strictObject({
+export const uploadSlotSchema = z.strictObject({
   key: z.uuid().toLowerCase(),
   format: z.enum(upload.formats),
   size: z.int().positive(),
   hint: z.enum(["card", "chequing", "savings", "unknown"]).optional(),
 });
-export type Slot = z.infer<typeof slot>;
-export const manifest = z.strictObject({
+export type Slot = z.infer<typeof uploadSlotSchema>;
+export const uploadManifestSchema = z.strictObject({
   key: z.uuid().toLowerCase(),
-  slots: z.array(slot).nonempty(),
+  slots: z.array(uploadSlotSchema).nonempty(),
 });
-export type Manifest = z.infer<typeof manifest>;
+export type Manifest = z.infer<typeof uploadManifestSchema>;
 
 /** Reserve the entire declared batch before the first byte arrives. */
-export function reservation(input: Manifest) {
+export function calculateReservationBytes(input: Manifest) {
   const keys = new Set([input.key]);
-  let total = 0;
+  let totalBytes = 0;
   for (const item of input.slots) {
-    if (keys.has(item.key)) throw new Refusal("conflict");
+    if (keys.has(item.key)) throw new OperationRejectedError("conflict");
     keys.add(item.key);
-    total += item.size;
+    totalBytes += item.size;
     if (
       item.size >
       (item.format === "text" ? upload.maxTextBytes : upload.maxFileBytes)
     )
-      throw new Refusal("size");
+      throw new OperationRejectedError("size");
   }
   if (
     input.slots.length > upload.maxFilesPerBatch ||
-    total > upload.maxBatchBytes
+    totalBytes > upload.maxBatchBytes
   )
-    throw new Refusal("size");
-  return total;
+    throw new OperationRejectedError("size");
+  return totalBytes;
 }

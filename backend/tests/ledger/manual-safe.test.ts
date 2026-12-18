@@ -1,8 +1,8 @@
 import { latch } from "../support/manual-fixture.js";
 import { test, expect } from "vitest";
 import { randomUUID } from "node:crypto";
-import { Ledger } from "../../src/ledger/ledger.service.js";
-import { Signals } from "../../src/ledger/ledger.signals.js";
+import { LedgerService } from "../../src/ledger/ledger.service.js";
+import { LedgerFailureMonitor } from "../../src/ledger/ledger-failure.monitor.js";
 import { isolated, principal } from "../support/manual-fixture.js";
 const k = {
   action: "add",
@@ -17,11 +17,11 @@ test("SAFE-1 strict commands, redaction and bounded grouping", async () => {
   await isolated(async (admin, connect) => {
     const pool = connect();
     const notices: string[] = [];
-    const signals = new Signals((code) => {
+    const signals = new LedgerFailureMonitor((code) => {
       notices.push(code);
       throw Error(k.merchant);
     });
-    const ledger = new Ledger(pool, principal, { signals });
+    const ledger = new LedgerService(pool, principal, { signals });
     for (const patch of [
       { owner: principal },
       { extra: true },
@@ -35,37 +35,45 @@ test("SAFE-1 strict commands, redaction and bounded grouping", async () => {
       { merchant: "  " },
       { key: "bad" },
     ]) {
-      await expect(ledger.write({ ...k, ...patch })).rejects.toThrow(
-        /^invalid$/,
-      );
+      await expect(
+        ledger.submitTransactionCommand({ ...k, ...patch }),
+      ).rejects.toThrow(/^invalid$/);
     }
     const fill = 16384 - Buffer.byteLength(JSON.stringify({ ...k, pad: "" }));
-    await expect(ledger.write({ ...k, pad: "a".repeat(fill) })).rejects.toThrow(
-      "invalid",
-    );
     await expect(
-      ledger.write({ ...k, pad: "a".repeat(fill + 1) }),
+      ledger.submitTransactionCommand({ ...k, pad: "a".repeat(fill) }),
+    ).rejects.toThrow("invalid");
+    await expect(
+      ledger.submitTransactionCommand({ ...k, pad: "a".repeat(fill + 1) }),
     ).rejects.toThrow("size");
-    expect((await ledger.read()).l).toBe(0);
+    expect((await ledger.getLedgerSnapshot()).l).toBe(0);
     expect(notices).toEqual(["repeated"]);
     expect(signals.degraded).toBe(true);
     for (let i = 0; i < 1010; i++) signals.record("invalid");
     expect(signals.count).toBe(1000);
     await admin.query("update ledger.owners set suspended=true");
-    await expect(ledger.write(k)).rejects.toThrow("integrity");
-    await expect(ledger.read()).rejects.toThrow("integrity");
+    await expect(ledger.submitTransactionCommand(k)).rejects.toThrow(
+      "integrity",
+    );
+    await expect(ledger.getLedgerSnapshot()).rejects.toThrow("integrity");
     expect(signals.alarm).toBe(true);
     expect(JSON.stringify([notices, signals])).not.toContain(k.merchant);
     await admin.query("update ledger.owners set suspended=false");
     await admin.query("revoke insert on ledger.audit from ledger_writer");
-    await expect(ledger.write(k)).rejects.toThrow("rolled-back");
+    await expect(ledger.submitTransactionCommand(k)).rejects.toThrow(
+      "rolled-back",
+    );
     await admin.query("grant insert on ledger.audit to ledger_writer");
-    expect((await ledger.read()).l).toBe(0);
-    await ledger.write(k);
+    expect((await ledger.getLedgerSnapshot()).l).toBe(0);
+    await ledger.submitTransactionCommand(k);
     await expect(
-      ledger.write({ ...k, key: randomUUID(), cents: Number.MAX_SAFE_INTEGER }),
+      ledger.submitTransactionCommand({
+        ...k,
+        key: randomUUID(),
+        cents: Number.MAX_SAFE_INTEGER,
+      }),
     ).rejects.toThrow("range");
-    expect((await ledger.read()).total).toBe(2000);
+    expect((await ledger.getLedgerSnapshot()).total).toBe(2000);
   });
 }, 30000);
 test("SAFE-1 elapsed deadline before commit versus uncertain acknowledgement", async () => {
@@ -76,14 +84,14 @@ test("SAFE-1 elapsed deadline before commit versus uncertain acknowledgement", a
     const delay = async () => {
       time += 5000;
     };
-    const a = new Ledger(pool, principal, { now, beforeCommit: delay });
-    await expect(a.write(k)).rejects.toThrow("rolled-back");
-    const check = new Ledger(pool, principal);
-    expect((await check.read()).total).toBe(0);
-    const b = new Ledger(pool, principal, { now, afterCommit: delay });
-    await expect(b.write(k)).rejects.toThrow("unknown");
-    expect((await check.write(k)).rev).toBe(1);
-    expect((await check.read()).total).toBe(2000);
+    const a = new LedgerService(pool, principal, { now, beforeCommit: delay });
+    await expect(a.submitTransactionCommand(k)).rejects.toThrow("rolled-back");
+    const check = new LedgerService(pool, principal);
+    expect((await check.getLedgerSnapshot()).total).toBe(0);
+    const b = new LedgerService(pool, principal, { now, afterCommit: delay });
+    await expect(b.submitTransactionCommand(k)).rejects.toThrow("unknown");
+    expect((await check.submitTransactionCommand(k)).rev).toBe(1);
+    expect((await check.getLedgerSnapshot()).total).toBe(2000);
     expect(pool.waitingCount).toBe(0);
   });
 }, 30000);
@@ -91,12 +99,12 @@ test("SAFE-1 bounded admission, lock wait, cleanup and recovery", async () => {
   await isolated(async (admin, connect) => {
     const pool = connect(),
       gate = latch();
-    const ledger = new Ledger(pool, principal, {
+    const ledger = new LedgerService(pool, principal, {
       afterVersion: () => gate.promise,
     });
-    const views = Array.from({ length: 4 }, () => ledger.read());
+    const views = Array.from({ length: 4 }, () => ledger.getLedgerSnapshot());
     try {
-      await expect(ledger.write(k)).rejects.toThrow("busy");
+      await expect(ledger.submitTransactionCommand(k)).rejects.toThrow("busy");
     } finally {
       gate.resolve();
     }
@@ -104,13 +112,15 @@ test("SAFE-1 bounded admission, lock wait, cleanup and recovery", async () => {
     await admin.query("begin");
     await admin.query("select * from ledger.owners for update");
     try {
-      await expect(ledger.write(k)).rejects.toThrow("retryable");
+      await expect(ledger.submitTransactionCommand(k)).rejects.toThrow(
+        "retryable",
+      );
     } finally {
       await admin.query("rollback");
     }
-    expect((await ledger.read()).l).toBe(0);
-    await ledger.write(k);
-    expect((await ledger.read()).total).toBe(2000);
+    expect((await ledger.getLedgerSnapshot()).l).toBe(0);
+    await ledger.submitTransactionCommand(k);
+    expect((await ledger.getLedgerSnapshot()).total).toBe(2000);
     expect(pool.waitingCount).toBe(0);
   });
 }, 30000);
@@ -118,18 +128,20 @@ test("SAFE-1 direct deadline interrupts pending work and releases the connection
   await isolated(async (_, connect) => {
     const pool = connect();
     const pause = latch();
-    const blocked = new Ledger(pool, principal, {
+    const blocked = new LedgerService(pool, principal, {
       beforeCommit: () => pause.promise,
     });
     try {
-      await expect(blocked.write(k)).rejects.toThrow("rolled-back");
+      await expect(blocked.submitTransactionCommand(k)).rejects.toThrow(
+        "rolled-back",
+      );
       expect(pool.totalCount).toBe(0);
     } finally {
       pause.resolve();
     }
-    const next = new Ledger(pool, principal);
-    expect((await next.read()).l).toBe(0);
-    expect((await next.write(k)).l).toBe(1);
+    const next = new LedgerService(pool, principal);
+    expect((await next.getLedgerSnapshot()).l).toBe(0);
+    expect((await next.submitTransactionCommand(k)).l).toBe(1);
   });
 }, 30000);
 test("SAFE-1 checkout timeout leaves committed state unchanged", async () => {
@@ -138,18 +150,20 @@ test("SAFE-1 checkout timeout leaves committed state unchanged", async () => {
     const clients = await Promise.all(
       Array.from({ length: 4 }, () => pool.connect()),
     );
-    const service = new Ledger(pool, principal);
+    const service = new LedgerService(pool, principal);
     try {
-      await expect(service.write(k)).rejects.toThrow("unavailable");
+      await expect(service.submitTransactionCommand(k)).rejects.toThrow(
+        "unavailable",
+      );
     } finally {
       clients.forEach((c) => c.release());
     }
-    expect((await service.read()).l).toBe(0);
+    expect((await service.getLedgerSnapshot()).l).toBe(0);
   });
 }, 30000);
 test("SAFE-1 bounded fixed-code groups do not lose the reserved alarm", () => {
   const notices: string[] = [];
-  const log = new Signals((s) => {
+  const log = new LedgerFailureMonitor((s) => {
     notices.push(s);
   });
   for (let i = 0; i < 1010; i++) log.record("denied", "write", i);
@@ -165,7 +179,7 @@ test("SAFE-1 bounded fixed-code groups do not lose the reserved alarm", () => {
 });
 test("SAFE-1 distinct diagnostic IDs group safely without losing failure handling", async () => {
   const ids = new Set<string>();
-  const log = new Signals((_, event) => {
+  const log = new LedgerFailureMonitor((_, event) => {
     ids.add(event.requestId);
     expect(event.route).toBe("write");
   });
@@ -183,7 +197,7 @@ test("SAFE-1 distinct diagnostic IDs group safely without losing failure handlin
   expect(log.recent.length).toBeLessThanOrEqual(32);
 });
 test("SAFE-1 asynchronous diagnostics never propagate internal details", async () => {
-  const log = new Signals(async () => {
+  const log = new LedgerFailureMonitor(async () => {
     throw Error(k.merchant);
   });
   log.record(k.merchant);

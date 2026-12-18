@@ -1,14 +1,14 @@
 import { seed } from "../support/seed.js";
 import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
-import { Ledger } from "../../src/ledger/ledger.service.js";
+import { LedgerService } from "../../src/ledger/ledger.service.js";
 import { isolated, principal } from "../support/manual-fixture.js";
 import { calculateSavingsGoalProgress } from "../../../shared/contracts/goals.js";
 test(
   "shared transfers cannot be assigned twice, shrink below assigned funds or predate a goal",
   () =>
     isolated(async (_, connect) => {
-      const l = new Ledger(connect(), principal),
+      const l = new LedgerService(connect(), principal),
         month = "2026-12",
         g = {
           id: id(),
@@ -23,11 +23,11 @@ test(
         },
         h = { ...g, id: id(), name: "Trip" };
       const op = (rev: number, data: object) =>
-        l.plan({ key: id(), month, rev, ...data });
+        l.applyFinancialPlanChange({ key: id(), month, rev, ...data });
       await op(0, { action: "goal", goal: g });
       await op(1, { action: "goal", goal: h });
       const transfer = (kind: string) =>
-        l.write({
+        l.submitTransactionCommand({
           key: id(),
           date: "2026-12-10",
           action: "add",
@@ -51,7 +51,7 @@ test(
       await expect(op(2, assign(t.id, 501, 500))).rejects.toThrow("invalid");
       await op(2, assign(t.id, 500, 500));
       await expect(
-        l.write({
+        l.submitTransactionCommand({
           action: "edit",
           key: id(),
           id: t.id,
@@ -64,7 +64,7 @@ test(
       await expect(
         op(4, { action: "goal", goal: { ...g, start: "2026-12-12" } }),
       ).rejects.toThrow("invalid");
-      const plans = (await l.read()).plans!;
+      const plans = (await l.getLedgerSnapshot()).plans!;
       expect(calculateSavingsGoalProgress(plans, g, month)).toMatchObject({
         balance: 500,
         remaining: 9501,
@@ -85,23 +85,23 @@ test(
   "an omitted archived allocation cannot be erased by replacing the split",
   () =>
     isolated(async (_, connect) => {
-      const l = new Ledger(connect(), principal);
+      const l = new LedgerService(connect(), principal);
 
       await seed(l);
       const month = "2026-12",
-        v = await l.read(),
+        v = await l.getLedgerSnapshot(),
         goal = v.plans!.goals![0]!,
         event = v.rows.find((x) => x.kind === "contribution")!.id;
-      await l.plan({
+      await l.applyFinancialPlanChange({
         action: "goal",
         rev: v.plans!.rev,
         month,
         key: id(),
         goal: { ...goal, archived: true },
       });
-      const held = await l.read();
+      const held = await l.getLedgerSnapshot();
       await expect(
-        l.plan({
+        l.applyFinancialPlanChange({
           action: "assign",
           event,
           key: id(),
@@ -111,7 +111,7 @@ test(
           parts: [],
         }),
       ).rejects.toThrow("invalid");
-      expect(await l.read()).toEqual(held);
+      expect(await l.getLedgerSnapshot()).toEqual(held);
     }),
   30000,
 );
@@ -119,10 +119,10 @@ test(
   "releasing a prior allocation requires a specific explicit decision",
   () =>
     isolated(async (_, connect) => {
-      const l = new Ledger(connect(), principal);
+      const l = new LedgerService(connect(), principal);
 
       await seed(l);
-      const v = await l.read(),
+      const v = await l.getLedgerSnapshot(),
         goal = v.plans!.goals![0]!,
         event = v.rows.find((x) => x.kind === "contribution")!.id;
       const change = {
@@ -134,15 +134,17 @@ test(
         basis: { l: v.l, r: v.r },
         parts: [],
       };
-      await expect(l.plan(change)).rejects.toThrow("invalid");
-      await expect(l.plan({ ...change, release: [id()] })).rejects.toThrow(
+      await expect(l.applyFinancialPlanChange(change)).rejects.toThrow(
         "invalid",
       );
-      expect(await l.read()).toEqual(v);
+      await expect(
+        l.applyFinancialPlanChange({ ...change, release: [id()] }),
+      ).rejects.toThrow("invalid");
+      expect(await l.getLedgerSnapshot()).toEqual(v);
       const accepted = { ...change, release: [goal.id] };
-      const result = await l.plan(accepted);
-      expect(await l.plan(accepted)).toEqual(result);
-      const after = await l.read();
+      const result = await l.applyFinancialPlanChange(accepted);
+      expect(await l.applyFinancialPlanChange(accepted)).toEqual(result);
+      const after = await l.getLedgerSnapshot();
       expect(after.plans!.assignments?.[event]?.parts).toEqual([]);
       expect(after.savings).toBe(v.savings);
     }),

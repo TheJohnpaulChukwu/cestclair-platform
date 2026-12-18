@@ -7,11 +7,14 @@ import {
   latch,
 } from "../support/manual-fixture.js";
 import {
-  reservation,
-  manifest,
+  calculateReservationBytes,
+  uploadManifestSchema,
 } from "../../src/document-intake/batch.contract.js";
-import { accept } from "../../src/document-intake/document.service.js";
-import { reserve, lookup } from "../../src/document-intake/batch.service.js";
+import { acceptDocumentUpload } from "../../src/document-intake/document.service.js";
+import {
+  reserveUploadBatch,
+  getUploadBatch,
+} from "../../src/document-intake/batch.service.js";
 import { localStorage } from "../../src/infrastructure/storage/local-storage.adapter.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,30 +23,34 @@ import {
   migrate,
   checkSchema,
 } from "../../src/infrastructure/database/schema.migrations.js";
-import { post } from "../../src/ledger/posting.service.js";
+import { postTransaction } from "../../src/ledger/posting.service.js";
 import { manualTransactionCommandSchema } from "../../../shared/contracts/manual-transactions.js";
-import { Ledger } from "../../src/ledger/ledger.service.js";
+import { LedgerService } from "../../src/ledger/ledger.service.js";
 
 const MiB = 1024 * 1024;
 const origin = "https://localhost";
 function selection(...sizes: number[]) {
-  return manifest.parse({
+  return uploadManifestSchema.parse({
     key: randomUUID(),
     slots: sizes.map((size) => ({ key: randomUUID(), format: "pdf", size })),
   });
 }
 test("exact reservation ceilings and duplicate operation keys", () => {
-  expect(reservation(selection(12 * MiB))).toBe(12 * MiB);
-  expect(reservation(selection(...Array(10).fill(6 * MiB)))).toBe(60 * MiB);
+  expect(calculateReservationBytes(selection(12 * MiB))).toBe(12 * MiB);
+  expect(calculateReservationBytes(selection(...Array(10).fill(6 * MiB)))).toBe(
+    60 * MiB,
+  );
   for (const sizes of [
     [12 * MiB + 1],
     [...Array(5).fill(12 * MiB), 1],
     Array(11).fill(1),
   ])
-    expect(() => reservation(selection(...sizes))).toThrow("size");
+    expect(() => calculateReservationBytes(selection(...sizes))).toThrow(
+      "size",
+    );
   const input = selection(1);
   input.slots[0]!.key = input.key;
-  expect(() => reservation(input)).toThrow("conflict");
+  expect(() => calculateReservationBytes(input)).toThrow("conflict");
 });
 test(
   "parallel reservations cannot overbook, cross owners or extend the deadline",
@@ -58,18 +65,20 @@ test(
       };
       const full = () => selection(...Array(5).fill(12 * MiB));
       const first = full();
-      const batch = await reserve(ctx, first);
+      const batch = await reserveUploadBatch(ctx, first);
       const outcomes = await Promise.allSettled(
-        Array.from({ length: 4 }, () => reserve(ctx, full())),
+        Array.from({ length: 4 }, () => reserveUploadBatch(ctx, full())),
       );
       expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
       expect(
         outcomes.find((o) => o.status === "rejected")?.reason.message,
       ).toBe("size");
-      expect(await reserve(ctx, first)).toEqual(batch);
+      expect(await reserveUploadBatch(ctx, first)).toEqual(batch);
       const stranger = { ...ctx, pool: connect(other), owner: other };
-      await expect(lookup(stranger, batch.id)).rejects.toThrow("missing");
-      await expect(reserve(stranger, first)).resolves.toMatchObject({
+      await expect(getUploadBatch(stranger, batch.id)).rejects.toThrow(
+        "missing",
+      );
+      await expect(reserveUploadBatch(stranger, first)).resolves.toMatchObject({
         received: 0,
       });
       await expect(
@@ -82,8 +91,10 @@ test(
         ),
       ).rejects.toMatchObject({ code: "42501" });
       now = batch.expires;
-      expect((await reserve(ctx, first)).expires).toBe(now);
-      expect((await reserve(ctx, full())).expires).toBe(now + 604800000);
+      expect((await reserveUploadBatch(ctx, first)).expires).toBe(now);
+      expect((await reserveUploadBatch(ctx, full())).expires).toBe(
+        now + 604800000,
+      );
     }),
   15000,
 );
@@ -100,11 +111,11 @@ test(
         origin,
         clock: () => now,
       };
-      const batch = await reserve(ctx, selection(5, 5, 5));
+      const batch = await reserveUploadBatch(ctx, selection(5, 5, 5));
       const release = latch();
       const starts = [latch(), latch()];
       const transfer = (i: number) =>
-        accept(
+        acceptDocumentUpload(
           ctx,
           store,
           batch.id,
@@ -131,7 +142,7 @@ test(
         ]);
         await expect(transfer(2)).rejects.toThrow("closed");
         expect(await store.keys()).toEqual([]);
-        expect((await lookup(ctx, batch.id)).received).toBe(0);
+        expect((await getUploadBatch(ctx, batch.id)).received).toBe(0);
       } finally {
         release.resolve();
         await pending;
@@ -162,7 +173,7 @@ test(
       const old = await (async () => {
         try {
           await db.query("begin");
-          const value = await post(db, principal, input);
+          const value = await postTransaction(db, principal, input);
           await db.query("commit");
           return value;
         } finally {
@@ -182,15 +193,15 @@ test(
       await admin.query("drop table ledger.import_jobs");
       await migrate(admin);
       await migrate(admin);
-      const ledger = new Ledger(pool, principal);
-      expect(await ledger.write(input)).toEqual(old);
+      const ledger = new LedgerService(pool, principal);
+      expect(await ledger.submitTransactionCommand(input)).toEqual(old);
       await expect(
-        reserve(
+        reserveUploadBatch(
           { origin, owner: principal, pool },
           { ...selection(1), key: input.key },
         ),
       ).rejects.toThrow("conflict");
-      expect((await ledger.read()).total).toBe(100);
+      expect((await ledger.getLedgerSnapshot()).total).toBe(100);
     }, false),
   15000,
 );

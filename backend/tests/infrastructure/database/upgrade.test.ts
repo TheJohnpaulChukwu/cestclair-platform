@@ -4,7 +4,7 @@ import {
   migrate,
   checkSchema,
 } from "../../../src/infrastructure/database/schema.migrations.js";
-import { Ledger } from "../../../src/ledger/ledger.service.js";
+import { LedgerService } from "../../../src/ledger/ledger.service.js";
 import { randomUUID } from "node:crypto";
 test("upgrade preserves legacy purchase and recovers receipts only for the same owner", async () => {
   await isolated(async (admin, connect) => {
@@ -21,10 +21,10 @@ test("upgrade preserves legacy purchase and recovers receipts only for the same 
     await migrate(admin);
     await admin.query("reset role");
     const pool = connect(),
-      ledger = new Ledger(pool, principal);
-    expect((await ledger.read()).total).toBe(2000);
+      ledger = new LedgerService(pool, principal);
+    expect((await ledger.getLedgerSnapshot()).total).toBe(2000);
     const key = randomUUID();
-    const receipt = await ledger.write({
+    const receipt = await ledger.submitTransactionCommand({
       action: "add",
       key,
       merchant: "Shop",
@@ -33,11 +33,13 @@ test("upgrade preserves legacy purchase and recovers receipts only for the same 
       category: "Home",
       cents: 123,
     });
-    expect(await new Ledger(connect(), principal).receipt(key)).toEqual(
-      receipt,
-    );
-    expect(await new Ledger(connect(other), other).receipt(key)).toBeNull();
-    await expect(ledger.receipt("bad")).rejects.toThrow("invalid");
+    expect(
+      await new LedgerService(connect(), principal).getOperationReceipt(key),
+    ).toEqual(receipt);
+    expect(
+      await new LedgerService(connect(other), other).getOperationReceipt(key),
+    ).toBeNull();
+    await expect(ledger.getOperationReceipt("bad")).rejects.toThrow("invalid");
   }, false);
 }, 30000);
 test.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
@@ -57,8 +59,8 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
       await migrate(admin);
       await checkSchema(admin);
       await admin.query("reset role");
-      const l = new Ledger(connect(), principal);
-      const edit = await l.write({
+      const l = new LedgerService(connect(), principal);
+      const edit = await l.submitTransactionCommand({
         action: "edit",
         key: randomUUID(),
         id,
@@ -66,7 +68,7 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
         rev: 1,
         cents: 2100,
       });
-      await l.write({
+      await l.submitTransactionCommand({
         action: "undo",
         key: randomUUID(),
         id,
@@ -74,7 +76,7 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
         rev: 2,
         operation: edit.key,
       });
-      expect((await l.read()).rows[0]).toMatchObject({
+      expect((await l.getLedgerSnapshot()).rows[0]).toMatchObject({
         id,
         date: "2024-02-29",
         rev: 3,

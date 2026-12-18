@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
-import { Ledger } from "../../src/ledger/ledger.service.js";
+import { LedgerService } from "../../src/ledger/ledger.service.js";
 import { isolated, principal } from "../support/manual-fixture.js";
 import { seed } from "../support/seed.js";
 import {
@@ -13,9 +13,9 @@ test(
   "renames and reusing a label preserve refund and purchase identity through edit and undo",
   () =>
     isolated(async (_, connect) => {
-      const l = new Ledger(connect(), principal);
+      const l = new LedgerService(connect(), principal);
       await seed(l);
-      const v = await l.read(),
+      const v = await l.getLedgerSnapshot(),
         pair = resolveMonthlyPlan(v.plans!, month);
       const groceries = pair.budget.lines.find((x) => x.name === "Groceries")!;
       groceries.name = "Market";
@@ -25,7 +25,7 @@ test(
           (x) => x.name === "Market",
         )?.spent,
       ).toBe(38000);
-      await l.plan({
+      await l.applyFinancialPlanChange({
         key: id(),
         action: "apply",
         month,
@@ -34,12 +34,13 @@ test(
         next: pair,
       });
       const total = async () =>
-        calculateFinancialForecast(pair, (await l.read()).rows).lines.find(
-          (x) => x.name === "Market",
-        )?.spent;
+        calculateFinancialForecast(
+          pair,
+          (await l.getLedgerSnapshot()).rows,
+        ).lines.find((x) => x.name === "Market")?.spent;
       expect(await total()).toBe(38000);
       const old = v.rows.find((x) => x.kind === "refund")!;
-      const t = await l.write({
+      const t = await l.submitTransactionCommand({
         key: id(),
         id: old.id,
         action: "edit",
@@ -50,7 +51,7 @@ test(
         categoryId: pair.budget.lines.at(-1)!.id,
       });
       expect(await total()).toBe(42000);
-      await l.write({
+      await l.submitTransactionCommand({
         key: id(),
         id: old.id,
         action: "undo",
@@ -59,7 +60,10 @@ test(
         rev: 2,
       });
       expect(await total()).toBe(38000);
-      const jan = resolveMonthlyPlan((await l.read()).plans!, "2027-01");
+      const jan = resolveMonthlyPlan(
+        (await l.getLedgerSnapshot()).plans!,
+        "2027-01",
+      );
       expect(jan.budget.lines.find((x) => x.id === groceries.id)?.name).toBe(
         "Groceries",
       );
@@ -67,9 +71,10 @@ test(
         (x) => x.id !== groceries.id,
       );
       expect(
-        calculateFinancialForecast(pair, (await l.read()).rows).lines.find(
-          (x) => !x.planned,
-        )?.spent,
+        calculateFinancialForecast(
+          pair,
+          (await l.getLedgerSnapshot()).rows,
+        ).lines.find((x) => !x.planned)?.spent,
       ).toBe(38000);
     }),
   30000,
@@ -112,9 +117,9 @@ test(
       await migrate(admin);
       await migrate(admin);
       await admin.query("reset role");
-      const l = new Ledger(connect(), principal),
-        v = await l.read();
-      await expect(l.resolve(key)).rejects.toThrow("conflict");
+      const l = new LedgerService(connect(), principal),
+        v = await l.getLedgerSnapshot();
+      await expect(l.confirmOrCancelOperation(key)).rejects.toThrow("conflict");
       expect(v.rows.find((x) => x.category === "Home")?.categoryId).toBe(home);
       expect(v.rows.find((x) => x.category === "Food")?.categoryId).toBeNull();
     }, false),

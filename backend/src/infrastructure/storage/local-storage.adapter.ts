@@ -9,7 +9,7 @@ import {
   readdir,
 } from "node:fs/promises";
 import { isAbsolute, join, resolve, dirname, basename } from "node:path";
-import { Refusal } from "../../common/refusal.error.js";
+import { OperationRejectedError } from "../../common/operation-rejected.error.js";
 import type { IntakeStorage } from "../../document-intake/document-storage.port.js";
 
 /** Reject symlinks and shared directories before touching staged bytes. */
@@ -37,7 +37,8 @@ export async function localStorage(
 
   /** Keep path construction inside the adapter, including during recovery. */
   function path(key: string) {
-    if (!/^[0-9a-f]{32}$/.test(key)) throw new Refusal("invalid");
+    if (!/^[0-9a-f]{32}$/.test(key))
+      throw new OperationRejectedError("invalid");
     return join(dir, key);
   }
 
@@ -81,11 +82,11 @@ export async function localStorage(
         try {
           for await (const chunk of bytes) {
             size += chunk.byteLength;
-            if (size > maxBytes) throw new Refusal("size");
+            if (size > maxBytes) throw new OperationRejectedError("size");
             hash.update(chunk);
             await fd.writeFile(chunk);
           }
-          if (size !== maxBytes) throw new Refusal("invalid");
+          if (size !== maxBytes) throw new OperationRejectedError("invalid");
           await fd.sync();
         } finally {
           await fd.close();

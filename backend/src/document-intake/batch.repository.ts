@@ -1,14 +1,14 @@
 import type pg from "pg";
 import { z } from "zod";
-import { manifest, type Manifest } from "./batch.contract.js";
+import { uploadManifestSchema, type Manifest } from "./batch.contract.js";
 
-const batchRow = z.object({
+const batchRowSchema = z.object({
   id: z.uuid(),
-  manifest,
+  manifest: uploadManifestSchema,
   expires: z.coerce.number().int(),
   received: z.array(z.uuid()),
 });
-const query = `select b.id,b.manifest,b.expires,
+const batchProgressQuery = `select b.id,b.manifest,b.expires,
  array(select j.slot from ledger.import_jobs j where j.owner=b.owner and j.batch=b.id) as received
  from ledger.import_batches b where b.owner=$1`;
 
@@ -22,7 +22,7 @@ export async function reservationByKey(
     "select id,manifest,expires,array[]::uuid[] as received from ledger.import_batches where owner=$1 and operation=$2",
     [owner, key],
   );
-  return rows.length ? batchRow.parse(rows[0]) : null;
+  return rows.length ? batchRowSchema.parse(rows[0]) : null;
 }
 
 /** Count all unexpired reservations while holding the owner lock. */
@@ -53,25 +53,28 @@ export async function insertBatch(
  values ($1,$2,$3,$4,$5,$6) returning id,manifest,expires,array[]::uuid[] as received`,
     [owner, input.key, input, bytes, now, expires],
   );
-  return batchRow.parse(created.rows[0]);
+  return batchRowSchema.parse(created.rows[0]);
 }
 
 /** Read bounded progress for the authenticated owner. */
 export async function recentBatches(pool: pg.Pool, owner: string) {
   const { rows } = await pool.query(
-    query + " order by b.created desc,b.id limit 128",
+    batchProgressQuery + " order by b.created desc,b.id limit 128",
     [owner],
   );
-  return rows.map((row) => batchRow.parse(row));
+  return rows.map((row) => batchRowSchema.parse(row));
 }
 
 /** Use the caller's transaction during transfer, or a single pool read when polling. */
 export async function findBatch(
   db: pg.Pool | pg.PoolClient,
   owner: string,
-  id: string,
+  batchId: string,
 ) {
-  const { rows } = await db.query(query + " and b.id=$2", [owner, id]);
-  return rows.length ? batchRow.parse(rows[0]) : null;
+  const { rows } = await db.query(batchProgressQuery + " and b.id=$2", [
+    owner,
+    batchId,
+  ]);
+  return rows.length ? batchRowSchema.parse(rows[0]) : null;
 }
-export type BatchRow = z.infer<typeof batchRow>;
+export type BatchRow = z.infer<typeof batchRowSchema>;

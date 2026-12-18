@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
 import { isolated, principal, latch } from "../support/manual-fixture.js";
-import { Ledger } from "../../src/ledger/ledger.service.js";
+import { LedgerService } from "../../src/ledger/ledger.service.js";
 import {
   resolveMonthlyPlan,
   calculateFinancialForecast,
@@ -31,10 +31,10 @@ test.each(["purchase", "refund", "edit"])(
   "reviewed category for %s survives rename and reuse",
   (kind) =>
     isolated(async (admin, connect) => {
-      const a = new Ledger(connect(), principal),
-        b = new Ledger(connect(), principal);
+      const a = new LedgerService(connect(), principal),
+        b = new LedgerService(connect(), principal);
       await seed(a);
-      const v = await a.read(),
+      const v = await a.getLedgerSnapshot(),
         pair = resolveMonthlyPlan(v.plans!, dec),
         original = pair.budget.lines[1]!,
         replacement = { name: "Groceries", id: id(), cents: 0 };
@@ -55,7 +55,7 @@ test.each(["purchase", "refund", "edit"])(
           : { ...old, kind };
       original.name = "Market";
       pair.budget.lines.push(replacement);
-      await b.plan({
+      await b.applyFinancialPlanChange({
         action: "apply",
         month: dec,
         key: id(),
@@ -63,7 +63,7 @@ test.each(["purchase", "refund", "edit"])(
         basis: { l: v.l, r: v.r },
         next: pair,
       });
-      const changed = await b.read(),
+      const changed = await b.getLedgerSnapshot(),
         rev = changed.plans!.rev;
       const fresh = { ...command, planRev: rev };
       async function durable() {
@@ -102,15 +102,15 @@ test.each(["purchase", "refund", "edit"])(
         { ...fresh, categoryId: null },
         { ...fresh, categoryId: id() },
       ])
-        await expect(a.write(bad)).rejects.toThrow();
+        await expect(a.submitTransactionCommand(bad)).rejects.toThrow();
       expect(await durable()).toEqual(before);
       const approved = { ...fresh, category: "Market" };
-      const receipt = await a.write(approved);
-      expect(await b.write(approved)).toEqual(receipt);
+      const receipt = await a.submitTransactionCommand(approved);
+      expect(await b.submitTransactionCommand(approved)).toEqual(receipt);
       await expect(
-        a.write({ ...approved, categoryId: replacement.id }),
+        a.submitTransactionCommand({ ...approved, categoryId: replacement.id }),
       ).rejects.toThrow("conflict");
-      const saved = await a.read();
+      const saved = await a.getLedgerSnapshot();
       expect(saved.rows.find((r) => r.id === receipt.id)?.categoryId).toBe(
         original.id,
       );
@@ -133,15 +133,15 @@ test.each(["purchase", "refund", "edit"])(
         category: "Groceries",
         categoryId: replacement.id,
       };
-      const changedRow = await b.write(move);
+      const changedRow = await b.submitTransactionCommand(move);
       if (kind === "purchase")
         expect(
-          calculateFinancialForecast(pair, (await a.read()).rows),
+          calculateFinancialForecast(pair, (await a.getLedgerSnapshot()).rows),
         ).toMatchObject({
           spent: 246000,
           projected: 110000,
         });
-      await a.write({
+      await a.submitTransactionCommand({
         action: "undo",
         key: id(),
         id: receipt.id,
@@ -150,7 +150,8 @@ test.each(["purchase", "refund", "edit"])(
         reason: "restore",
       });
       expect(
-        (await b.read()).rows.find((r) => r.id === receipt.id)?.categoryId,
+        (await b.getLedgerSnapshot()).rows.find((r) => r.id === receipt.id)
+          ?.categoryId,
       ).toBe(original.id);
     }),
   30000,
@@ -160,13 +161,13 @@ test.each(["budget", "income", "replacement"])(
   "first posting pins the month before later %s changes",
   (variant) =>
     isolated(async (_, connect) => {
-      const a = new Ledger(connect(), principal);
+      const a = new LedgerService(connect(), principal);
       await seed(a);
-      const v = await a.read(),
+      const v = await a.getLedgerSnapshot(),
         cmd = entry(v),
         expected = resolveMonthlyPlan(v.plans!, jan);
-      const receipt = await a.write(cmd);
-      const saved = await a.read();
+      const receipt = await a.submitTransactionCommand(cmd);
+      const saved = await a.getLedgerSnapshot();
       expect(saved.plans!.months[jan]).toEqual(expected);
       const profile = structuredClone(
         variant === "income" ? expected.income : expected.budget,
@@ -179,7 +180,7 @@ test.each(["budget", "income", "replacement"])(
         profile.lines[variant === "income" ? 0 : 2]!.cents +=
           variant === "income" ? 100000 : 50000;
       let rev = saved.plans!.rev;
-      await a.plan({
+      await a.applyFinancialPlanChange({
         action: "save",
         key: id(),
         month: dec,
@@ -187,16 +188,16 @@ test.each(["budget", "income", "replacement"])(
         rev: rev++,
       });
       if (variant === "replacement")
-        await a.plan({
+        await a.applyFinancialPlanChange({
           action: "default",
           key: id(),
           month: dec,
           id: profile.id,
           rev,
         });
-      const b = new Ledger(connect(), principal);
-      expect(await b.write(cmd)).toEqual(receipt);
-      const after = await b.read();
+      const b = new LedgerService(connect(), principal);
+      expect(await b.submitTransactionCommand(cmd)).toEqual(receipt);
+      const after = await b.getLedgerSnapshot();
       expect(after.plans!.months[jan]).toEqual(expected);
       expect(after.plans!.months[dec]).toEqual(v.plans!.months[dec]);
       expect(
@@ -213,9 +214,9 @@ test.each(["open", "save", "default"])(
   async (action) => {
     for (const postFirst of [true, false])
       await isolated(async (_, connect) => {
-        const a = new Ledger(connect(), principal);
+        const a = new LedgerService(connect(), principal);
         await seed(a);
-        const initial = await a.read();
+        const initial = await a.getLedgerSnapshot();
         const profile = structuredClone(
           resolveMonthlyPlan(initial.plans!, jan).budget,
         );
@@ -224,7 +225,7 @@ test.each(["open", "save", "default"])(
           profile.id = id();
           profile.name = "Alternate";
           profile.lines[2]!.id = id();
-          await a.plan({
+          await a.applyFinancialPlanChange({
             action: "save",
             month: dec,
             key: id(),
@@ -232,7 +233,7 @@ test.each(["open", "save", "default"])(
             profile,
           });
         }
-        const v = await a.read(),
+        const v = await a.getLedgerSnapshot(),
           cmd = entry(v);
         const plan = {
           action,
@@ -247,26 +248,30 @@ test.each(["open", "save", "default"])(
         };
         const entered = latch(),
           release = latch();
-        const b = new Ledger(connect(), principal, {
+        const b = new LedgerService(connect(), principal, {
           beforeCommit: async () => {
             entered.resolve();
             await release.promise;
           },
         });
-        const winner = postFirst ? b.write(cmd) : b.plan(plan);
+        const winner = postFirst
+          ? b.submitTransactionCommand(cmd)
+          : b.applyFinancialPlanChange(plan);
         await Promise.race([entered.promise, winner]);
-        const second = postFirst ? a.plan(plan) : a.write(cmd);
+        const second = postFirst
+          ? a.applyFinancialPlanChange(plan)
+          : a.submitTransactionCommand(cmd);
         release.resolve();
         const outcomes = await Promise.allSettled([winner, second]);
         expect(outcomes.map((r) => r.status)).toEqual([
           "fulfilled",
           "rejected",
         ]);
-        const fresh = await a.read();
+        const fresh = await a.getLedgerSnapshot();
         expect(fresh.l).toBe(v.l + Number(postFirst));
         expect(fresh.plans!.rev).toBe(v.plans!.rev + 1);
-        if (!postFirst) await a.write(entry(fresh));
-        const final = await a.read();
+        if (!postFirst) await a.submitTransactionCommand(entry(fresh));
+        const final = await a.getLedgerSnapshot();
         expect(final.plans!.months[jan]!.budget.lines[2]!.cents).toBe(
           !postFirst && action !== "open" ? 85000 : 35000,
         );
@@ -284,27 +289,35 @@ test(
   "first-use snapshot and receipt survive or roll back together",
   () =>
     isolated(async (_, connect) => {
-      const a = new Ledger(connect(), principal);
+      const a = new LedgerService(connect(), principal);
       await seed(a);
-      const v = await a.read(),
+      const v = await a.getLedgerSnapshot(),
         cmd = entry(v);
       async function fail() {
         throw Error("interrupted");
       }
       await expect(
-        new Ledger(connect(), principal, { beforeCommit: fail }).write(cmd),
+        new LedgerService(connect(), principal, {
+          beforeCommit: fail,
+        }).submitTransactionCommand(cmd),
       ).rejects.toThrow("rolled-back");
-      expect(await a.read()).toEqual(v);
+      expect(await a.getLedgerSnapshot()).toEqual(v);
       await expect(
-        new Ledger(connect(), principal, { afterCommit: fail }).write(cmd),
+        new LedgerService(connect(), principal, {
+          afterCommit: fail,
+        }).submitTransactionCommand(cmd),
       ).rejects.toThrow();
-      const committed = await a.read();
+      const committed = await a.getLedgerSnapshot();
       expect(committed.plans!.months[jan]).toEqual(
         resolveMonthlyPlan(v.plans!, jan),
       );
-      expect(await a.resolve(cmd.key)).toEqual({ committed: true });
-      expect(await a.write(cmd)).toEqual(await a.receipt(cmd.key));
-      expect(await a.read()).toEqual(committed);
+      expect(await a.confirmOrCancelOperation(cmd.key)).toEqual({
+        committed: true,
+      });
+      expect(await a.submitTransactionCommand(cmd)).toEqual(
+        await a.getOperationReceipt(cmd.key),
+      );
+      expect(await a.getLedgerSnapshot()).toEqual(committed);
     }),
   30000,
 );
@@ -313,20 +326,26 @@ test.each(["income", "budget"])(
   "partial %s defaults freeze without borrowing future plans",
   (kind) =>
     isolated(async (_, connect) => {
-      const a = new Ledger(connect(), principal);
+      const a = new LedgerService(connect(), principal);
       const profile = {
         id: id(),
         kind,
         name: "Only",
         lines: [{ id: id(), name: "Dining", cents: 35000 }],
       };
-      await a.plan({ action: "save", profile, key: id(), rev: 0, month: dec });
-      const original = await a.read();
+      await a.applyFinancialPlanChange({
+        action: "save",
+        profile,
+        key: id(),
+        rev: 0,
+        month: dec,
+      });
+      const original = await a.getLedgerSnapshot();
       const earlier = entry(original, "2026-11");
-      await a.write(earlier);
+      await a.submitTransactionCommand(earlier);
       const first = entry(original);
-      await a.write(first);
-      const saved = await a.read();
+      await a.submitTransactionCommand(first);
+      const saved = await a.getLedgerSnapshot();
       expect(saved.plans!.months["2026-11"]).toBeUndefined();
       expect(
         saved.rows.find((r) => r.date === earlier.date)?.categoryId,
@@ -337,7 +356,7 @@ test.each(["income", "budget"])(
         0,
       );
       await expect(
-        a.plan({
+        a.applyFinancialPlanChange({
           action: "open",
           month: jan,
           rev: saved.plans!.rev,
@@ -349,15 +368,15 @@ test.each(["income", "budget"])(
         id: id(),
         kind: kind === "income" ? "budget" : "income",
       };
-      await a.plan({
+      await a.applyFinancialPlanChange({
         action: "save",
         profile: other,
         key: id(),
         rev: saved.plans!.rev,
         month: dec,
       });
-      expect((await a.read()).plans!.months[jan]).toEqual(pair);
-      expect(await a.write(earlier)).toMatchObject({ l: 1 });
+      expect((await a.getLedgerSnapshot()).plans!.months[jan]).toEqual(pair);
+      expect(await a.submitTransactionCommand(earlier)).toMatchObject({ l: 1 });
     }),
   30000,
 );
@@ -366,12 +385,15 @@ test(
   "concurrent exact first-use delivery commits one snapshot and one operation",
   () =>
     isolated(async (admin, connect) => {
-      const a = new Ledger(connect(), principal),
-        b = new Ledger(connect(), principal);
+      const a = new LedgerService(connect(), principal),
+        b = new LedgerService(connect(), principal);
       await seed(a);
-      const v = await a.read(),
+      const v = await a.getLedgerSnapshot(),
         cmd = entry(v);
-      const [x, y] = await Promise.all([a.write(cmd), b.write(cmd)]);
+      const [x, y] = await Promise.all([
+        a.submitTransactionCommand(cmd),
+        b.submitTransactionCommand(cmd),
+      ]);
       expect(x).toEqual(y);
       expect(x).toMatchObject({ l: v.l + 1, r: v.r + 1 });
       for (const table of ["audit", "operations", "plans", "receipts"])
@@ -383,7 +405,7 @@ test(
             )
           ).rowCount,
         ).toBe(1);
-      const next = await b.read();
+      const next = await b.getLedgerSnapshot();
       expect(next.plans!.rev).toBe(v.plans!.rev + 1);
       expect(next.plans!.months[jan]).toEqual(
         resolveMonthlyPlan(v.plans!, jan),

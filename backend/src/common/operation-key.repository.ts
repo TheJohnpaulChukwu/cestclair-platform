@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { Refusal } from "./refusal.error.js";
+import { OperationRejectedError } from "./operation-rejected.error.js";
 
 // Under the owner lock. Existing route-specific receipts replay before claiming.
 // Even an already-open month must bind the key without advancing plan revisions.
@@ -22,7 +22,7 @@ export async function claimOperation(
     if (route === "cancel" && old.route === "cancel") return;
     if (route === "plan" && old.route === "plan" && old.noop_intent === intent)
       return { rev: Number(old.noop_rev) };
-    throw new Refusal("conflict");
+    throw new OperationRejectedError("conflict");
   }
   await db.query("insert into ledger.operations values($1,$2,$3,$4,$5)", [
     owner,

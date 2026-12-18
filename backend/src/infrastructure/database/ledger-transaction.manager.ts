@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { Refusal } from "../../common/refusal.error.js";
+import { OperationRejectedError } from "../../common/operation-rejected.error.js";
 import { checkSchema } from "./schema.migrations.js";
 import { withConnection } from "./connection.manager.js";
 import { databaseConfig as config } from "./database.config.js";
@@ -9,7 +9,7 @@ export type TransactionControls = {
   beforeCommit?: () => Promise<void>;
   afterCommit?: () => Promise<void>;
 };
-const admitted = new WeakMap<pg.Pool, number>();
+const activeOperationsByPool = new WeakMap<pg.Pool, number>();
 
 /** Limit concurrent ledger operations per pool. Retry a confirmed transient failure once within the original budget. */
 export async function ledgerTransaction<T>(
@@ -18,22 +18,41 @@ export async function ledgerTransaction<T>(
   work: (db: pg.PoolClient) => Promise<T>,
   controls: TransactionControls,
 ) {
-  const active = admitted.get(pool) ?? 0;
-  if (active >= config.maxConnections) throw new Refusal("busy");
+  const activeOperations = activeOperationsByPool.get(pool) ?? 0;
+  if (activeOperations >= config.maxConnections)
+    throw new OperationRejectedError("busy");
   const now = controls.now ?? (() => performance.now());
-  const end = now() + config.ledgerDeadlineMs;
-  admitted.set(pool, active + 1);
+  const operationDeadlineMs = now() + config.ledgerDeadlineMs;
+  activeOperationsByPool.set(pool, activeOperations + 1);
   try {
     try {
-      return await attempt(pool, controls, now, route, work, end);
+      return await attempt(
+        pool,
+        controls,
+        now,
+        route,
+        work,
+        operationDeadlineMs,
+      );
     } catch (error) {
-      const transient =
-        error instanceof Refusal && error.message === "retryable";
-      if (!transient || now() >= end) throw error;
-      return await attempt(pool, controls, now, route, work, end);
+      const isTransientFailure =
+        error instanceof OperationRejectedError &&
+        error.message === "retryable";
+      if (!isTransientFailure || now() >= operationDeadlineMs) throw error;
+      return await attempt(
+        pool,
+        controls,
+        now,
+        route,
+        work,
+        operationDeadlineMs,
+      );
     }
   } finally {
-    admitted.set(pool, (admitted.get(pool) ?? 1) - 1);
+    activeOperationsByPool.set(
+      pool,
+      (activeOperationsByPool.get(pool) ?? 1) - 1,
+    );
   }
 }
 
@@ -44,15 +63,16 @@ async function attempt<T>(
   now: () => number,
   route: "read" | "write",
   work: (db: pg.PoolClient) => Promise<T>,
-  end: number,
+  operationDeadlineMs: number,
 ) {
   let sent = false;
   const controller = new AbortController();
   const { signal } = controller;
   let timer: ReturnType<typeof setTimeout>;
-  const deadline = () => new Refusal(sent ? "unknown" : "rolled-back");
+  const deadline = () =>
+    new OperationRejectedError(sent ? "unknown" : "rolled-back");
   const check = () => {
-    if (signal.aborted || now() >= end) throw deadline();
+    if (signal.aborted || now() >= operationDeadlineMs) throw deadline();
   };
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
@@ -60,7 +80,7 @@ async function attempt<T>(
         controller.abort(deadline());
         reject(deadline());
       },
-      Math.max(0, end - now()),
+      Math.max(0, operationDeadlineMs - now()),
     );
   });
   const operation = withConnection(
@@ -97,9 +117,9 @@ async function attempt<T>(
             discard();
           }
         }
-        if (e instanceof Refusal) throw e;
+        if (e instanceof OperationRejectedError) throw e;
         const code = e instanceof Error && "code" in e ? e.code : undefined;
-        throw new Refusal(
+        throw new OperationRejectedError(
           typeof code === "string" && ["55P03", "40001", "40P01"].includes(code)
             ? "retryable"
             : "rolled-back",

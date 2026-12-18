@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, vi } from "vitest";
 import {
-  manifest,
-  reservation,
+  uploadManifestSchema,
+  calculateReservationBytes,
 } from "../../src/document-intake/batch.contract.js";
 
 // Smaller limits distinguish actual config use from matching hardcoded defaults.
@@ -26,8 +26,8 @@ vi.mock("../../src/config/app.config.js", async (load) => {
 
 test("intake honors the configured formats and individual and aggregate limits", () => {
   function reserve(format: string, ...sizes: number[]) {
-    return reservation(
-      manifest.parse({
+    return calculateReservationBytes(
+      uploadManifestSchema.parse({
         key: randomUUID(),
         slots: sizes.map((size) => ({ key: randomUUID(), format, size })),
       }),

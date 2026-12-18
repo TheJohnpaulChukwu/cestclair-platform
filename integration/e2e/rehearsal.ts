@@ -6,7 +6,7 @@ import { join, extname } from "node:path";
 import { once } from "node:events";
 import { createApp } from "../../backend/src/app.js";
 import { passwordHash } from "../../backend/src/access/password.service.js";
-import { Ledger } from "../../backend/src/ledger/ledger.service.js";
+import { LedgerService } from "../../backend/src/ledger/ledger.service.js";
 import {
   isolated,
   principal,
@@ -48,7 +48,7 @@ await isolated(async (admin, connect) => {
     principal,
     await passwordHash(password),
   ]);
-  await seed(new Ledger(pool, principal));
+  await seed(new LedgerService(pool, principal));
   const server = createServer(tls());
   server.listen(0, "127.0.0.1");
   try {

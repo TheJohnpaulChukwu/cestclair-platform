@@ -7,7 +7,7 @@ import { once } from "node:events";
 import { fork, execFileSync } from "node:child_process";
 import type pg from "pg";
 import { isolated, principal, other } from "../support/manual-fixture.js";
-import { Ledger } from "../../src/ledger/ledger.service.js";
+import { LedgerService } from "../../src/ledger/ledger.service.js";
 import { selectLatestSnapshot } from "../../../shared/contracts/manual-transactions.js";
 const purchase = () => ({
   action: "add",
@@ -60,8 +60,8 @@ async function stored(db: pg.Client, cents: number, revision: number) {
 test("DIN-1 resolves a lost reply after client restart and preserves correction and undo", async () => {
   await isolated(async (admin, connect) => {
     const pool = connect();
-    const a = new Ledger(pool, principal),
-      b = new Ledger(connect(), principal);
+    const a = new LedgerService(pool, principal),
+      b = new LedgerService(connect(), principal);
     const dir = mkdtempSync("/tmp/cc-session-");
     // A new process each time. No response reaches the initiating client.
     function restart(request: unknown) {
@@ -87,12 +87,14 @@ test("DIN-1 resolves a lost reply after client restart and preserves correction 
         });
         client.send({ send: k });
         const [pending] = await intent;
-        const lost = new Ledger(pool, principal, {
+        const lost = new LedgerService(pool, principal, {
           afterCommit: async () => {
             throw Error("lost response");
           },
         });
-        await expect(lost.write(pending)).rejects.toThrow("unknown");
+        await expect(lost.submitTransactionCommand(pending)).rejects.toThrow(
+          "unknown",
+        );
         await stored(admin, 2000, 1);
         expect(client.connected).toBe(true);
       } finally {
@@ -103,7 +105,9 @@ test("DIN-1 resolves a lost reply after client restart and preserves correction 
         }
       }
       expect(restart({ send: purchase() })).toEqual({ blocked: true });
-      const recovered = await a.write(restart({ resume: true }));
+      const recovered = await a.submitTransactionCommand(
+        restart({ resume: true }),
+      );
       expect(recovered).toMatchObject({
         key: k.key,
         rev: 1,
@@ -114,7 +118,7 @@ test("DIN-1 resolves a lost reply after client restart and preserves correction 
       expect(restart({ ack: randomUUID() })).toEqual({ blocked: true });
       expect(restart({ ack: k.key })).toEqual({ saved: true });
       await stored(admin, 2000, 1);
-      const before = await b.read();
+      const before = await b.getLedgerSnapshot();
       expect(before.rows[0]).toMatchObject({
         category: "Dining",
         merchant: k.merchant,
@@ -122,21 +126,26 @@ test("DIN-1 resolves a lost reply after client restart and preserves correction 
         cents: 2000,
       });
       const fix = correction(recovered.id);
-      const receipt = await b.write(fix);
+      const receipt = await b.submitTransactionCommand(fix);
       expect(receipt).toMatchObject({ rev: 2, cents: 1800, l: 2, r: 2 });
       await stored(admin, 1800, 2);
-      await expect(a.write(correction(recovered.id))).rejects.toThrow(
-        "conflict",
-      );
-      await expect(a.write({ ...k, cents: 1999 })).rejects.toThrow("conflict");
-      expect(await a.write(k)).toEqual(recovered);
+      await expect(
+        a.submitTransactionCommand(correction(recovered.id)),
+      ).rejects.toThrow("conflict");
+      await expect(
+        a.submitTransactionCommand({ ...k, cents: 1999 }),
+      ).rejects.toThrow("conflict");
+      expect(await a.submitTransactionCommand(k)).toEqual(recovered);
       await stored(admin, 1800, 2);
-      const current = await a.read();
+      const current = await a.getLedgerSnapshot();
       expect(selectLatestSnapshot(current, before)).toEqual(current);
       expect(current.total).toBe(1800);
-      await a.write(undo(recovered.id, fix.key));
+      await a.submitTransactionCommand(undo(recovered.id, fix.key));
       await closePool(pool);
-      const fresh = await new Ledger(connect(), principal).read();
+      const fresh = await new LedgerService(
+        connect(),
+        principal,
+      ).getLedgerSnapshot();
       expect(fresh).toMatchObject({
         l: 3,
         r: 3,
@@ -167,7 +176,7 @@ test("DIN-1 resolves a lost reply after client restart and preserves correction 
 }, 30000);
 test("DIN-1 database refusals roll back every stage and permit exact retry", async () => {
   await isolated(async (admin, connect) => {
-    const ledger = new Ledger(connect(), principal),
+    const ledger = new LedgerService(connect(), principal),
       k = purchase();
     for (const grant of [
       "INSERT ON ledger.events",
@@ -176,32 +185,34 @@ test("DIN-1 database refusals roll back every stage and permit exact retry", asy
       "INSERT ON ledger.receipts",
     ]) {
       await admin.query("REVOKE " + grant + " FROM ledger_writer");
-      await expect(ledger.write(k)).rejects.toThrow("rolled-back");
+      await expect(ledger.submitTransactionCommand(k)).rejects.toThrow(
+        "rolled-back",
+      );
       await stored(admin, 0, 0);
       await admin.query("GRANT " + grant + " TO ledger_writer");
     }
-    await ledger.write(k);
+    await ledger.submitTransactionCommand(k);
     await stored(admin, 2000, 1);
   });
 }, 30000);
 test("DIN-2 correction between statement reads cannot tear a view", async () => {
   await isolated(async (_, connect) => {
-    const a = new Ledger(connect(), principal),
-      b = new Ledger(connect(), principal);
-    const original = await a.write(purchase());
-    const split = new Ledger(connect(), principal, {
+    const a = new LedgerService(connect(), principal),
+      b = new LedgerService(connect(), principal);
+    const original = await a.submitTransactionCommand(purchase());
+    const split = new LedgerService(connect(), principal, {
       afterVersion: async () => {
-        await b.write(correction(original.id));
+        await b.submitTransactionCommand(correction(original.id));
       },
     });
-    const old = await split.read();
+    const old = await split.getLedgerSnapshot();
     expect(old).toMatchObject({
       l: 1,
       r: 1,
       total: 2000,
       rows: [{ rev: 1, cents: 2000 }],
     });
-    const fresh = await a.read();
+    const fresh = await a.getLedgerSnapshot();
     expect(fresh).toMatchObject({
       l: 2,
       r: 2,
@@ -217,21 +228,23 @@ test.each([1800, 1900, 2000])(
   "DIN-2 waiting writer after %i validates committed state",
   async (first) => {
     await isolated(async (admin, connect) => {
-      const b = new Ledger(connect(), principal);
+      const b = new LedgerService(connect(), principal);
       const init = purchase();
       const same = first === 2000;
-      const id = same ? "" : (await b.write(init)).id;
+      const id = same ? "" : (await b.submitTransactionCommand(init)).id;
       const locked = latch(),
         allow = latch();
-      const a = new Ledger(connect(), principal, {
+      const a = new LedgerService(connect(), principal, {
         locked: async () => {
           locked.resolve();
           await allow.promise;
         },
       });
-      const one = a.write(same ? init : correction(id, 1, first));
+      const one = a.submitTransactionCommand(
+        same ? init : correction(id, 1, first),
+      );
       await locked.promise;
-      const two = b.write(
+      const two = b.submitTransactionCommand(
         same ? init : correction(id, 1, first === 1800 ? 1900 : 1800),
       );
       const results = Promise.allSettled([one, two]);
@@ -267,13 +280,17 @@ test.each([1800, 1900, 2000])(
 test("DIN-2 foreign, closed and stale undo refused even with a known key", async () => {
   await isolated(async (admin, connect) => {
     const pool = connect(),
-      a = new Ledger(pool, principal),
+      a = new LedgerService(pool, principal),
       foreign = connect(other);
     const k = purchase(),
-      row = await a.write(k);
-    await expect(new Ledger(pool, other).write(k)).rejects.toThrow("denied");
+      row = await a.submitTransactionCommand(k);
     await expect(
-      new Ledger(foreign, other).write(correction(row.id)),
+      new LedgerService(pool, other).submitTransactionCommand(k),
+    ).rejects.toThrow("denied");
+    await expect(
+      new LedgerService(foreign, other).submitTransactionCommand(
+        correction(row.id),
+      ),
     ).rejects.toThrow("missing");
     for (const table of ["events", "audit", "receipts"])
       expect(
@@ -286,32 +303,47 @@ test("DIN-2 foreign, closed and stale undo refused even with a known key", async
       ),
     ).rejects.toMatchObject({ code: "23503" });
     const fix = correction(row.id);
-    await a.write(fix);
-    await a.write(correction(row.id, 2, 1900));
-    await expect(a.write(undo(row.id, fix.key, 3))).rejects.toThrow("conflict");
+    await a.submitTransactionCommand(fix);
+    await a.submitTransactionCommand(correction(row.id, 2, 1900));
+    await expect(
+      a.submitTransactionCommand(undo(row.id, fix.key, 3)),
+    ).rejects.toThrow("conflict");
     await admin.query("update ledger.owners set closed_months='{2026-12}'");
-    await expect(a.write(correction(row.id, 3))).rejects.toThrow("closed");
-    await expect(a.write(purchase())).rejects.toThrow("closed");
+    await expect(
+      a.submitTransactionCommand(correction(row.id, 3)),
+    ).rejects.toThrow("closed");
+    await expect(a.submitTransactionCommand(purchase())).rejects.toThrow(
+      "closed",
+    );
     await stored(admin, 1900, 3);
   });
 }, 30000);
 test("DIN-1 operation identity permits equal purchases and rejects an empty correction reason", async () => {
   await isolated(async (admin, connect) => {
-    const a = new Ledger(connect(), principal);
+    const a = new LedgerService(connect(), principal);
     const k = purchase(),
-      first = await a.write(k);
+      first = await a.submitTransactionCommand(k);
     expect(
-      await a.write(Object.fromEntries(Object.entries(k).reverse())),
+      await a.submitTransactionCommand(
+        Object.fromEntries(Object.entries(k).reverse()),
+      ),
     ).toEqual(first);
     await expect(
-      a.write({ ...correction(first.id), reason: "  " }),
+      a.submitTransactionCommand({ ...correction(first.id), reason: "  " }),
     ).rejects.toThrow("invalid");
     await expect(
-      a.write({ ...correction(first.id), key: k.key }),
+      a.submitTransactionCommand({ ...correction(first.id), key: k.key }),
     ).rejects.toThrow("conflict");
     await stored(admin, 2000, 1);
-    const second = await a.write({ ...k, key: randomUUID() });
+    const second = await a.submitTransactionCommand({
+      ...k,
+      key: randomUUID(),
+    });
     expect(second.id).not.toBe(first.id);
-    expect(await a.read()).toMatchObject({ total: 4000, l: 2, r: 2 });
+    expect(await a.getLedgerSnapshot()).toMatchObject({
+      total: 4000,
+      l: 2,
+      r: 2,
+    });
   });
 }, 30000);

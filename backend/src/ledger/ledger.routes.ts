@@ -1,18 +1,23 @@
 import type { FastifyInstance } from "fastify";
-import type { Ledger } from "./ledger.service.js";
+import type { LedgerService } from "./ledger.service.js";
 
 /** Bind manual entry, receipt lookup and lost-reply resolution under the session hooks. */
-export function registerLedger(api: FastifyInstance, ledger: Ledger) {
-  api.get("/api/v1/transactions", () => ledger.read());
-  api.post("/api/v1/transactions", (req) => ledger.write(req.body));
+export function registerLedgerRoutes(
+  api: FastifyInstance,
+  ledger: LedgerService,
+) {
+  api.get("/api/v1/transactions", () => ledger.getLedgerSnapshot());
+  api.post("/api/v1/transactions", (req) =>
+    ledger.submitTransactionCommand(req.body),
+  );
   api.post<{ Params: { key: string } }>(
     "/api/v1/operations/:key/resolve",
-    (req) => ledger.resolve(req.params.key),
+    (req) => ledger.confirmOrCancelOperation(req.params.key),
   );
   api.get<{ Params: { key: string } }>(
     "/api/v1/operations/:key",
     async (req, reply) =>
-      (await ledger.receipt(req.params.key)) ??
+      (await ledger.getOperationReceipt(req.params.key)) ??
       reply.code(404).send({ code: "missing" }),
   );
 }

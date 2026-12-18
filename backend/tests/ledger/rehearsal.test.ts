@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { Ledger } from "../../src/ledger/ledger.service.js";
+import { LedgerService } from "../../src/ledger/ledger.service.js";
 import { isolated, principal } from "../support/manual-fixture.js";
 import { seed } from "../support/seed.js";
 import {
@@ -11,9 +11,12 @@ test(
   () =>
     isolated(async (_, connect) => {
       const first = connect();
-      await seed(new Ledger(first, principal));
+      await seed(new LedgerService(first, principal));
       await first.end();
-      const v = await new Ledger(connect(), principal).read();
+      const v = await new LedgerService(
+        connect(),
+        principal,
+      ).getLedgerSnapshot();
       expect(v.rows.length).toBe(11);
       expect(
         calculateFinancialForecast(

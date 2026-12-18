@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { Refusal } from "../common/refusal.error.js";
+import { OperationRejectedError } from "../common/operation-rejected.error.js";
 import { safeInteger } from "../infrastructure/database/integer.parser.js";
 
 /** Verify the database role and owner status, optionally locking before a write. */
@@ -15,11 +15,11 @@ export async function readOwnerState(
       (lock ? " for update" : ""),
     [owner],
   );
-  if (!row) throw new Refusal("denied");
-  if (row.suspended) throw new Refusal("integrity");
+  if (!row) throw new OperationRejectedError("denied");
+  if (row.suspended) throw new OperationRejectedError("integrity");
   return {
-    l: safeInteger(row.l),
-    r: safeInteger(row.r),
-    closed: row.closed_months as string[],
+    ledgerRevision: safeInteger(row.l),
+    workspaceRevision: safeInteger(row.r),
+    closedMonths: row.closed_months as string[],
   };
 }

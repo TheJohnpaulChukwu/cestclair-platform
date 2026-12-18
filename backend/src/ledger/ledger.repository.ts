@@ -9,12 +9,16 @@ import {
 import { readPlans } from "../financial-planning/financial-planning.repository.js";
 
 /** Read rows, audit history and plans inside the caller's repeatable snapshot. */
-export async function snapshot(
+export async function readLedgerSnapshot(
   db: pg.PoolClient,
   owner: string,
   afterVersion?: () => Promise<void>,
 ): Promise<LedgerSnapshot> {
-  const { l, r } = await readOwnerState(db, owner, false);
+  const { ledgerRevision, workspaceRevision } = await readOwnerState(
+    db,
+    owner,
+    false,
+  );
   await afterVersion?.();
   const result = await db.query(
     "select id,effective::text as date,merchant,kind,account,pending,posted::text,related,category,category_id,cents,rev,(select json_agg(json_build_object('operation',operation,'action',action,'rev',a.rev,'reason',reason,'cents',a.cents,'category',new_category) order by a.rev desc) from ledger.audit a where a.owner=e.owner and a.event=e.id) history from ledger.events e where owner=$1 order by effective,id",
@@ -36,8 +40,8 @@ export async function snapshot(
     cents: safeInteger(item.cents),
   }));
   return {
-    l,
-    r,
+    l: ledgerRevision,
+    r: workspaceRevision,
     rows,
     plans: await readPlans(db, owner),
     ...calculateLedgerTotals(rows),
@@ -48,11 +52,11 @@ export async function snapshot(
 export async function readReceipt(
   db: pg.PoolClient,
   owner: string,
-  key: string,
+  operationKey: string,
 ): Promise<TransactionReceipt | null> {
   const result = await db.query(
     "select result from ledger.receipts where owner=$1 and operation=$2",
-    [owner, key],
+    [owner, operationKey],
   );
   return result.rows[0]?.result ?? null;
 }
@@ -61,11 +65,11 @@ export async function readReceipt(
 export async function hasReceipt(
   db: pg.PoolClient,
   owner: string,
-  key: string,
+  operationKey: string,
 ) {
   const saved = await db.query(
     "select 1 from ledger.receipts where owner=$1 and operation=$2",
-    [owner, key],
+    [owner, operationKey],
   );
   return saved.rowCount === 1;
 }
@@ -74,10 +78,10 @@ export async function hasReceipt(
 export async function cancelOperation(
   db: pg.PoolClient,
   owner: string,
-  key: string,
+  operationKey: string,
 ) {
   await db.query(
     "insert into ledger.cancelled values($1,$2) on conflict do nothing",
-    [owner, key],
+    [owner, operationKey],
   );
 }

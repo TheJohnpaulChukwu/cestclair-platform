@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
-import { Ledger } from "../../src/ledger/ledger.service.js";
+import { LedgerService } from "../../src/ledger/ledger.service.js";
 import { isolated, principal, other } from "../support/manual-fixture.js";
 import { seed } from "../support/seed.js";
 
@@ -22,10 +22,10 @@ test.each([12500, 14999])(
   "linked refund refuses stale purchase at %i cents without durable changes",
   (cents) =>
     isolated(async (admin, connect) => {
-      const a = new Ledger(connect(), principal),
-        b = new Ledger(connect(), principal);
+      const a = new LedgerService(connect(), principal),
+        b = new LedgerService(connect(), principal);
       await seed(a);
-      const row = (await a.read()).rows.find(
+      const row = (await a.getLedgerSnapshot()).rows.find(
         (r) => r.merchant === "Juniper Table",
       )!;
       const command = {
@@ -33,7 +33,7 @@ test.each([12500, 14999])(
         related: row.id,
         relatedRev: row.rev,
       };
-      await b.write({
+      await b.submitTransactionCommand({
         action: "edit",
         id: row.id,
         rev: row.rev,
@@ -64,40 +64,51 @@ test.each([12500, 14999])(
         return tables;
       }
       const before = await durable(),
-        v = await b.read();
+        v = await b.getLedgerSnapshot();
       expect(v).toMatchObject({
         l: 12,
         r: 17,
         total: 221000 + cents,
         debtChange: 18000 + cents,
       });
-      await expect(a.write(command)).rejects.toThrow("conflict");
+      await expect(a.submitTransactionCommand(command)).rejects.toThrow(
+        "conflict",
+      );
       await expect(
-        a.write({ ...refund(row.categoryId), related: row.id }),
+        a.submitTransactionCommand({
+          ...refund(row.categoryId),
+          related: row.id,
+        }),
       ).rejects.toThrow("invalid");
       await expect(
-        a.write({ ...refund(row.categoryId), relatedRev: 1 }),
+        a.submitTransactionCommand({
+          ...refund(row.categoryId),
+          relatedRev: 1,
+        }),
       ).rejects.toThrow("invalid");
       await expect(
-        a.write({
+        a.submitTransactionCommand({
           ...command,
           related: v.rows.find((r) => r.kind === "income")!.id,
         }),
       ).rejects.toThrow();
       await expect(
-        new Ledger(connect(other), other).write({ ...command, relatedRev: 2 }),
+        new LedgerService(connect(other), other).submitTransactionCommand({
+          ...command,
+          relatedRev: 2,
+        }),
       ).rejects.toThrow();
       expect(await durable()).toEqual(before);
-      expect(await a.read()).toEqual(v);
+      expect(await a.getLedgerSnapshot()).toEqual(v);
       const accepted = { ...command, key: id(), relatedRev: 2 };
-      const receipt = await a.write(accepted);
-      expect(await b.read()).toMatchObject({
+      const receipt = await a.submitTransactionCommand(accepted);
+      expect(await b.getLedgerSnapshot()).toMatchObject({
         l: 13,
         r: 18,
         total: v.total - 15000,
         debtChange: v.debtChange - 15000,
       });
-      await b.write({
+      await b.submitTransactionCommand({
         action: "edit",
         id: row.id,
         rev: 2,
@@ -108,16 +119,17 @@ test.each([12500, 14999])(
         categoryId: null,
       });
       const saved = await durable();
-      expect(await b.write(accepted)).toEqual(receipt);
-      await expect(a.write({ ...accepted, relatedRev: 3 })).rejects.toThrow(
-        "conflict",
-      );
+      expect(await b.submitTransactionCommand(accepted)).toEqual(receipt);
+      await expect(
+        a.submitTransactionCommand({ ...accepted, relatedRev: 3 }),
+      ).rejects.toThrow("conflict");
       expect(await durable()).toEqual(saved);
       const standalone = refund(row.categoryId);
-      const posted = await a.write(standalone);
-      expect(await b.write(standalone)).toEqual(posted);
+      const posted = await a.submitTransactionCommand(standalone);
+      expect(await b.submitTransactionCommand(standalone)).toEqual(posted);
       expect(
-        (await b.read()).rows.find((r) => r.id === posted.id)?.related,
+        (await b.getLedgerSnapshot()).rows.find((r) => r.id === posted.id)
+          ?.related,
       ).toBeNull();
     }),
   30000,
@@ -127,9 +139,9 @@ test.each([true, false])(
   "serialize purchase correction and refund, correction first %s",
   (correctionFirst) =>
     isolated(async (_, connect) => {
-      const normal = new Ledger(connect(), principal);
+      const normal = new LedgerService(connect(), principal);
       await seed(normal);
-      const row = (await normal.read()).rows.find(
+      const row = (await normal.getLedgerSnapshot()).rows.find(
         (r) => r.merchant === "Juniper Table",
       )!;
       const link = {
@@ -149,22 +161,26 @@ test.each([true, false])(
       };
       const entered = latch(),
         release = latch();
-      const first = new Ledger(connect(), principal, {
+      const first = new LedgerService(connect(), principal, {
         locked: async () => {
           entered.resolve();
           await release.promise;
         },
       });
-      const winner = first.write(correctionFirst ? edit : link);
+      const winner = first.submitTransactionCommand(
+        correctionFirst ? edit : link,
+      );
       await entered.promise;
-      const next = normal.write(correctionFirst ? link : edit);
+      const next = normal.submitTransactionCommand(
+        correctionFirst ? link : edit,
+      );
       release.resolve();
       const results = await Promise.allSettled([winner, next]);
       expect(results.map((r) => r.status)).toEqual([
         "fulfilled",
         correctionFirst ? "rejected" : "fulfilled",
       ]);
-      expect(await normal.read()).toMatchObject(
+      expect(await normal.getLedgerSnapshot()).toMatchObject(
         correctionFirst
           ? { l: 12, total: 236000, debtChange: 33000 }
           : { l: 13, total: 221000, debtChange: 18000 },
@@ -184,9 +200,9 @@ test(
   "interrupted linked refund rolls back, lost acknowledgement replays once",
   () =>
     isolated(async (_, connect) => {
-      const ledger = new Ledger(connect(), principal);
+      const ledger = new LedgerService(connect(), principal);
       await seed(ledger);
-      const before = await ledger.read(),
+      const before = await ledger.getLedgerSnapshot(),
         row = before.rows.find((r) => r.merchant === "Juniper Table")!;
       const c = {
         ...refund(row.categoryId),
@@ -197,17 +213,21 @@ test(
         throw Error("interrupted");
       }
       await expect(
-        new Ledger(connect(), principal, { beforeCommit: interrupt }).write(c),
+        new LedgerService(connect(), principal, {
+          beforeCommit: interrupt,
+        }).submitTransactionCommand(c),
       ).rejects.toThrow("rolled-back");
-      expect(await ledger.read()).toEqual(before);
-      expect(await ledger.receipt(c.key)).toBeNull();
+      expect(await ledger.getLedgerSnapshot()).toEqual(before);
+      expect(await ledger.getOperationReceipt(c.key)).toBeNull();
       await expect(
-        new Ledger(connect(), principal, { afterCommit: interrupt }).write(c),
+        new LedgerService(connect(), principal, {
+          afterCommit: interrupt,
+        }).submitTransactionCommand(c),
       ).rejects.toThrow();
-      const committed = await ledger.receipt(c.key);
+      const committed = await ledger.getOperationReceipt(c.key);
       expect(committed).toMatchObject({ l: 12, r: 17 });
-      expect(await ledger.write(c)).toEqual(committed);
-      expect(await ledger.read()).toMatchObject({
+      expect(await ledger.submitTransactionCommand(c)).toEqual(committed);
+      expect(await ledger.getLedgerSnapshot()).toMatchObject({
         l: 12,
         r: 17,
         total: 221000,

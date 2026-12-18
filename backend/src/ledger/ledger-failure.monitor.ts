@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-type Signal = {
+type LedgerFailureEvent = {
   requestId: string;
   route: "read" | "write";
   at: string;
@@ -33,9 +33,9 @@ const knownCodes = new Set([
  * @author Johnpaul Chukwu
  * @Date 2026-12-14
  */
-export class Signals {
-  readonly recent: Signal[] = [];
-  integrityEvent?: Signal;
+export class LedgerFailureMonitor {
+  readonly recent: LedgerFailureEvent[] = [];
+  integrityEvent?: LedgerFailureEvent;
 
   count = 0;
   alarm = false;
@@ -47,12 +47,12 @@ export class Signals {
   constructor(
     private readonly notify: (
       code: string,
-      event: Signal,
+      event: LedgerFailureEvent,
     ) => void | Promise<void> = () => {},
   ) {}
 
   /** A failing sink degrades monitoring without changing the financial outcome. */
-  private emit(code: string, event: Signal) {
+  private emit(code: string, event: LedgerFailureEvent) {
     try {
       const delivery = this.notify(code, event);
       if (delivery)

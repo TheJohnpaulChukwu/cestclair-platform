@@ -3,9 +3,12 @@ import { checkSchema } from "../infrastructure/database/schema.migrations.js";
 import type pg from "pg";
 import { createHash, randomBytes } from "node:crypto";
 import { matchesPassword } from "./password.service.js";
-import { loginHash, saveSession } from "./session.repository.js";
+import {
+  findActiveOwnerPasswordHash,
+  saveSession,
+} from "./session.repository.js";
 
-export type Access = {
+export type OwnerContext = {
   pool: pg.Pool;
   owner: string;
   origin: string;
@@ -25,14 +28,21 @@ export function sessionDigest(cookie: string | undefined) {
 }
 
 /** Return the bearer token only after the database has recorded its digest. */
-export async function login(ctx: Access, input: unknown, now: number) {
-  await checkSchema(ctx.pool);
+export async function login(
+  ownerContext: OwnerContext,
+  input: unknown,
+  now: number,
+) {
+  await checkSchema(ownerContext.pool);
   const { password } = z
     .strictObject({ password: z.string().min(1).max(256) })
     .parse(input);
-  const hash = await loginHash(ctx.pool, ctx.owner);
-  if (!(await matchesPassword(password, hash))) return null;
+  const passwordHash = await findActiveOwnerPasswordHash(
+    ownerContext.pool,
+    ownerContext.owner,
+  );
+  if (!(await matchesPassword(password, passwordHash))) return null;
   const token = randomBytes(32).toString("hex");
-  await saveSession(ctx.pool, ctx.owner, digest(token), now);
+  await saveSession(ownerContext.pool, ownerContext.owner, digest(token), now);
   return token;
 }

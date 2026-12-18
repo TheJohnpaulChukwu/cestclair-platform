@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { readOwnerState } from "../access/owner.repository.js";
 import { claimOperation } from "../common/operation-key.repository.js";
-import { Refusal } from "../common/refusal.error.js";
+import { OperationRejectedError } from "../common/operation-rejected.error.js";
 import { safeInteger } from "../infrastructure/database/integer.parser.js";
 import {
   findAllowanceId,
@@ -27,7 +27,7 @@ import {
 } from "./posting.repository.js";
 
 /** Resolve replay under the owner lock before validating links, edits and plan eligibility. */
-export async function post(
+export async function postTransaction(
   db: pg.PoolClient,
   owner: string,
   command: ManualTransactionCommand,
@@ -41,7 +41,8 @@ export async function post(
     .digest("hex");
   const savedPosting = await previousPosting(db, owner, command.key);
   if (savedPosting) {
-    if (savedPosting.intent !== intent) throw new Refusal("conflict");
+    if (savedPosting.intent !== intent)
+      throw new OperationRejectedError("conflict");
     return savedPosting.result;
   }
   await claimOperation(db, owner, command.key, "transaction");
@@ -58,17 +59,18 @@ export async function post(
   if (command.action === "add") {
     pending = command.pending ?? false;
     if (pending && command.kind && command.kind !== "purchase")
-      throw new Refusal("invalid");
+      throw new OperationRejectedError("invalid");
     if (command.kind === "repayment") {
       if (command.payment === "independent") {
-        if (command.related || command.relatedRev) throw new Refusal("invalid");
+        if (command.related || command.relatedRev)
+          throw new OperationRejectedError("invalid");
       } else {
         if (
           command.payment !== "counterpart" ||
           !command.related ||
           !command.relatedRev
         )
-          throw new Refusal("invalid");
+          throw new OperationRejectedError("invalid");
         // The owner lock serializes link checks with competing adds and edits.
         const matches = await counterpartExists(
           db,
@@ -78,21 +80,21 @@ export async function post(
           command.account,
           command.relatedRev,
         );
-        if (!matches) throw new Refusal("conflict");
+        if (!matches) throw new OperationRejectedError("conflict");
       }
     } else if (command.payment) {
-      throw new Refusal("invalid");
+      throw new OperationRejectedError("invalid");
     } else if (command.related) {
       // Bind the reviewed purchase under the same owner lock as its edits.
       // Exact historical retries have already returned above.
       if (command.kind !== "refund" || !command.relatedRev)
-        throw new Refusal("invalid");
+        throw new OperationRejectedError("invalid");
       if (
         !(await purchaseExists(db, owner, command.related, command.relatedRev))
       )
-        throw new Refusal("conflict");
+        throw new OperationRejectedError("conflict");
     } else if (command.relatedRev) {
-      throw new Refusal("invalid");
+      throw new OperationRejectedError("invalid");
     }
     id = randomUUID();
     category = command.category;
@@ -102,8 +104,9 @@ export async function post(
   } else {
     id = command.id;
     const event = await currentEvent(db, owner, id);
-    if (!event) throw new Refusal("missing");
-    if (safeInteger(event.rev) !== command.rev) throw new Refusal("conflict");
+    if (!event) throw new OperationRejectedError("missing");
+    if (safeInteger(event.rev) !== command.rev)
+      throw new OperationRejectedError("conflict");
     month = event.day.slice(0, 7);
     previous = safeInteger(event.cents);
     wasPending = pending = event.pending;
@@ -116,15 +119,15 @@ export async function post(
         (command.cents !== undefined && !command.reason) ||
         (command.cents === undefined && !command.category)
       )
-        throw new Refusal("invalid");
+        throw new OperationRejectedError("invalid");
       if (command.posted) {
         if (
           !pending ||
           !command.reason ||
           command.posted < event.day ||
-          basis.closed.includes(command.posted.slice(0, 7))
+          basis.closedMonths.includes(command.posted.slice(0, 7))
         )
-          throw new Refusal("invalid");
+          throw new OperationRejectedError("invalid");
         pending = false;
         posted = command.posted;
       }
@@ -138,7 +141,7 @@ export async function post(
         command.operation,
         command.rev,
       );
-      if (!source) throw new Refusal("conflict");
+      if (!source) throw new OperationRejectedError("conflict");
       cents = safeInteger(source.previous);
       pending = source.was_pending ?? false;
       posted = source.prior_posted;
@@ -148,48 +151,51 @@ export async function post(
   }
   if (command.action !== "add") {
     if (previous !== cents && (await pairedRepayment(db, owner, id)))
-      throw new Refusal("paired");
-    const allocated =
+      throw new OperationRejectedError("paired");
+    const allocatedCents =
       (await readPlans(db, owner)).assignments?.[id]?.parts.reduce(
         (sum, x) => sum + x.cents,
         0,
       ) ?? 0;
-    if (allocated > cents) throw new Refusal("invalid");
+    if (allocatedCents > cents) throw new OperationRejectedError("invalid");
   }
-  if (basis.closed.includes(month)) throw new Refusal("closed");
+  if (basis.closedMonths.includes(month))
+    throw new OperationRejectedError("closed");
   if (
     command.action === "add" ||
     (command.action === "edit" && command.category !== undefined)
   ) {
-    const config = await readPlans(db, owner);
-    const eligible = config.defaults.some((d) => d.month <= month);
-    const planned = !!config.months[month] || eligible;
-    if (command.planRev !== undefined && command.planRev !== config.rev)
-      throw new Refusal("conflict");
-    const supplied =
+    const financialPlans = await readPlans(db, owner);
+    const hasDefaultProfile = financialPlans.defaults.some(
+      (d) => d.month <= month,
+    );
+    const hasMonthlyPlan = !!financialPlans.months[month] || hasDefaultProfile;
+    if (command.planRev !== undefined && command.planRev !== financialPlans.rev)
+      throw new OperationRejectedError("conflict");
+    const hasPlanAttribution =
       command.planRev !== undefined ||
       command.planMonth !== undefined ||
       command.categoryId !== undefined;
-    if (planned || supplied) {
+    if (hasMonthlyPlan || hasPlanAttribution) {
       if (
         command.planRev === undefined ||
         command.planMonth === undefined ||
         command.categoryId === undefined
       )
-        throw new Refusal("invalid");
-      const pair = resolveMonthlyPlan(config, month);
+        throw new OperationRejectedError("invalid");
+      const monthlyPlan = resolveMonthlyPlan(financialPlans, month);
       if (
         command.planMonth !== month ||
-        findAllowanceId(pair, category) !== command.categoryId
+        findAllowanceId(monthlyPlan, category) !== command.categoryId
       )
-        throw new Refusal("conflict");
+        throw new OperationRejectedError("conflict");
       categoryId = command.categoryId;
-      if (eligible && !config.months[month]) {
-        config.months[month] = pair;
+      if (hasDefaultProfile && !financialPlans.months[month]) {
+        financialPlans.months[month] = monthlyPlan;
         await appendPlan(
           db,
           owner,
-          config,
+          financialPlans,
           command.key,
           JSON.stringify({ firstUse: month, posting: intent }),
         );
@@ -201,7 +207,7 @@ export async function post(
       command.planMonth !== undefined ||
       command.planRev !== undefined)
   ) {
-    throw new Refusal("invalid");
+    throw new OperationRejectedError("invalid");
   }
   return persistPosting(db, owner, command, {
     id,

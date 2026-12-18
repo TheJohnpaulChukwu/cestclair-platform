@@ -2,13 +2,13 @@ import { appConfig } from "../config/app.config.js";
 import { Busboy, type BusboyFileStream } from "@fastify/busboy";
 import type { FastifyRequest } from "fastify";
 import { pipeline } from "node:stream/promises";
-import { Refusal } from "../common/refusal.error.js";
+import { OperationRejectedError } from "../common/operation-rejected.error.js";
 
 import type { DocumentStorage } from "./document-storage.port.js";
 import type { Slot } from "./batch.contract.js";
 
 const { upload } = appConfig;
-const kinds = {
+const formatSignatures = {
   pdf: ["application/pdf", "255044462d"],
   jpeg: ["image/jpeg", "ffd8ff"],
   png: ["image/png", "89504e470d0a1a0a"],
@@ -16,12 +16,15 @@ const kinds = {
 } as const;
 
 /** Count actual bytes in storage. Reject partial signatures even across chunks. */
-async function* validated(file: BusboyFileStream, format: Slot["format"]) {
-  const signature = Buffer.from(kinds[format][1], "hex");
+async function* validateUploadStream(
+  file: BusboyFileStream,
+  format: Slot["format"],
+) {
+  const signature = Buffer.from(formatSignatures[format][1], "hex");
   let prefix = Buffer.alloc(0);
   const text: Buffer[] = [];
   for await (const data of file.iterator({ destroyOnReturn: false })) {
-    if (!Buffer.isBuffer(data)) throw new Refusal("invalid");
+    if (!Buffer.isBuffer(data)) throw new OperationRejectedError("invalid");
     if (format === "text") text.push(data);
     else if (prefix.length < signature.length)
       prefix = Buffer.concat([
@@ -30,8 +33,8 @@ async function* validated(file: BusboyFileStream, format: Slot["format"]) {
       ]);
     yield data;
   }
-  if (file.truncated) throw new Refusal("size");
-  if (!prefix.equals(signature)) throw new Refusal("invalid");
+  if (file.truncated) throw new OperationRejectedError("size");
+  if (!prefix.equals(signature)) throw new OperationRejectedError("invalid");
   if (format === "text") {
     const raw = Buffer.concat(text),
       value = raw.toString("utf8");
@@ -41,23 +44,23 @@ async function* validated(file: BusboyFileStream, format: Slot["format"]) {
       value.startsWith("%PDF-") ||
       !Buffer.from(value).equals(raw)
     )
-      throw new Refusal("invalid");
+      throw new OperationRejectedError("invalid");
   }
 }
 
 /** Stream one file with backpressure. Wait for the final boundary before accepting it. */
-export async function receive(
+export async function parseAndStageUpload(
   req: FastifyRequest,
   slot: Slot,
   storage: DocumentStorage,
-  key: string,
+  storageKey: string,
 ) {
   const type = req.headers["content-type"];
   if (!type?.toLowerCase().startsWith("multipart/form-data;"))
-    throw new Refusal("invalid");
-  const ceiling = slot.size + upload.multipartOverheadBytes;
-  if (Number(req.headers["content-length"]) > ceiling)
-    throw new Refusal("size");
+    throw new OperationRejectedError("invalid");
+  const requestByteLimit = slot.size + upload.multipartOverheadBytes;
+  if (Number(req.headers["content-length"]) > requestByteLimit)
+    throw new OperationRejectedError("size");
   let parser;
   try {
     parser = new Busboy({
@@ -72,7 +75,7 @@ export async function receive(
       },
     });
   } catch {
-    throw new Refusal("invalid");
+    throw new OperationRejectedError("invalid");
   }
   let active: BusboyFileStream | undefined;
   let rejected = false;
@@ -92,30 +95,32 @@ export async function receive(
     file.on("error", reject);
     if (
       name !== "file" ||
-      mime !== kinds[slot.format][0] ||
+      mime !== formatSignatures[slot.format][0] ||
       !["binary", "7bit", "8bit"].includes(encoding)
     ) {
       reject();
       file.resume();
       return;
     }
-    writing = storage.stage(key, validated(file, slot.format), slot.size).then(
-      (value) => {
-        result = value;
-      },
-      (error: unknown) => {
-        failure = error;
-        file.resume();
-      },
-    );
+    writing = storage
+      .stage(storageKey, validateUploadStream(file, slot.format), slot.size)
+      .then(
+        (value) => {
+          result = value;
+        },
+        (error: unknown) => {
+          failure = error;
+          file.resume();
+        },
+      );
   });
-  let total = 0;
+  let receivedBytes = 0;
 
   /** Include multipart overhead even if the sender omits Content-Length. */
   async function* bounded() {
     for await (const chunk of req.raw.iterator({ destroyOnReturn: false })) {
-      total += chunk.length;
-      if (total > ceiling) {
+      receivedBytes += chunk.length;
+      if (receivedBytes > requestByteLimit) {
         req.raw.resume();
         break;
       }
@@ -131,10 +136,11 @@ export async function receive(
       active?.destroy();
     }
     await writing;
-    if (total > ceiling) throw new Refusal("size");
-    if (rejected) throw new Refusal("invalid");
+    if (receivedBytes > requestByteLimit)
+      throw new OperationRejectedError("size");
+    if (rejected) throw new OperationRejectedError("invalid");
     if (failure) throw failure;
-    if (!result) throw new Refusal("invalid");
+    if (!result) throw new OperationRejectedError("invalid");
     return result;
   } finally {
     clearTimeout(timer);

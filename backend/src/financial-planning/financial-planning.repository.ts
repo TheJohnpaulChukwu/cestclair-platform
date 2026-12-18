@@ -48,16 +48,19 @@ export async function previousPlan(
 export async function assignmentEvent(
   db: pg.PoolClient,
   owner: string,
-  key: string,
+  eventId: string,
 ) {
   const { rows } = await db.query(
     "select effective::text as date,cents,kind from ledger.events where owner=$1 and id=$2",
-    [owner, key],
+    [owner, eventId],
   );
   return rows[0];
 }
 
 /** Advance the workspace revision once for a standalone change. */
-export async function advanceRevision(db: pg.PoolClient, owner: string) {
+export async function advanceWorkspaceRevision(
+  db: pg.PoolClient,
+  owner: string,
+) {
   await db.query("update ledger.owners set r=r+1 where owner=$1", [owner]);
 }

@@ -1,8 +1,12 @@
 import { z } from "zod";
 
-const id = z.string().regex(/^[a-f0-9]{32}$/);
-export const identity = z.strictObject({ job: id, source: id, attempt: id });
-const envelope = { version: z.literal(1), ...identity.shape };
+const identifierSchema = z.string().regex(/^[a-f0-9]{32}$/);
+export const jobIdentitySchema = z.strictObject({
+  job: identifierSchema,
+  source: identifierSchema,
+  attempt: identifierSchema,
+});
+const envelope = { version: z.literal(1), ...jobIdentitySchema.shape };
 const page = z.int().min(1).max(500);
 const coordinate = z.int().min(0).max(10000);
 const text = z
@@ -23,7 +27,7 @@ const issues = z.enum([
   "conflict",
   "status",
 ]);
-const row = z.strictObject({
+const extractedRowSchema = z.strictObject({
   page,
   confidenceBps: z.int().min(0).max(10000).optional(),
   box: z.array(coordinate).length(4),
@@ -40,11 +44,11 @@ const row = z.strictObject({
   balance: text.optional(),
   issues: z.array(issues).max(8),
 });
-export const message = z.discriminatedUnion("type", [
+export const extractionFrameSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...envelope,
     type: z.literal("job"),
-    storageKey: id,
+    storageKey: identifierSchema,
     format: z.enum(["png", "jpeg", "pdf"]),
   }),
   z.strictObject({
@@ -54,7 +58,7 @@ export const message = z.discriminatedUnion("type", [
     engine: tag,
     layout: tag.optional(),
     accountHint: z.enum(["card", "chequing", "savings", "unknown"]).optional(),
-    rows: z.array(row).min(1).max(1000),
+    rows: z.array(extractedRowSchema).min(1).max(1000),
     gaps: z.array(page).max(500),
   }),
   z.strictObject({
@@ -73,4 +77,4 @@ export const message = z.discriminatedUnion("type", [
 ]);
 
 /** Structural wire contract. Cross-field and delivery rules are checked separately. */
-export const wireSchema = z.toJSONSchema(message);
+export const wireSchema = z.toJSONSchema(extractionFrameSchema);

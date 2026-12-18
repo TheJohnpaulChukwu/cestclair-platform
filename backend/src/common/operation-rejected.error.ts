@@ -8,4 +8,4 @@
  * @author Johnpaul Chukwu
  * @Date 2026-12-14
  */
-export class Refusal extends Error {}
+export class OperationRejectedError extends Error {}

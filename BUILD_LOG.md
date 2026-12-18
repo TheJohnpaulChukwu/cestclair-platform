@@ -459,3 +459,7 @@ Updated the mandatory standard, portable starter and PR checklist to require mea
 ## Semantic naming · Shared contracts · 17 December 2026
 
 Local refactor/semantic-naming stacks on 0fbf2f4. Renamed internal types, helpers and validation schemas with their importers. Preserved serialized names, discriminators and the existing receipt and snapshot shapes. All 157 Vitest cases, types and documentation checks passed. No migration.
+
+## Semantic naming · Backend
+
+Renamed operations including confirmOrCancelOperation and removeUnregisteredStagedFiles. Owner revisions now have descriptive names internally. Retained l and r in PostgreSQL and serialized snapshots. Type checking caught the route's literal Pick key during the move. Backend verification passed 109 cases with existing thresholds and integration checks passed.

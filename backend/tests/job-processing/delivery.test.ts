@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { test, expect } from "vitest";
 import { isolated, principal, other } from "../support/manual-fixture.js";
-import { Ledger } from "../../src/ledger/ledger.service.js";
+import { LedgerService } from "../../src/ledger/ledger.service.js";
 import { manualTransactionCommandSchema } from "../../../shared/contracts/manual-transactions.js";
 import { result } from "../extraction/frames.js";
 import { migrate } from "../../src/infrastructure/database/schema.migrations.js";
@@ -97,8 +97,8 @@ test(
           ])
         ).rows[0].ok;
       expect(await renew()).toBe(true);
-      const ledger = new Ledger(web, principal);
-      await ledger.write(
+      const ledger = new LedgerService(web, principal);
+      await ledger.submitTransactionCommand(
         manualTransactionCommandSchema.parse({
           action: "add",
           key: randomUUID(),
@@ -109,7 +109,7 @@ test(
           currency: "CAD",
         }),
       );
-      expect((await ledger.read()).total).toBe(100);
+      expect((await ledger.getLedgerSnapshot()).total).toBe(100);
       await admin.query("update ledger.import_jobs set lease_until=0");
       expect(await renew()).toBe(false);
       expect(

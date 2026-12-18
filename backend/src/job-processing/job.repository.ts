@@ -1,19 +1,19 @@
 import type pg from "pg";
 import { z } from "zod";
-const identifier = z.uuid().transform((id) => id.replaceAll("-", ""));
-const delivery = z.object({
+const deliveryIdSchema = z.uuid().transform((id) => id.replaceAll("-", ""));
+const pendingReplySchema = z.object({
   job: z.uuid(),
-  source: identifier,
-  attempt: identifier,
+  source: deliveryIdSchema,
+  attempt: deliveryIdSchema,
   reply: z.instanceof(Buffer),
 });
 
 /** Cancel unpublished work under the same row lock as completion and publication.
  * The authenticated database role supplies owner scope through RLS. */
-export async function cancelDelivery(pool: pg.Pool, job: string) {
+export async function cancelDelivery(pool: pg.Pool, jobId: string) {
   const result = await pool.query(
     "update ledger.import_jobs set status='cancelled' where job=$1 and status in ('queued','leased','ready')",
-    [job],
+    [jobId],
   );
   return result.rowCount === 1;
 }
@@ -24,13 +24,13 @@ export async function nextReply(db: pg.PoolClient) {
     await db.query(`select job,slot as source,attempt,reply from ledger.import_jobs
  where status='ready' order by received,job limit 1 for update skip locked`);
   if (!rows.length) return null;
-  return delivery.parse(rows[0]);
+  return pendingReplySchema.parse(rows[0]);
 }
 
 /** Check expiry at the durable transition after the consumer validates the reply. */
 export async function settleReply(
   db: pg.PoolClient,
-  job: string,
+  jobId: string,
   status: "published" | "quarantined",
 ) {
   const saved = await db.query(
@@ -38,7 +38,7 @@ export async function settleReply(
  when b.expires<=floor(extract(epoch from clock_timestamp())*1000) then 'failed' else $2 end
  from ledger.import_batches b where j.job=$1 and j.owner=b.owner and j.batch=b.id
  returning j.job,j.status`,
-    [job, status],
+    [jobId, status],
   );
   return z
     .object({
