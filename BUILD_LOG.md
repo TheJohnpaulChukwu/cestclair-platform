@@ -479,3 +479,7 @@ Renamed ledger fixtures, approval and safety suites, extraction cases and the br
 ## Semantic naming · Prototypes and tooling
 
 Moved the synthetic front end into ui-prototypes, clarified scenario types and component names and renamed the documentation verifier with its negative tests. The 31 frontend cases and 23 repository checks passed. Local Chrome rendered the overview, review centre and repayment entries without page errors. The study remains separate from the application build.
+
+## Semantic naming · Regression review
+
+Line wrapping exposed a small drop in backend line coverage. Characterized the existing rejection paths for invalid operation keys, missing reasons, repeated posting and implicit category reassignment. Verified the original receipt and complete ledger snapshot survive, with no new receipts. All 110 backend cases passed at 98.76% lines and 95.43% branches without threshold changes.

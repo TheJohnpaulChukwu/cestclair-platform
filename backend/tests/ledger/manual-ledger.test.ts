@@ -361,3 +361,30 @@ test("DIN-1 operation identity permits equal purchases and rejects an empty corr
     });
   });
 }, 30000);
+
+test("invalid recovery keys and rejected corrections leave the ledger and receipts unchanged", async () => {
+  await withIsolatedLedger(async (_, connect) => {
+    const ledger = new LedgerService(connect(), ownerId);
+    const original = await ledger.submitTransactionCommand(purchase());
+    const before = await ledger.getLedgerSnapshot();
+    await expect(
+      ledger.confirmOrCancelOperation("invalid-key"),
+    ).rejects.toThrow(/^invalid$/);
+
+    // An amount edit needs a reason. A settled purchase cannot post again,
+    // and an amount-only correction cannot silently reassign a category.
+    for (const fields of [
+      { reason: undefined },
+      { posted: "2026-12-31" },
+      { categoryId: null },
+    ]) {
+      const rejectedEdit = { ...correction(original.id), ...fields };
+      await expect(
+        ledger.submitTransactionCommand(rejectedEdit),
+      ).rejects.toThrow(/^invalid$/);
+      expect(await ledger.getOperationReceipt(rejectedEdit.key)).toBeNull();
+    }
+    expect(await ledger.getLedgerSnapshot()).toEqual(before);
+    expect(await ledger.getOperationReceipt(original.key)).toEqual(original);
+  });
+}, 30000);
