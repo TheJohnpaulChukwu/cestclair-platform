@@ -19,7 +19,7 @@
 3. A transient I/O error requests a retry after one second, then four seconds. A crashed worker loses the job at lease expiry. Both paths share three attempts total. Invalid frames yield a fixed terminal error. A lost finish acknowledgement must be resolved through durable state.
 4. A successful finish stores the bounded reply and marks it ready in one transaction. The [owner consumer](../backend/src/job-processing/result-consumer.service.ts) locks a ready row, checks the bound frame and expiry, and marks it published, quarantined or failed. Publication means a durable validated message, including a possible error. It creates no financial entry. Cancellation wins until publication commits. Terminal rows cannot be requeued by the application.
 
-Run `./node_modules/.bin/vitest run backend/tests/job-processing/delivery.test.ts integration/contracts/delivery.test.ts` to reproduce the [lease and race checks](../backend/tests/job-processing/delivery.test.ts) and [offline restart](../integration/contracts/delivery.test.ts). The latter closes the API and its database pool before launching the [test worker](../intelligence/tests/messaging/delivery_peer.py). The test invokes consumption explicitly after restart. The synthetic decoder sends SIGTERM to its own test process during work. No persistent service, decoder sandbox, user cancellation route or automatic file deletion is enabled.
+Run `./node_modules/.bin/vitest run backend/tests/job-processing/delivery.test.ts integration/contracts/delivery.test.ts` to reproduce the [lease and race checks](../backend/tests/job-processing/delivery.test.ts) and [offline restart](../integration/contracts/delivery.test.ts). The latter closes the API and its database pool before launching the [test worker](../intelligence/tests/messaging/delivery_peer.py). The test invokes consumption explicitly after restart. The synthetic decoder sends SIGTERM to its own test process during work. No persistent service, user cancellation route or automatic file deletion is enabled. The isolated path is opt-in for synthetic checks.
 
 For rollback, stop polling and retain a schema-compatible reader. Older builds reject newer schema histories. Restore a pre-upgrade disposable snapshot for a full rehearsal reset. Do not discard accepted replies on a live system.
 
@@ -39,7 +39,7 @@ The [consumer](../backend/src/job-processing/result-consumer.service.ts) depends
 
 - The [supervisor](../intelligence/src/intelligence/messaging/worker.py) reuses one connection and polls again immediately after accepted work. An idle poll waits one second. Connection errors close the failed session and back off exponentially from one to 30 seconds. A new session starts with a fresh claim. A lost finish acknowledgement never triggers a blind resend.
 - SIGINT or SIGTERM stops new polling and interrupts idle waits. The current cycle gets 15 seconds to drain. Then the supervisor requests cooperative cancellation and closes the connection. A subsequent worker can reclaim an unfinished job after lease expiry. These process settings are separate from the database retry policy.
-- Unexpected programming errors propagate. A deployment supervisor must restart a dead process. A decoder that blocks the event loop requires process isolation and forced termination in V2.1.5. Keep this disabled outside disposable tests.
+- Unexpected programming errors propagate. A deployment supervisor must restart a dead process. Keep the isolated decoder disabled outside disposable tests.
 
 See the [lifecycle tests](../intelligence/tests/messaging/test_worker.py) for reconnect, idle shutdown, graceful drain and cancellation. Run `sh intelligence/verify.sh` and the offline delivery test above. To disable polling stop the foreground worker and leave durable jobs intact.
 
@@ -63,7 +63,7 @@ node --input-type=module -e "import {wireSchema} from './backend/src/extraction/
 npm run verify
 ```
 
-The [shared suite](../integration/contracts/extraction.test.ts) invokes a [Python peer](../intelligence/tests/messaging/extraction_peer.py). The codec uses the Python standard library. The PostgreSQL adapter uses Psycopg. Decoder containment, cleanup and independent coordinate comparisons remain pending.
+The [shared suite](../integration/contracts/extraction.test.ts) invokes a [Python peer](../intelligence/tests/messaging/extraction_peer.py). The codec uses the Python standard library. The PostgreSQL adapter uses Psycopg. Production containment, retention cleanup and independent coordinate comparisons remain pending.
 
 ## Worker organization
 
@@ -72,3 +72,24 @@ The messaging package owns claim metadata, the queue interface and canonical JSO
 The extraction domain owns Region. The OCR and PDF ports return this same evidence type. The source store requires a Claim. Each class lives in its own module. Tests mirror these boundaries under intelligence/tests. Run `sh intelligence/verify.sh` for worker checks and `npm run test:integration` for cross-runtime compatibility.
 
 See the [synthetic answer key](synthetic-fixtures.md) for offline evaluation and its limitations.
+
+## V2.1.5 · Offline containment rehearsal
+
+The [source adapter](../intelligence/src/intelligence/extraction/infrastructure/local_source_store.py) opens a direct child of a configured private owner directory. Only the restricted manager sees the key, source handle and database connection. The [isolated decoder](../intelligence/src/intelligence/extraction/application/isolated_decoder.py) closes the file before sending a bounded snapshot on stdin. The [Podman adapter](../intelligence/src/intelligence/extraction/infrastructure/podman_decoder.py) receives no job-supplied command, arguments or mounts. Only a canonical reply body crosses stdout. The manager attaches identity, validates the complete frame and discards late results. No document contents in logs or command arguments.
+
+The synthetic probe uses local BusyBox 1.37.0, GPLv2, docker.io/library/busybox, Linux arm64, image ID ad4f11f7c85f87c0a6d6c0fe492ad53f9cdcff6e8c88b881360c70eff701c67b, manifest digest sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec. Tested with rootless Podman 6.2.1 and cgroup v2. No image, model, decoder library or binary ships here. No model hashes apply. Review licensing, corresponding source obligations and provenance before any distribution. Never pull an image at runtime.
+
+Run only on a trusted, isolated rootless test engine with that image already present. From the project root with the usual PostgreSQL and Node paths configured, run
+
+```sh
+podman info --format '{{.Host.Security.Rootless}}'
+(cd intelligence && uv run --locked --no-build pytest -q tests/extraction/podman_rehearsal.py)
+CC_TEST_PODMAN=1 ./node_modules/.bin/vitest run integration/contracts/delivery.test.ts
+```
+
+Confirm rootless mode before the tests. The [probe](../intelligence/tests/extraction/podman_rehearsal.py) checks Linux interfaces and routes, a planted credential, runtime secrets, sibling access, read-only storage, capabilities and cgroups. The offline delivery test uses a synthetic five-byte PDF prefix. It proves transport only. The database permission tests separately deny manager reads of ledger and job tables.
+
+- Trial ceilings per serial worker are one active container, 12 MiB input, 1 MiB reply including envelope, one CPU, eight tasks, 128 MiB total memory, no swap and eight seconds including launch. Process overhead consumes part of both time and memory. A named removal gets three seconds. Unconfirmed removal stops polling. The runtime timeout and automatic removal backstop client loss. Investigate any remaining cc-decode- containers before restarting.
+- The [raster budget](../intelligence/src/intelligence/extraction/domain/decode_budget.py) allows 500 pages, 16 million cumulative pixels and 64 million bytes per padded RGBA render. Unit tests cover arithmetic only. Wire it inside the future decoder before allocation and verify native memory behavior with representative files.
+- These are provisional synthetic limits. Require independent security review before real documents. A manager controlling a shared engine could access unrelated workloads. Use a dedicated restricted launcher and read-only owner storage before deployment. Recheck engine defaults, credential mounts, aggregate resource budgets, crash cleanup and target platform controls. Only this local engine was exercised.
+- Roll back by omitting the opt-in test setting and removing the adapter wiring. No migration or persistent worker was added.

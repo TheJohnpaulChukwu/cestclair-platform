@@ -441,3 +441,7 @@ Review exposed two regressions in the failure path. A simulated removal error fi
 ## V2.1.5 · Upload configuration
 
 The restricted configuration test first accepted a disabled PNG. The cross-runtime check initially lacked maxFileBytes. Backend appConfig.upload now owns format selection and intake limits. Signature validation and one-file multipart semantics stay in the parser. No change to approved values, PostgreSQL schema or retention. Nine intake cases, TypeScript checks, the cross-runtime contract and isolated delivery passed.
+
+## V2.1.5 · Local handoff · 17 December 2026
+
+Reviewed the changes from 04ff883 through the candidate tree 76604f0789b3c1330339bed0ffeb6b1a6be75f88 before this evidence entry. Local npm run verify passed 157 Vitest cases, 55 Python tests at 98% coverage, 40 Chrome journeys, lint, formatting, types, documentation and builds. The three additional rootless trials and opt-in API delivery run are separate from that gate. See [containment rehearsal](docs/extraction.md) for exact commands, image, constraints and rollback. No private data, installs, hosted CI, production migration or publication. Independent security review, native allocation enforcement, dedicated launcher permissions and deployment controls remain open. The next planned slice evaluates screenshot OCR. Preserve the actual write probe and test failed teardown on lease loss whenever changing the runtime.
