@@ -4,11 +4,11 @@ import {
   isPair,
   type ScenarioTransaction,
   type DecemberLedgerScenario,
-} from "./december";
-import { formatScenarioCurrency } from "./Analytics";
-import { Evidence } from "./Evidence";
-import { PaymentReview } from "./PaymentReview";
-import { Icon } from "./Icons";
+} from "./december.js";
+import { formatScenarioCurrency } from "./Analytics.js";
+import { Evidence } from "./Evidence.js";
+import { PaymentReview } from "./PaymentReview.js";
+import { Icon } from "./Icons.js";
 
 export function describe(transaction: ScenarioTransaction) {
   return [

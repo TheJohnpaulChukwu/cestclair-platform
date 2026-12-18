@@ -501,3 +501,7 @@ The first category assertion matched the same merchant in two lists. Scoping it 
 ## Frontend unit coverage · Workspace
 
 Separated mounting from the existing component so tests can own its lifetime. Verified the moved logic against the original. An initial one-shot offline stub allowed the automatic sign-out retry through, so the test now holds the outage until reconnect. Native browser locks and modal behavior remain covered separately by journeys. All 61 frontend tests, 196 repository Vitest tests, 55 Python tests and 40 Chrome journeys passed.
+
+## Frontend unit coverage · Synthetic prototype
+
+Separated the prototype mount and verified unchanged component bodies. Initial assertions exposed two incorrect assumptions about the fixture. Undo keeps the reason in history and the sample batch holds five of forty rows. Tests now verify those decisions and the separate approval receipt. Both browser entries built from a clean frontend install. All 68 frontend tests, 203 repository Vitest tests, 55 Python tests and 40 Chrome journeys passed.

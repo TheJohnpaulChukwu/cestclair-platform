@@ -6,7 +6,7 @@ import {
   summarizeGroceries,
   type summarizeLedger,
 } from "./ledger.js";
-import { Icon } from "./Icons";
+import { Icon } from "./Icons.js";
 export type FinancialSummary = ReturnType<typeof summarizeLedger>;
 export const formatScenarioCurrency = (cents: number) =>
   (cents < 0 ? "−" : "") +

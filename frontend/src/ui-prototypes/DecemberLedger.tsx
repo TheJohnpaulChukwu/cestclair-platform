@@ -1,6 +1,6 @@
-import { reviewCount, reopenDebit } from "./transaction-review";
-import { CorrectionReason } from "./CorrectionReason";
-import { Investigation, describe } from "./Investigation";
+import { reviewCount, reopenDebit } from "./transaction-review.js";
+import { CorrectionReason } from "./CorrectionReason.js";
+import { Investigation, describe } from "./Investigation.js";
 import { useState } from "react";
 import {
   categories,
@@ -15,10 +15,10 @@ import {
   previewAmount,
   type DecemberLedgerScenario,
   type ScenarioTransaction,
-} from "./december";
-import { Evidence } from "./Evidence";
-import { formatScenarioCurrency, formatSignedCurrency } from "./Analytics";
-import { Icon } from "./Icons";
+} from "./december.js";
+import { Evidence } from "./Evidence.js";
+import { formatScenarioCurrency, formatSignedCurrency } from "./Analytics.js";
+import { Icon } from "./Icons.js";
 function Editor({
   row,
   inspect,

@@ -1,4 +1,4 @@
-import { debit, cardReference } from "./december";
+import { debit, cardReference } from "./december.js";
 // Fixed synthetic source crops are separate from editable fields.
 const crops = [
   ["Chequing", "Apr 15", "Pine Market", "95.00"],

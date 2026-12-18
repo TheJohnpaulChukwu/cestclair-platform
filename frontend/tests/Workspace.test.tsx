@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { installDialogMethods } from "./support/dialog.js";
 import {
   act,
   cleanup,
@@ -12,6 +13,7 @@ import { Workspace } from "../src/Workspace.js";
 import { purchase, snapshot } from "./support/workspace.fixtures.js";
 
 // These tests cover one tab's decisions. Chrome journeys exercise real locks.
+beforeEach(installDialogMethods);
 beforeEach(() => {
   vi.stubGlobal(
     "navigator",
@@ -23,29 +25,12 @@ beforeEach(() => {
       },
     }),
   );
-  // jsdom omits the native dialog methods. Focus and modality stay in Chrome.
   vi.stubGlobal("fetch", vi.fn());
-  Object.defineProperties(HTMLDialogElement.prototype, {
-    showModal: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = true;
-      },
-    },
-    close: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = false;
-      },
-    },
-  });
 });
 afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
-  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
-  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
 });
 function input(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });

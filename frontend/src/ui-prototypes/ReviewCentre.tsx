@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatScenarioCurrency, type FinancialSummary } from "./Analytics";
+import { formatScenarioCurrency, type FinancialSummary } from "./Analytics.js";
 import {
   debitClassifications,
   classifyDebit,
@@ -8,17 +8,17 @@ import {
   reopenDebit,
   reviewCount,
   type DebitClassification,
-} from "./transaction-review";
+} from "./transaction-review.js";
 import {
   pairStatus,
   calculateScenarioTotalCents,
   debit,
   type DecemberLedgerScenario,
-} from "./december";
-import { Evidence } from "./Evidence";
-import { matchEvidence } from "./ledger";
-import { Icon } from "./Icons";
-import { Investigation } from "./Investigation";
+} from "./december.js";
+import { Evidence } from "./Evidence.js";
+import { matchEvidence } from "./ledger.js";
+import { Icon } from "./Icons.js";
+import { Investigation } from "./Investigation.js";
 
 type Props = {
   state: DecemberLedgerScenario;

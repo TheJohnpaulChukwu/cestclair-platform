@@ -8,10 +8,10 @@ import {
   suggestions,
   calculateScenarioTotalCents,
   type DecemberLedgerScenario,
-} from "./december";
-import { Evidence } from "./Evidence";
-import { CorrectionReason } from "./CorrectionReason";
-import { formatScenarioCurrency } from "./Analytics";
+} from "./december.js";
+import { Evidence } from "./Evidence.js";
+import { CorrectionReason } from "./CorrectionReason.js";
+import { formatScenarioCurrency } from "./Analytics.js";
 
 const reasons = {
   detach: [

@@ -1,11 +1,11 @@
-import { Evidence } from "./Evidence";
+import { Evidence } from "./Evidence.js";
 import { useState } from "react";
 import {
   formatScenarioCurrency,
   formatSignedCurrency,
   type FinancialSummary,
-} from "./Analytics";
-import { Icon } from "./Icons";
+} from "./Analytics.js";
+import { Icon } from "./Icons.js";
 import {
   matchEvidence,
   candidates,
