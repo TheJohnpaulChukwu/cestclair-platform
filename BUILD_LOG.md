@@ -535,3 +535,9 @@ Added isolated measurement checks after the delivery and validation fixes. A cha
 ## V2.1.6 · Dependency assessment
 
 V2.1.5 accepted on 9410feb after independent retesting. Recorded the measurement and native input requirements in the [benchmark protocol](docs/synthetic-fixtures.md). Proposed publisher-supplied native and ONNX graphs with separate offline CPU environments. Package metadata and model repository identifiers are preliminary. No downloads of packages or models, dependency changes, execution, provisioning or runtime selection. Keep intake-backed OCR disabled.
+
+## V2.1.6 · Synthetic input receipt rehearsal
+
+A ten-byte buffered pipe write can succeed without consumption. A new test first failed to import the missing test-only receipt boundary. The three frozen rasters now pass a bounded EOF, length and SHA-256 check. A 32-byte per-attempt challenge, four-byte big-endian length and digest prefix bind a bounded reply to the expected input. Truncation, substitution, extra bytes, stale challenge, absent receipt and excessive output were refused. Production transport remains untouched. The future trusted launcher must generate a fresh challenge, check process exit, enforce deadlines, validate the body and confirm removal. This in-memory rehearsal cannot certify native consumption or containment.
+
+Local verification using existing dependencies passed 65 Python tests, 206 Vitest tests and 40 browser journeys. No third-party OCR execution.
