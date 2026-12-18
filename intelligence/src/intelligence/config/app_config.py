@@ -12,6 +12,9 @@ class AppConfig:
     """
 
     source_bytes: int = 12 * 1024 * 1024
+    decode_pages: int = 500
+    decode_pixels: int = 16_000_000
+    render_bytes: int = 64_000_000
     connect_seconds: int = 5
     statement_ms: int = 5000
     poll_seconds: float = 1

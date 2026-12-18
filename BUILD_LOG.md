@@ -409,3 +409,7 @@ JP requested a reusable process across projects. The starter separates transfera
 ## V2.1.5 · Private source access · 17 December 2026
 
 Local feature/v2-1-5-decoder-containment stacks on 04ff883. The source test first failed to import the adapter. The POSIX store revalidates the job and opens only a regular, single-link file under the configured private owner directory. A second publication link left after interruption must be reconciled before reading. Verified exact 12 MiB and one extra byte, aliasing, permissions, identity, special files and cleanup. Locked Python verification passed 43 tests. Trusted parent directories and a read-only staging mount remain deployment requirements. No live worker.
+
+## V2.1.5 · Raster allocation policy
+
+The new budget import failed before implementation. Locked Python verification passed 45 tests after adding page, cumulative pixel and padded RGBA byte checks. These provisional limits are synthetic guardrails. A future decoder must call reserve before native allocation. No parser is enabled.
