@@ -1,0 +1,21 @@
+"""Non-secret worker settings. The queue supplies job-specific lease timing."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class AppConfig:
+    """Keep worker runtime and dedicated database limits in one place.
+
+    @author Johnpaul Chukwu
+    @Date 2026-12-17
+    """
+
+    connect_seconds: int = 5
+    statement_ms: int = 5000
+    poll_seconds: float = 1
+    max_backoff_seconds: float = 30
+    shutdown_grace_seconds: float = 15
+
+
+APP_CONFIG = AppConfig()

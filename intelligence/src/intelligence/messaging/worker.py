@@ -6,13 +6,17 @@ import signal
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager, suppress
 
+from intelligence.config.app_config import APP_CONFIG
 from intelligence.messaging.manager import Manager
 
 type OpenManager = Callable[[], AbstractAsyncContextManager[Manager]]
 
 
 async def serve(
-    open_manager: OpenManager, stop: asyncio.Event, *, idle: float = 1
+    open_manager: OpenManager,
+    stop: asyncio.Event,
+    *,
+    idle: float = APP_CONFIG.poll_seconds,
 ) -> None:
     """Reuse a healthy connection. Back off on transport failure without replaying finish."""
     if idle <= 0:
@@ -29,7 +33,7 @@ async def serve(
         except ConnectionError:
             logging.warning("Worker connection unavailable. Retrying.")
             await _pause(stop, delay)
-            delay = min(delay * 2, 30)
+            delay = min(delay * 2, APP_CONFIG.max_backoff_seconds)
 
 
 async def _pause(stop: asyncio.Event, seconds: float) -> None:
@@ -38,7 +42,9 @@ async def _pause(stop: asyncio.Event, seconds: float) -> None:
         await asyncio.wait_for(stop.wait(), seconds)
 
 
-async def supervise(open_manager: OpenManager, *, grace: float = 15) -> None:
+async def supervise(
+    open_manager: OpenManager, *, grace: float = APP_CONFIG.shutdown_grace_seconds
+) -> None:
     """Own POSIX termination signals and drain the current cycle before cancellation."""
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
