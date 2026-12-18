@@ -69,6 +69,17 @@ printf '%s' '{"type":"error","code":"no_rows"}'"""),
                 parse_frame(await decode(JOB), IDS, "reply")["code"], "no_rows"
             )
 
+    async def test_memory(self) -> None:
+        """The cgroup charges process overhead as well as the requested allocation."""
+        for size, expected in (
+            (64_000_000, b"ok"),
+            (134_217_728, b"137"),
+            (134_217_729, b"137"),
+        ):
+            script = f'dd if=/dev/zero of=/dev/null bs={size} count=1 && printf ok || printf "%s" "$?"'
+            self.assertEqual(await probe(script)(b""), expected)
+        self.assertEqual(await probe("cat")(b"next"), b"next")
+
     async def test_recovery(self) -> None:
         """Verify actual timeout, overflow, cleanup and subsequent work."""
 
@@ -87,8 +98,10 @@ printf '%s' '{"type":"error","code":"no_rows"}'"""),
             )
 
         before = await containers()
-        with self.assertRaises(TimeoutError):
-            await probe("sleep 30")(b"")
+        # Wall time includes launch. A full eight seconds of sleep is already late.
+        for seconds in (8, 9):
+            with self.assertRaises(TimeoutError):
+                await probe(f"sleep {seconds}")(b"")
         with self.assertRaises(ValueError):
             await probe("head -c 1048577 /dev/zero")(b"")
         self.assertEqual(await probe("cat")(b"x" * 1048576), b"x" * 1048576)

@@ -429,3 +429,7 @@ A synthetic probe observed the runtime's automatic RHSM directory under /run/sec
 ## V2.1.5 · API-to-container rehearsal
 
 The opt-in delivery assertion first found dummy instead of isolated. With CC_TEST_PODMAN=1 the Python peer now opens the actual synthetic owner directory after the API stops. The BusyBox fixture checks the five staged bytes before returning invented evidence. The manager drains on SIGTERM, the application consumes exactly once and the ledger remains unchanged. The isolated delivery run and the ordinary database and delivery suites passed on disposable PostgreSQL 17. The ordinary path keeps its in-process dummy and requires no Podman.
+
+## V2.1.5 · Resource boundary measurements
+
+All three explicit Linux trials passed. A 64,000,000-byte allocation succeeded. Separate allocations of 134,217,728 and 134,217,729 bytes both exited 137 because the 128 MiB cgroup includes the process itself. Sleeping for eight and nine seconds both exceeded the inclusive launch-to-reply deadline. The next synthetic request succeeded and no additional named containers remained.
