@@ -2,12 +2,12 @@ import { useEffect } from "react";
 import {
   findAllowanceId,
   resolveMonthlyPlan,
-} from "../../shared/contracts/financial-planning";
+} from "../../shared/contracts/financial-planning.js";
 import {
   transactionKinds,
   type LedgerSnapshot,
-} from "../../shared/contracts/manual-transactions";
-import { parseCadToCents, formatCadFromCents } from "./currency";
+} from "../../shared/contracts/manual-transactions.js";
+import { parseCadToCents, formatCadFromCents } from "./currency.js";
 type TransactionLink =
   | { type: "selected"; id: string; rev: number }
   | { type: "independent" }
