@@ -7,7 +7,7 @@ from intelligence.messaging.frame_codec import encode_frame
 
 
 class PostgresQueue:
-    """Lease and settle jobs through three restricted database functions.
+    """Lease and settle jobs through restricted database functions.
 
     Each operation commits independently before returning control to the manager.
     The caller owns the dedicated connection and handles any connection failure.
@@ -24,11 +24,13 @@ class PostgresQueue:
 
     async def claim(self) -> Claim | None:
         """Bind a fresh v1 frame to the identifiers returned by PostgreSQL."""
-        cursor = await self._db.execute("select * from delivery.claim()")
+        cursor = await self._db.execute(
+            "select c.*,delivery.heartbeat_ms() from delivery.claim() c"
+        )
         row = await cursor.fetchone()
         if row is None:
             return None
-        job, source, attempt, key, kind, deadline = row
+        job, source, attempt, key, kind, deadline, heartbeat = row
         identity = {
             name: str(value).replace("-", "")
             for name, value in zip(
@@ -37,6 +39,8 @@ class PostgresQueue:
         }
         if type(deadline) is not int:
             raise ValueError("invalid deadline")
+        if type(heartbeat) is not int or heartbeat <= 0:
+            raise ValueError("invalid heartbeat")
         frame = encode_frame(
             {
                 "version": 1,
@@ -48,7 +52,7 @@ class PostgresQueue:
             identity,
             "job",
         )
-        return Claim(identity, frame, deadline)
+        return Claim(identity, frame, deadline, heartbeat)
 
     async def renew(self, claim: Claim) -> bool:
         """Extend a current attempt without moving its absolute deadline."""

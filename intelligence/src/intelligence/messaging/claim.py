@@ -14,3 +14,4 @@ class Claim(NamedTuple):
     identity: Mapping[str, str]
     frame: bytes
     deadline_ms: int
+    heartbeat_ms: int

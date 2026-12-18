@@ -21,11 +21,10 @@ class Manager:
     @Date 2026-12-17
     """
 
-    def __init__(self, queue: Queue, decode: Decode, *, heartbeat: float = 10) -> None:
-        """Inject the queue, cooperative decoder and heartbeat interval in seconds."""
+    def __init__(self, queue: Queue, decode: Decode) -> None:
+        """Inject the queue and cooperative decoder."""
         self._queue = queue
         self._decode = decode
-        self._heartbeat = heartbeat
 
     async def run_once(self) -> bool:
         """Return whether the queue accepted a completion or a retry request."""
@@ -36,17 +35,16 @@ class Manager:
             parse_frame(claim.frame, claim.identity, "job")
         except ValueError:
             return await self._reject(claim)
+        heartbeat = claim.heartbeat_ms / 1000
         task = asyncio.create_task(self._decode(claim))
         try:
             while not task.done():
                 remaining = claim.deadline_ms / 1000 - time.time()
                 if remaining <= 0:
                     return False
-                done, _ = await asyncio.wait(
-                    [task], timeout=min(remaining, self._heartbeat)
-                )
+                done, _ = await asyncio.wait([task], timeout=min(remaining, heartbeat))
                 if not done and (
-                    remaining <= self._heartbeat or not await self._queue.renew(claim)
+                    remaining <= heartbeat or not await self._queue.renew(claim)
                 ):
                     return False
             try:

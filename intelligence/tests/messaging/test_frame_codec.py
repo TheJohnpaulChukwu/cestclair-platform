@@ -82,7 +82,7 @@ def test_claim_identity() -> None:
         IDS,
         "job",
     )
-    claim = Claim(IDS, raw, 100)
+    claim = Claim(IDS, raw, 100, 10)
     if parse_frame(claim.frame, claim.identity, "job")["job"] != IDS["job"]:
         raise AssertionError("claim changed job identity")
 

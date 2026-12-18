@@ -30,13 +30,16 @@ class PostgresQueueTests(unittest.IsolatedAsyncioTestCase):
         row = (job, source, attempt, "a" * 32, "png")
         self.cursor.fetchone.side_effect = [
             None,
-            (*row, None),
-            (*row, 123),
+            (*row, None, 5000),
+            (*row, 123, 0),
+            (*row, 123, 5000),
             (True,),
             (False,),
         ]
         self.assertIsNone(await self.queue.claim())
         with self.assertRaisesRegex(ValueError, "invalid deadline"):
+            await self.queue.claim()
+        with self.assertRaisesRegex(ValueError, "invalid heartbeat"):
             await self.queue.claim()
         claim = await self.queue.claim()
         if claim is None:
@@ -45,6 +48,7 @@ class PostgresQueueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(claim.identity, ids)
         self.assertEqual(parse_frame(claim.frame, ids, "job")["format"], "png")
         self.assertEqual(claim.deadline_ms, 123)
+        self.assertEqual(claim.heartbeat_ms, 5000)
         self.assertTrue(await self.queue.renew(claim))
         self.assertEqual(self.db.execute.await_args.args[1], (job.hex, attempt.hex))
         self.assertFalse(await self.queue.finish(claim, None))

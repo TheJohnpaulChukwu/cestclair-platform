@@ -12,7 +12,7 @@
 
 ## Durable delivery · V2.1.4
 
-[Migration 11](../backend/src/infrastructure/database/migrations/job-processing.migration.ts) extends each existing receipt in place. The worker role gets schema usage and execution of delivery.claim, delivery.renew and delivery.finish only. The functions use a fixed search path. Public execution is revoked. The migration creates no login. Provisioning is limited to disposable test databases.
+[Migration 11](../backend/src/infrastructure/database/migrations/job-processing.migration.ts) extends each existing receipt in place. The worker role gets schema usage and execution of delivery.claim, delivery.renew, delivery.finish and the v12 delivery.heartbeat_ms getter only. The functions use a fixed search path. Public execution is revoked. The migration creates no login. Provisioning is limited to disposable test databases.
 
 1. The [PostgreSQL adapter](../intelligence/src/intelligence/messaging/postgres_queue.py) uses a dedicated autocommit connection. A claim skips locked rows, binds the job and slot to a fresh attempt UUID, and returns a storage key without an owner. A poll discards at most ten expired, exhausted or unsupported jobs. A null poll can mean there is more work. Text remains staging-only under wire v1.
 2. The [manager](../intelligence/src/intelligence/messaging/manager.py) runs one cooperative decoder. Trial settings allow a 30-second lease with a heartbeat every 10 seconds and a 120-second maximum per attempt, capped by the original expiry. Database time governs acceptance. Renewal and completion recheck authority after locking. No database transaction stays open during decoding.
@@ -22,6 +22,12 @@
 Run `./node_modules/.bin/vitest run backend/tests/job-processing/delivery.test.ts integration/contracts/delivery.test.ts` to reproduce the [lease and race checks](../backend/tests/job-processing/delivery.test.ts) and [offline restart](../integration/contracts/delivery.test.ts). The latter closes the API and its database pool before launching the [test worker](../intelligence/tests/messaging/delivery_peer.py). The test invokes consumption explicitly after restart. No continuous service, decoder sandbox, user cancellation route or automatic file deletion is enabled.
 
 For rollback, stop polling and retain a schema-compatible reader. Older builds reject version 11. Restore a pre-upgrade disposable snapshot for a full rehearsal reset. Do not discard accepted replies on a live system.
+
+### Delivery policy
+
+[Migration 12](../backend/src/infrastructure/database/migrations/delivery-policy.migration.ts) preserves v11 functions and grants while moving settings to one administrator-controlled row in delivery.policy. Upgrade the database first and explicitly grant existing workers execution of delivery.heartbeat_ms before upgrading Python. Claim reads the heartbeat alongside the job. Database time still controls expiry and renewal. No worker receives policy table privileges.
+
+Drain workers before changing the singleton. Update the row in one transaction. All settings use milliseconds. Defaults are lease_ms 30000, heartbeat_ms 10000, attempt_ms 120000 and retry_ms [1000, 4000]. Each delay permits one more attempt. A heartbeat must fit at least twice per lease and the attempt budget must cover one lease. The database rejects invalid intervals. To roll back settings restore the previous values after draining. Keep a schema-compatible reader. Use disposable databases only.
 
 ### Result queue boundary
 

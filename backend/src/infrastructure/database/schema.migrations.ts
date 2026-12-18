@@ -1,3 +1,4 @@
+import { deliveryPolicyMigration } from "./migrations/delivery-policy.migration.js";
 import { deliveryMigration } from "./migrations/job-processing.migration.js";
 import { intakeMigration } from "./migrations/document-intake.migration.js";
 import { createHash } from "node:crypto";
@@ -104,6 +105,7 @@ UPDATE ledger.events e SET category_id=c.identity FROM candidates c
  WHERE c.owner=e.owner AND c.period=to_char(e.effective,'YYYY-MM') AND c.label=lower(e.category);`,
   intakeMigration,
   deliveryMigration,
+  deliveryPolicyMigration,
 ];
 const hashes = steps.map((sql) =>
   createHash("sha256").update(sql).digest("hex"),

@@ -309,3 +309,42 @@ test(
     }),
   15000,
 );
+
+test(
+  "a restricted policy controls deadlines, heartbeat and retry exhaustion",
+  () =>
+    isolated(async (admin, connect) => {
+      await admin.query(grant);
+      const worker = connect("manager");
+      await expect(
+        worker.query("update delivery.policy set lease_ms=1"),
+      ).rejects.toMatchObject({ code: "42501" });
+      await expect(
+        admin.query("update delivery.policy set heartbeat_ms=lease_ms"),
+      ).rejects.toMatchObject({ code: "23514" });
+      await expect(
+        admin.query("update delivery.policy set retry_ms=array[-1]"),
+      ).rejects.toMatchObject({ code: "23514" });
+      await admin.query(
+        "update delivery.policy set lease_ms=15000,heartbeat_ms=5000,attempt_ms=60000,retry_ms=array[7000]",
+      );
+      const job = await seed(admin);
+      const [first] = await claim(worker);
+      const timing = await admin.query(
+        "select deadline-lease_until as gap,delivery.heartbeat_ms() as heartbeat from ledger.import_jobs",
+      );
+      expect(timing.rows).toEqual([{ gap: "45000", heartbeat: 5000 }]);
+      await finish(worker, job, first.attempt, null);
+      const retry = await admin.query(
+        "select available_at between floor(extract(epoch from clock_timestamp())*1000)+5000 and floor(extract(epoch from clock_timestamp())*1000)+7000 as delayed from ledger.import_jobs",
+      );
+      expect(retry.rows[0].delayed).toBe(true);
+      await admin.query("update ledger.import_jobs set available_at=0");
+      const [last] = await claim(worker);
+      await finish(worker, job, last.attempt, null);
+      expect(
+        (await admin.query("select status from ledger.import_jobs")).rows,
+      ).toEqual([{ status: "failed" }]);
+    }),
+  15000,
+);

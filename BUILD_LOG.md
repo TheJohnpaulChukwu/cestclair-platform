@@ -367,3 +367,7 @@ Full local npm run verify passed 149 Vitest checks, 28 Python tests and 40 Chrom
 ## Result queue boundary · 17 December 2026
 
 Local feature/delivery-hardening from 96d1c53. Tree before this entry 72122cf6b18b288730ddfe17d6f003b6a23e7afc. The [independent consumer test](backend/tests/job-processing/result-consumer.test.ts) failed on pool.connect. ResultQueue now supplies trusted metadata to consumeNext. The PostgreSQL adapter owns atomic settlement, locks and rollback. Provider-independent tests cover valid and mismatched attempts. PostgreSQL races and offline restart still pass. Intake remains PostgreSQL-backed. Local npm run verify passed 150 Vitest, 28 Python and 40 browser cases. Revert this change with its callers to roll back. No publication.
+
+## Shared delivery timing · 17 December 2026
+
+Local tree 8b092e8294423f81e92ffa05444a762b4601e0b4 before this entry, following 8825147. The delivery test first found no policy relation and the Python adapter test found no heartbeat on Claim. Migration 12 now controls lease and attempt lengths, heartbeat and retry delays in one restricted record. One initial attempt plus the number of delays determines exhaustion. A custom schedule and rejected worker writes passed. The [policy notes](docs/extraction.md) cover default values, upgrade order, the new getter grant and rollback. No v11 edits. Disposable databases only. Local npm run verify passed 151 Vitest, 28 Python and 40 Chrome cases. Independent permission review and deployment remain open.

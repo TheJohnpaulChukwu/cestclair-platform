@@ -17,6 +17,7 @@ JOB = Claim(
         {**BASE, "type": "job", "format": "pdf", "storageKey": "f" * 32}, IDS, "job"
     ),
     4102444800000,
+    5,
 )
 REPLY = encode_frame({**BASE, "type": "error", "code": "encrypted"}, IDS, "reply")
 
@@ -34,7 +35,7 @@ class ManagerTests(unittest.IsolatedAsyncioTestCase):
         self.queue.claim.return_value = JOB
         self.queue.finish.return_value = True
         self.decode = AsyncMock(return_value=REPLY)
-        self.manager = Manager(self.queue, self.decode, heartbeat=0.005)
+        self.manager = Manager(self.queue, self.decode)
 
     async def test_idle_and_complete(self) -> None:
         """An idle poll does no work. A valid terminal error is durable."""

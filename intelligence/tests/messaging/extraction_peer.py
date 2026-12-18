@@ -39,7 +39,7 @@ def main() -> None:
         dict(base, type="result", pages=1, engine="fixture-1", rows=[row], gaps=[]),
         dict(base, type="error", code="unreadable"),
     ]
-    old_job = Claim(ids, cases["ok"][0].encode(), 100)
+    old_job = Claim(ids, cases["ok"][0].encode(), 100, 10)
     try:
         parse_frame(old_job.frame, ids, "reply")
     except ValueError:
