@@ -401,3 +401,7 @@ The initial worker lifecycle test could not import the infrastructure package. [
 The browser config test first lacked a module and then caught the request timeout still embedded in the API client. [app.config.ts](frontend/src/config/app.config.ts) now holds only the same-origin API prefix, request timeout and session poll interval. The exact-key test rejects additional settings until explicitly reviewed. No runtime secret or host override. Rebuild the bundled client after changing or reverting settings.
 
 Combined local npm run verify on tree 93be8a80adf53812c86123040196074404e4a8c7 before these log entries passed 156 Vitest checks, 34 Python cases and 40 Chrome journeys. Frontend coverage passed all 23 tests. No publication, hosted CI, migration, private data or deployment. Independent review remains pending.
+
+## Portable engineering practice 1.0 · 17 December 2026
+
+JP requested a reusable process across projects. The starter separates transferable rules from the project's own tools, permissions and resource settings. A project record captures setup and verification. A learning procedure covers corrections, counterexamples and versioned adoption. The live standard and contributor entry point require independent judgment and handoff review. Documentation only on cc90053. Verified detached copy, internal links, formatting, repository documentation and diff whitespace. No runtime change or external publication.

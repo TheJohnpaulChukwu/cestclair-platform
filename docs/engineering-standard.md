@@ -4,6 +4,14 @@ Applies to contributors and coding agents on every change. Use this live amendme
 
 A change is ready only when its applicable checks have evidence. Mark missing checks **blocked** or **unrun**. Explain why a check is inapplicable. Never silently waive a requirement. Record any authorized exception, scope, residual risk, owner and revisit point. No procedure here grants permission to publish, access real data or change infrastructure.
 
+## Carry lessons between projects
+
+Use the [portable engineering starter](engineering-starter/AGENTS.md) when establishing a new project. Copy its three files to the new repository root, preserving existing instructions and merging deliberately where names overlap. Fill the [project record](engineering-starter/PROJECT.md) from actual requirements and verified commands. The new project must run independently of this checkout.
+
+At handoff, apply the [learning procedure](engineering-starter/LEARNING.md) to repeated corrections and consequential review findings. Record the failure, rule, counterexample and evidence. Update the portable starter only when the lesson transfers. Version changes and review adoption in related projects explicitly. Existing project standards remain authoritative.
+
+Exercise independent judgment. If the proposed approach adds avoidable complexity or risk, explain the consequence, compare a concrete alternative and recommend the stronger option. Reconsider when new evidence arrives. Record material disagreements and the final decision without treating an owner preference as a technical fact.
+
 ## 1. Start with a contract
 
 - Read the applicable decision, roadmap slice and acceptance examples. Inspect current behavior, nearby conventions, dependency versions, branch ancestry and local edits. Preserve other work. Identify one reviewable result and what remains out of scope.

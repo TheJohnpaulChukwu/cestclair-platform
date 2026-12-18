@@ -56,3 +56,7 @@ With development dependencies installed, run `./node_modules/.bin/vite frontend 
 ### CI timing
 
 Run `npm run verify` locally for the complete suite. In CI, `npm run verify:integration` checks repository rules, types, docs and cross-runtime compatibility alongside the three independent application checks. Four parallel browser jobs split the full journey list. To reproduce one after building the frontend, run `JOURNEY_SHARD=1/4 JOURNEY_CONCURRENCY=2 npm run test:browser` with the appropriate shard number. Leave both variables unset to run all journeys sequentially. CI runs two journeys at once per group. Each uses a separate HTTPS server, browser context and disposable database. Parallel jobs trade extra runner setup for a shorter wait. All jobs must pass.
+
+## Starting another project
+
+The [engineering starter](docs/engineering-starter/AGENTS.md) contains the portable workflow, [project record](docs/engineering-starter/PROJECT.md) and [learning procedure](docs/engineering-starter/LEARNING.md). Copy the three files together into a new project. Keep existing repository instructions and reconcile any differences before adoption.
