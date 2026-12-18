@@ -1,0 +1,67 @@
+"""PostgreSQL implementation of the worker's queue port."""
+
+from psycopg import AsyncConnection
+
+from intelligence.messaging.claim import Claim
+from intelligence.messaging.frame_codec import encode_frame
+
+
+class PostgresQueue:
+    """Lease and settle jobs through three restricted database functions.
+
+    Each operation commits independently before returning control to the manager.
+    The caller owns the dedicated connection and handles any connection failure.
+
+    @author Johnpaul Chukwu
+    @Date 2026-12-17
+    """
+
+    def __init__(self, connection: AsyncConnection[tuple[object, ...]]) -> None:
+        """Reject transactional connections to avoid locking through decoding."""
+        if not connection.autocommit:
+            raise ValueError("autocommit required")
+        self._db = connection
+
+    async def claim(self) -> Claim | None:
+        """Bind a fresh v1 frame to the identifiers returned by PostgreSQL."""
+        cursor = await self._db.execute("select * from delivery.claim()")
+        row = await cursor.fetchone()
+        if row is None:
+            return None
+        job, source, attempt, key, kind, deadline = row
+        identity = {
+            name: str(value).replace("-", "")
+            for name, value in zip(
+                ("job", "source", "attempt"), (job, source, attempt), strict=True
+            )
+        }
+        if type(deadline) is not int:
+            raise ValueError("invalid deadline")
+        frame = encode_frame(
+            {
+                "version": 1,
+                **identity,
+                "type": "job",
+                "storageKey": key,
+                "format": kind,
+            },
+            identity,
+            "job",
+        )
+        return Claim(identity, frame, deadline)
+
+    async def renew(self, claim: Claim) -> bool:
+        """Extend a current attempt without moving its absolute deadline."""
+        cursor = await self._db.execute(
+            "select delivery.renew(%s,%s)",
+            (claim.identity["job"], claim.identity["attempt"]),
+        )
+        return await cursor.fetchone() == (True,)
+
+    async def finish(self, claim: Claim, reply: bytes | None) -> bool:
+        """Accept bytes or schedule a retry only while the lease is current."""
+        cursor = await self._db.execute(
+            "select delivery.finish(%s,%s,%s)",
+            (claim.identity["job"], claim.identity["attempt"], reply),
+        )
+        return await cursor.fetchone() == (True,)

@@ -50,7 +50,7 @@ function progress(row: unknown, now: number) {
 }
 
 /** Keep unknown commit outcomes recoverable. Never infer rollback from a lost reply. */
-async function transaction<T>(
+export async function transaction<T>(
   pool: pg.Pool,
   run: (client: pg.PoolClient) => Promise<T>,
 ) {

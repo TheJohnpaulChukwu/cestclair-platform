@@ -85,6 +85,9 @@ test("CI partitions browser work and retains integration and shared coverage", a
     "JOURNEY_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}",
   );
   expect(workflow).toContain("npm run verify:integration");
+  expect(workflow.split("  browser:")[0]).toContain(
+    "bash scripts/ci-postgres.sh",
+  );
   expect(workflow).toContain("npm run test:browser");
   expect(workflow).not.toMatch(/run: npm run verify$/m);
   for (const step of [

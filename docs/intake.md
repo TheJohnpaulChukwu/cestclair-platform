@@ -27,6 +27,6 @@ Persist the manifest before the first request. If file seven stalls, poll for th
 
 [Schema version 10](../backend/src/imports/schema.ts) extends operation routing and adds owner-protected tables. A failed migration rolls back atomically. Earlier clients reject newer schemas. Disable intake by omitting the root while keeping the compatible application version. Use disposable clusters for rollback rehearsals. No live migration is authorized.
 
-File signatures do not establish decodability. Worker delivery, text interpretation, page and pixel limits, active expiry deletion, cancellation, source review and browser upload controls are deferred. No worker consumes these jobs. No financial event is written. Keep synthetic-only operation until security and lifecycle review.
+File signatures do not establish decodability. The [delivery test](../integration/contracts/delivery.test.ts) exercises a synthetic worker. Real decoding, text interpretation, page and pixel limits, active expiry deletion, user cancellation, source review and browser upload controls are deferred. No financial event is written. Keep synthetic-only operation until security and lifecycle review.
 
 Run `./node_modules/.bin/vitest run backend/tests/intake` for focused checks and `npm run verify` for the full suite.

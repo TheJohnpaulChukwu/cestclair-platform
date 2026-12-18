@@ -12,14 +12,14 @@ class Queue(Protocol):
     @Date 2026-12-17
     """
 
-    def claim(self) -> Claim | None:
+    async def claim(self) -> Claim | None:
         """Lease the next available job."""
         ...
 
-    def renew(self, claim: Claim) -> bool:
+    async def renew(self, claim: Claim) -> bool:
         """Extend an active lease."""
         ...
 
-    def finish(self, claim: Claim, reply: bytes) -> bool:
-        """Publish only for the active attempt."""
+    async def finish(self, claim: Claim, reply: bytes | None) -> bool:
+        """Store a reply or request a bounded retry with None for a live claim."""
         ...
