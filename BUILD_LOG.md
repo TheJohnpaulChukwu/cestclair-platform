@@ -417,3 +417,7 @@ The new budget import failed before implementation. Locked Python verification p
 ## V2.1.5 · Bounded decoder pipes
 
 The process test failed on the missing exchange function. Concurrent input and output prevent blocked producers. Read at most the frame cap plus one byte before rejecting. On cancellation kill the local client and drain its pipe. Real Python subprocesses covered exact and excess output, infinite writes, failure after partial output, timeout and recovery. Python verification passed 49 tests. Killing a CLI alone does not prove container cleanup.
+
+## V2.1.5 · Isolated worker adapter
+
+The missing IsolatedDecoder failed test collection first. The manager binds canonical reply bodies to the trusted claim and admits one active decode. The optional Podman adapter disables pulls, networking, writable root, image volumes, proxy forwarding and runtime logs. A named attempt has a runtime deadline and targeted removal on cancellation. Python verification passed 53 tests with a substituted CLI. A trusted, dedicated rootless engine is required. No new dependency or runtime wiring was enabled.

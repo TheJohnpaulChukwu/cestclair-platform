@@ -12,6 +12,10 @@ class AppConfig:
     """
 
     source_bytes: int = 12 * 1024 * 1024
+    decoder_seconds: int = 8
+    decoder_memory_bytes: int = 128 * 1024 * 1024
+    decoder_processes: int = 8
+    cleanup_seconds: int = 3
     decode_pages: int = 500
     decode_pixels: int = 16_000_000
     render_bytes: int = 64_000_000
