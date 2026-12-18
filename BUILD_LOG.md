@@ -421,3 +421,7 @@ The process test failed on the missing exchange function. Concurrent input and o
 ## V2.1.5 · Isolated worker adapter
 
 The missing IsolatedDecoder failed test collection first. The manager binds canonical reply bodies to the trusted claim and admits one active decode. The optional Podman adapter disables pulls, networking, writable root, image volumes, proxy forwarding and runtime logs. A named attempt has a runtime deadline and targeted removal on cancellation. Python verification passed 53 tests with a substituted CLI. A trusted, dedicated rootless engine is required. No new dependency or runtime wiring was enabled.
+
+## V2.1.5 · Rootless rehearsal
+
+A synthetic probe observed the runtime's automatic RHSM directory under /run/secrets. Masked the directory and disabled host mappings. The mode bit check on /tmp was misleading on a read-only mount, so the test attempts a real write. Both explicit Podman tests passed, including a stalled child, excess output, removal and subsequent work. The Python gate passed 53 tests. Only the existing local Linux arm64 BusyBox 1.37.0 (GPLv2) fixture was used. No image downloads.
