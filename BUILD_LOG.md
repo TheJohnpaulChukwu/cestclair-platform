@@ -523,3 +523,7 @@ TypeScript accepted 513, 514 and 1,024 UTF-16 units while Python refused them. S
 ## V2.1.5 · Input pipe interruption
 
 A local child closed stdin before receiving two million synthetic bytes, exited successfully and returned output. The new failing regression now rejects that output on the detected transport failure. Five process tests and the full local verification passed. A successful pipe write alone cannot attest to a child reading every byte. Require a reviewed native wrapper to consume and validate the full input before inference.
+
+## V2.1.5 · Verification discovery
+
+An ignored synthetic checkout returned success with zero lint targets. The revised gate discovered both deliberate lint failures and rejected a missing test population. Added a CI contract regression. Full local verification passed 57 Python tests, 206 Vitest tests and 40 browser journeys. No hosted run.

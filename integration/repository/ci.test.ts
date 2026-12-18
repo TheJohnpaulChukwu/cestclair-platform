@@ -134,3 +134,16 @@ test("backend coverage runs independently of static checks", () => {
   expect(job).toContain("if: matrix.check == 'static'");
   expect(job).toContain("if: matrix.check == 'coverage'");
 });
+
+test("Python lint and formatting discover ignored checkouts and reject empty roots", () => {
+  const gate = readFileSync("intelligence/verify.sh", "utf8");
+  expect(gate).toContain("for root in src tests");
+  expect(gate).toContain(
+    'ruff check --show-files --no-respect-gitignore "$root"',
+  );
+  expect(gate).toContain('test -n "$files"');
+  expect(gate).toContain(
+    "ruff format --check --no-respect-gitignore src tests",
+  );
+  expect(gate).toContain("ruff check --no-respect-gitignore src tests");
+});
