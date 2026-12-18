@@ -395,3 +395,9 @@ A separate two-role saturation check held all four clients in each pool, rejecte
 ## Intelligence database infrastructure · 17 December 2026
 
 The initial worker lifecycle test could not import the infrastructure package. [open_connection](intelligence/src/intelligence/infrastructure/database/connection_manager.py) now owns one dedicated autocommit connection per serial worker and closes it on error. The supervisor retains backoff and shutdown. Worker-local defaults live in [app_config.py](intelligence/src/intelligence/config/app_config.py). Queue retry policy remains database-owned. The new test checks exact driver options, cleanup and safe errors. Locked Ruff, strict mypy and pytest passed 34 cases with 98% coverage. No pool, schema or dependency added. Revert the worker wiring and settings together to roll back.
+
+## Public browser settings · 17 December 2026
+
+The browser config test first lacked a module and then caught the request timeout still embedded in the API client. [app.config.ts](frontend/src/config/app.config.ts) now holds only the same-origin API prefix, request timeout and session poll interval. The exact-key test rejects additional settings until explicitly reviewed. No runtime secret or host override. Rebuild the bundled client after changing or reverting settings.
+
+Combined local npm run verify on tree 93be8a80adf53812c86123040196074404e4a8c7 before these log entries passed 156 Vitest checks, 34 Python cases and 40 Chrome journeys. Frontend coverage passed all 23 tests. No publication, hosted CI, migration, private data or deployment. Independent review remains pending.

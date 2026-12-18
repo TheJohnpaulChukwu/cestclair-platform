@@ -21,10 +21,26 @@ For an upload review, follow the [HTTP handler](../backend/src/document-intake/b
 
 The [structure checks](../integration/repository/structure.test.ts) flag ambiguous backend paths, direct database calls in route files and circular local imports. Reviewers still assess whether a name accurately describes the work.
 
+## Database resources and application settings
+
+| Application                                                           | Settings and ownership                                                                                                                                                                                  |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Backend](../backend/src/config/app.config.ts)                        | The [pool settings](../backend/src/infrastructure/database/database.config.ts) cap each trusted identity at four connections. The 16 KiB manual body limit and 60-second upload timer stay independent. |
+| [Frontend](../frontend/src/config/app.config.ts)                      | Public same-origin API prefix, nine-second request timeout and one-minute passive session checks. No database access.                                                                                   |
+| [Intelligence](../intelligence/src/intelligence/config/app_config.py) | One dedicated autocommit connection per serial worker. Five-second connect and statement limits. Polling, reconnect and shutdown settings are local. Database policy still determines job retry timing. |
+
+These are typed source defaults. Rebuild the browser and restart the affected process to apply changes. Supply private connection details at startup. Never put them in the browser bundle. The [rehearsal fixture](../backend/tests/support/manual-fixture.ts) owns its pools. It passes them to Fastify and ledger services and drains them when the rehearsal finishes. Closing a Fastify instance alone does not close a borrowed pool.
+
+The [connection manager](../backend/src/infrastructure/database/connection.manager.ts) handles checkout and release. Single statements can use the injected pool directly. The [ledger transaction manager](../backend/src/infrastructure/database/ledger-transaction.manager.ts) preserves read isolation, 500 ms lock timeout, two-second statement timeout and a five-second overall deadline. It permits one confirmed transient retry. A lost commit reply stays uncertain. The [standard manager](../backend/src/infrastructure/database/transaction.manager.ts) allows five seconds per statement and a 75-second PostgreSQL transaction for streaming and queue work. A failed commit discards the connection. Privileged migrations use a separate client.
+
+The [Python connection manager](../intelligence/src/intelligence/infrastructure/database/connection_manager.py) closes on exit and converts operational failures into a safe reconnect signal. The worker supervisor owns backoff. No transaction spans decoding.
+
+Budget the maximum number of simultaneously open pools across identities and replicas, including overlapping restarts. Four connections per pool plus one per worker must leave headroom for migrations and operations. For example, five pools and ten workers can use 30 connections before that reserve. This estimate does not allocate resources on a live server.
+
 ## A save from screen to receipt
 
 1. [Workspace](../frontend/src/main.tsx) and [entry form](../frontend/src/EntryForm.tsx) collect the user's decision. A changed label alone cannot confirm a replacement category. The browser talks to Fastify over the same origin.
-2. The server supplies the authenticated owner's database context. [Ledger](../backend/src/ledger/ledger.service.ts) validates commands and owns the read or write transaction. A consistent snapshot keeps the displayed rows, plans and totals together.
+2. The server supplies the authenticated owner's database context. [Ledger](../backend/src/ledger/ledger.service.ts) validates commands and selects the read or write transaction policy. A consistent snapshot keeps the displayed rows, plans and totals together.
 3. [Posting](../backend/src/ledger/posting.service.ts) checks the owner's current state and prior receipts. [Operations](../backend/src/common/operation-key.repository.ts) prevents a command key being reused for a different purpose. [Plans](../backend/src/plans/plans.service.ts) handles plan changes. Native PostgreSQL persists events, revisions, history and receipts.
 4. A successful reply acknowledges the original intent. A missing reply leaves the outcome uncertain. Consult the receipt and resolve the original key before considering a new command. The [intent playbook](intent-preservation.md) defines the regression cases.
 

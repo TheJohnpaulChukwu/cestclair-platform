@@ -1,3 +1,4 @@
+import { appConfig } from "./config/app.config";
 import { current, allowanceId } from "../../shared/contracts/plans";
 import { Goals, Overview } from "./Overview";
 import { blankEntry, EntryForm, type EntryDraft } from "./EntryForm";
@@ -36,10 +37,10 @@ export async function api<T>(
   body?: object,
   method = body ? "POST" : "GET",
 ): Promise<T> {
-  const response = await fetch("/api/v1/" + path, {
+  const response = await fetch(appConfig.apiBasePath + path, {
     method,
     cache: "no-store",
-    signal: AbortSignal.timeout(9000),
+    signal: AbortSignal.timeout(appConfig.requestTimeoutMs),
     ...(body
       ? {
           headers: { "Content-Type": "application/json" },
@@ -238,7 +239,7 @@ function Workspace() {
     const timer = setInterval(() => {
       if (document.visibilityState === "visible" && view && !blocked())
         void api("session").catch(fail);
-    }, 60000);
+    }, appConfig.sessionPollMs);
     return () => {
       clearInterval(timer);
       window.removeEventListener("storage", changed);
