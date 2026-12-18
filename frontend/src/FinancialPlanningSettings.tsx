@@ -6,8 +6,8 @@ import {
   type MonthlyFinancialPlan,
   type FinancialPlans,
   type ForecastEntry,
-} from "../../shared/contracts/financial-planning";
-import { parseCadToCents, formatCadFromCents } from "./currency";
+} from "../../shared/contracts/financial-planning.js";
+import { parseCadToCents, formatCadFromCents } from "./currency.js";
 export type FinancialPlanningProps = {
   financialPlans: FinancialPlans;
   month: string;

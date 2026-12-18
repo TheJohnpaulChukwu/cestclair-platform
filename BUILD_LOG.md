@@ -493,3 +493,7 @@ Checked public keys, selectors, rejection paths and literal changes separately f
 ## Frontend unit coverage · Transaction entry · 17 December 2026
 
 Local test/frontend-behaviour-coverage stacks on cc277c6. The baseline had 31 tests and 18.23% lines with no TSX executed. The initial component test could not load its DOM environment. Added npm development dependencies jsdom 31.0.1, @testing-library/react 16.3.3 and its DOM peer 10.4.2, all MIT, pinned under the root lock. They run React 19 against Node 24.21 without a browser download. Server rendering cannot exercise state transitions. Remove these dev dependencies with the DOM tests to roll back. Reviewed registry URLs and lock changes including the Babel validator patch. Frontend npm audit reported zero known vulnerabilities. Explicit JS import suffixes allow NodeNext test type checking. A clean frontend npm ci --ignore-scripts and verification passed 36 tests. EntryForm reached 96.96% lines. The full gate passed 171 Vitest, 55 Python and 40 browser cases.
+
+## Frontend unit coverage · Overview and settings
+
+The first category assertion matched the same merchant in two lists. Scoping it to the category verifies the intended interaction. All 47 frontend tests and the full verification suite passed. Overview reached 91.42% line coverage and planning settings reached 98.03%.

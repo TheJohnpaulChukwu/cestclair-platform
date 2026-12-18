@@ -1,14 +1,14 @@
-import { categoryGroupKey } from "../../shared/contracts/financial-planning";
+import { categoryGroupKey } from "../../shared/contracts/financial-planning.js";
 import { useState } from "react";
 import {
   resolveMonthlyPlan,
   calculateFinancialForecast,
   type SavingsGoal,
-} from "../../shared/contracts/financial-planning";
-import type { LedgerSnapshot } from "../../shared/contracts/manual-transactions";
-import { calculateSavingsGoalProgress } from "../../shared/contracts/goals";
-import { formatCadFromCents, parseCadToCents } from "./currency";
-import type { FinancialPlanningProps } from "./FinancialPlanningSettings";
+} from "../../shared/contracts/financial-planning.js";
+import type { LedgerSnapshot } from "../../shared/contracts/manual-transactions.js";
+import { calculateSavingsGoalProgress } from "../../shared/contracts/goals.js";
+import { formatCadFromCents, parseCadToCents } from "./currency.js";
+import type { FinancialPlanningProps } from "./FinancialPlanningSettings.js";
 import lake from "./ui-prototypes/lake.png";
 type OverviewProps = Omit<FinancialPlanningProps, "rows"> & {
   rows: LedgerSnapshot["rows"];
