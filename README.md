@@ -51,6 +51,8 @@ See the [verification requirements](docs/engineering-standard.md) and [executabl
 
 ## Synthetic overview study
 
+The [prototype entry point](frontend/src/ui-prototypes/App.tsx) loads synthetic scenarios. Run `npm run docs` to check documentation links and baseline integrity with the [documentation verifier](scripts/verify-documentation.mjs).
+
 With development dependencies installed, run `./node_modules/.bin/vite frontend --host 127.0.0.1 --port 5188` and visit [the local prototype](http://127.0.0.1:5188/prototype.html). The separate HTML entry is excluded from the normal production build. E reproduces the earlier overview, E1 emphasizes a short statement and E2 exposes the signed changes. Select Review, Ordinary or Repair in the study toolbar. Changes are local to the page and reset on reload. Upload stages a fixed synthetic example only. No real data, authentication, AI or durable financial operations.
 
 ### CI timing

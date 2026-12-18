@@ -67,9 +67,9 @@ The [shared suite](../integration/contracts/extraction.test.ts) invokes a [Pytho
 
 ## Worker organization
 
-The messaging package owns claim metadata, the queue interface and canonical JSON encoding. The frame codec checks byte limits and channel direction and normalizes failures to a safe error. The extraction application validator checks job identity, fields, page coordinates and gaps. It performs no I/O. Call the codec for untrusted bytes.
+The [worker supervisor](../intelligence/src/intelligence/messaging/worker_supervisor.py) calls `poll_for_jobs`. Each `JobManager.process_next_job` handles one claim through the [JobQueue](../intelligence/src/intelligence/messaging/job_queue.py) interface. `PostgresJobQueue` maps `renew_lease` and `settle_attempt` to the existing database functions `delivery.renew` and `delivery.finish`. A settlement without a reply requests a retry. The frame codec checks byte limits and channel direction and normalizes failures to a safe error. The extraction application validator checks job identity, fields, page coordinates and gaps. It performs no I/O. Call the codec for untrusted bytes.
 
-The extraction domain owns ExtractedTextRegion. The OCR and PDF ports return this same evidence type. The source store requires a JobClaim. Each class lives in its own module. Tests mirror these boundaries under intelligence/tests. Run `sh intelligence/verify.sh` for worker checks and `npm run test:integration` for cross-runtime compatibility.
+Both `OCREngine` and `PDFExtractor` return [ExtractedTextRegion](../intelligence/src/intelligence/extraction/domain/extracted_text_region.py) evidence. The source store requires a [JobClaim](../intelligence/src/intelligence/messaging/job_claim.py). Each class lives in its own module. Tests mirror these boundaries under intelligence/tests. Run `sh intelligence/verify.sh` for worker checks and `npm run test:integration` for cross-runtime compatibility.
 
 See the [synthetic answer key](synthetic-fixtures.md) for offline evaluation and its limitations.
 

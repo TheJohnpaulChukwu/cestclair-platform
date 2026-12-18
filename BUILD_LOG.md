@@ -483,3 +483,9 @@ Moved the synthetic front end into ui-prototypes, clarified scenario types and c
 ## Semantic naming · Regression review
 
 Line wrapping exposed a small drop in backend line coverage. Characterized the existing rejection paths for invalid operation keys, missing reasons, repeated posting and implicit category reassignment. Verified the original receipt and complete ledger snapshot survive, with no new receipts. All 110 backend cases passed at 98.76% lines and 95.43% branches without threshold changes.
+
+## Semantic naming · Final verification · 17 December 2026
+
+Reviewed the local stack from 0fbf2f4 through tree 4e8ec7e79f05cad2a43d18ed70e3dfe4e11168c4 before this evidence entry. The first verification run recorded 157 Vitest, 55 Python and 40 browser cases. Final JOURNEY_CONCURRENCY=2 npm run verify passed 166 Vitest, 55 Python at 98% coverage and 40 Chrome journeys without skips, plus lint, formatting, types, builds and documentation. Backend and shared coverage reached 98.76% lines. The standalone frontend gate reached 18.23% lines. Browser journeys are separate from unit coverage. No threshold changed.
+
+Checked public keys, selectors, rejection paths and literal changes separately from compilation. Owner revision fields use readable internal names and map back to l and r. The receipt lookup remains read-only. The resolution path still prevents a late write under the owner lock. The queue adapter retains its SQL contract. No HTTP route, migration, wire schema or frozen baseline changed. Internal imports moved together. Roll back the stack in reverse order if needed. Keep contract mappings explicit and review shorthand properties when renaming variables. Local synthetic verification only. Independent review and hosted CI remain separate. No publication.
