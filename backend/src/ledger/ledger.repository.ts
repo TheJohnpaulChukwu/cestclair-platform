@@ -2,10 +2,10 @@ import type pg from "pg";
 import { readOwnerState } from "../access/owner.repository.js";
 import { safeInteger } from "../infrastructure/database/integer.parser.js";
 import {
-  totals,
-  type View,
-  type Receipt,
-} from "../../../shared/contracts/manual.js";
+  calculateLedgerTotals,
+  type LedgerSnapshot,
+  type TransactionReceipt,
+} from "../../../shared/contracts/manual-transactions.js";
 import { readPlans } from "../financial-planning/financial-planning.repository.js";
 
 /** Read rows, audit history and plans inside the caller's repeatable snapshot. */
@@ -13,7 +13,7 @@ export async function snapshot(
   db: pg.PoolClient,
   owner: string,
   afterVersion?: () => Promise<void>,
-): Promise<View> {
+): Promise<LedgerSnapshot> {
   const { l, r } = await readOwnerState(db, owner, false);
   await afterVersion?.();
   const result = await db.query(
@@ -40,7 +40,7 @@ export async function snapshot(
     r,
     rows,
     plans: await readPlans(db, owner),
-    ...totals(rows),
+    ...calculateLedgerTotals(rows),
   };
 }
 
@@ -49,7 +49,7 @@ export async function readReceipt(
   db: pg.PoolClient,
   owner: string,
   key: string,
-): Promise<Receipt | null> {
+): Promise<TransactionReceipt | null> {
   const result = await db.query(
     "select result from ledger.receipts where owner=$1 and operation=$2",
     [owner, key],

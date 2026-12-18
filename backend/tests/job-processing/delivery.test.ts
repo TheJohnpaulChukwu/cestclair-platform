@@ -6,7 +6,7 @@ import type pg from "pg";
 import { test, expect } from "vitest";
 import { isolated, principal, other } from "../support/manual-fixture.js";
 import { Ledger } from "../../src/ledger/ledger.service.js";
-import { command } from "../../../shared/contracts/manual.js";
+import { manualTransactionCommandSchema } from "../../../shared/contracts/manual-transactions.js";
 import { result } from "../extraction/frames.js";
 import { migrate } from "../../src/infrastructure/database/schema.migrations.js";
 
@@ -99,7 +99,7 @@ test(
       expect(await renew()).toBe(true);
       const ledger = new Ledger(web, principal);
       await ledger.write(
-        command.parse({
+        manualTransactionCommandSchema.parse({
           action: "add",
           key: randomUUID(),
           date: "2026-12-01",

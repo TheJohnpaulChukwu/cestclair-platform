@@ -4,15 +4,18 @@ import { claimOperation } from "../common/operation-key.repository.js";
 import { Refusal } from "../common/refusal.error.js";
 import { safeInteger } from "../infrastructure/database/integer.parser.js";
 import {
-  allowanceId,
-  current,
+  findAllowanceId,
+  resolveMonthlyPlan,
 } from "../../../shared/contracts/financial-planning.js";
 import {
   appendPlan,
   readPlans,
 } from "../financial-planning/financial-planning.repository.js";
 import { createHash, randomUUID } from "node:crypto";
-import type { Command, Receipt } from "../../../shared/contracts/manual.js";
+import type {
+  ManualTransactionCommand,
+  TransactionReceipt,
+} from "../../../shared/contracts/manual-transactions.js";
 import {
   previousPosting,
   counterpartExists,
@@ -27,9 +30,9 @@ import {
 export async function post(
   db: pg.PoolClient,
   owner: string,
-  command: Command,
+  command: ManualTransactionCommand,
   locked?: () => Promise<void>,
-): Promise<Receipt> {
+): Promise<TransactionReceipt> {
   const basis = await readOwnerState(db, owner, true);
   await locked?.();
   // Parsed schema fixes field order. Action binds the operation and target.
@@ -174,10 +177,10 @@ export async function post(
         command.categoryId === undefined
       )
         throw new Refusal("invalid");
-      const pair = current(config, month);
+      const pair = resolveMonthlyPlan(config, month);
       if (
         command.planMonth !== month ||
-        allowanceId(pair, category) !== command.categoryId
+        findAllowanceId(pair, category) !== command.categoryId
       )
         throw new Refusal("conflict");
       categoryId = command.categoryId;

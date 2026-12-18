@@ -3,7 +3,7 @@ import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
 import { Ledger } from "../../src/ledger/ledger.service.js";
 import { isolated, principal } from "../support/manual-fixture.js";
-import { progress } from "../../../shared/contracts/goals.js";
+import { calculateSavingsGoalProgress } from "../../../shared/contracts/goals.js";
 test(
   "shared transfers cannot be assigned twice, shrink below assigned funds or predate a goal",
   () =>
@@ -65,14 +65,18 @@ test(
         op(4, { action: "goal", goal: { ...g, start: "2026-12-12" } }),
       ).rejects.toThrow("invalid");
       const plans = (await l.read()).plans!;
-      expect(progress(plans, g, month)).toMatchObject({
+      expect(calculateSavingsGoalProgress(plans, g, month)).toMatchObject({
         balance: 500,
         remaining: 9501,
         required: 4751,
       });
-      expect(progress(plans, g, "2027-02").late).toBe(true);
+      expect(calculateSavingsGoalProgress(plans, g, "2027-02").late).toBe(true);
       expect(
-        progress(plans, { ...g, deadline: undefined }, month).required,
+        calculateSavingsGoalProgress(
+          plans,
+          { ...g, deadline: undefined },
+          month,
+        ).required,
       ).toBeNull();
     }, true),
   30000,

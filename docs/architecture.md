@@ -48,15 +48,15 @@ Budget the maximum number of simultaneously open pools across identities and rep
 
 All paths below are relative to `/api/v1`. Only the health route is installed when the application is constructed without access configuration.
 
-| Method            | Path                       | Effect                                                                                              |
-| ----------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
-| GET               | `/health`                  | Minimal liveness response                                                                           |
-| POST, GET, DELETE | `/session`                 | Authenticate, inspect or revoke the current session                                                 |
-| GET               | `/transactions`            | Read workspace rows, totals, plans and revisions                                                    |
-| POST              | `/transactions`            | Submit a validated [manual command](../shared/contracts/manual.ts) for add, edit or undo            |
-| POST              | `/plans`                   | Apply a [plan command](../shared/contracts/financial-planning.ts)                                   |
-| GET               | `/operations/:key`         | Look up a transaction receipt. Absence at read time does not cancel a write                         |
-| POST              | `/operations/:key/resolve` | Resolve a transaction key under lock. An unused key can be cancelled, preventing delayed submission |
+| Method            | Path                       | Effect                                                                                                |
+| ----------------- | -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| GET               | `/health`                  | Minimal liveness response                                                                             |
+| POST, GET, DELETE | `/session`                 | Authenticate, inspect or revoke the current session                                                   |
+| GET               | `/transactions`            | Read workspace rows, totals, plans and revisions                                                      |
+| POST              | `/transactions`            | Submit a validated [manual command](../shared/contracts/manual-transactions.ts) for add, edit or undo |
+| POST              | `/plans`                   | Apply a [plan command](../shared/contracts/financial-planning.ts)                                     |
+| GET               | `/operations/:key`         | Look up a transaction receipt. Absence at read time does not cancel a write                           |
+| POST              | `/operations/:key/resolve` | Resolve a transaction key under lock. An unused key can be cancelled, preventing delayed submission   |
 
 Send the command key in the validated request body for transaction and plan writes. Do not assume a separate idempotency header supplies it. A conflict calls for review of the current state. The client must preserve the draft through that review. The separate study page uses synthetic in-memory interactions. Its upload and review screens do not establish import endpoints.
 

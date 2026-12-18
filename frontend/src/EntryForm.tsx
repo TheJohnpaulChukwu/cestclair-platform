@@ -1,9 +1,12 @@
 import { useEffect } from "react";
 import {
-  allowanceId,
-  current,
+  findAllowanceId,
+  resolveMonthlyPlan,
 } from "../../shared/contracts/financial-planning";
-import { kinds, type View } from "../../shared/contracts/manual";
+import {
+  transactionKinds,
+  type LedgerSnapshot,
+} from "../../shared/contracts/manual-transactions";
 import { amount, money } from "./amount";
 type Link =
   | { type: "selected"; id: string; rev: number }
@@ -40,7 +43,7 @@ export function blankEntry(month: string): EntryDraft {
 type Props = {
   draft: EntryDraft;
   update: (fields: Partial<EntryDraft>) => void;
-  view: View;
+  view: LedgerSnapshot;
 
   submit: (command: object) => Promise<void>;
   fail: (error: unknown) => void;
@@ -74,9 +77,11 @@ export function EntryForm({
   // The screen month owns the draft. Only the event date determines its plan.
   const planMonth = date.slice(0, 7);
   const pair =
-    view.plans && planMonth ? current(view.plans, planMonth) : undefined;
+    view.plans && planMonth
+      ? resolveMonthlyPlan(view.plans, planMonth)
+      : undefined;
   const reviewed = JSON.stringify(pair) ?? "";
-  const resolve = (name: string) => (pair ? allowanceId(pair, name) : null);
+  const resolve = (name: string) => (pair ? findAllowanceId(pair, name) : null);
   const destination = resolve(category);
   // Once a conflict is visible, keep it with the month draft. Typing proposes
   // a destination but only a review button can replace the reviewed identity.
@@ -163,7 +168,7 @@ export function EntryForm({
               });
           }}
         >
-          {kinds.map((k) => (
+          {transactionKinds.map((k) => (
             <option key={k}>{k}</option>
           ))}
         </select>

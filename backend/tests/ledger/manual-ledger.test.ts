@@ -8,7 +8,7 @@ import { fork, execFileSync } from "node:child_process";
 import type pg from "pg";
 import { isolated, principal, other } from "../support/manual-fixture.js";
 import { Ledger } from "../../src/ledger/ledger.service.js";
-import { display } from "../../../shared/contracts/manual.js";
+import { selectLatestSnapshot } from "../../../shared/contracts/manual-transactions.js";
 const purchase = () => ({
   action: "add",
   key: randomUUID(),
@@ -132,7 +132,7 @@ test("DIN-1 resolves a lost reply after client restart and preserves correction 
       expect(await a.write(k)).toEqual(recovered);
       await stored(admin, 1800, 2);
       const current = await a.read();
-      expect(display(current, before)).toEqual(current);
+      expect(selectLatestSnapshot(current, before)).toEqual(current);
       expect(current.total).toBe(1800);
       await a.write(undo(recovered.id, fix.key));
       await closePool(pool);
@@ -208,9 +208,9 @@ test("DIN-2 correction between statement reads cannot tear a view", async () => 
       total: 1800,
       rows: [{ rev: 2, cents: 1800 }],
     });
-    expect(display(fresh, old)).toEqual(fresh);
-    expect(display(old, fresh)).toEqual(fresh);
-    expect(display({ ...fresh, r: 3 }, fresh).r).toBe(3);
+    expect(selectLatestSnapshot(fresh, old)).toEqual(fresh);
+    expect(selectLatestSnapshot(old, fresh)).toEqual(fresh);
+    expect(selectLatestSnapshot({ ...fresh, r: 3 }, fresh).r).toBe(3);
   });
 }, 30000);
 test.each([1800, 1900, 2000])(

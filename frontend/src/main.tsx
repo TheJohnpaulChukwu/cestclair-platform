@@ -1,14 +1,14 @@
 import { appConfig } from "./config/app.config";
 import {
-  current,
-  allowanceId,
+  resolveMonthlyPlan,
+  findAllowanceId,
 } from "../../shared/contracts/financial-planning";
 import { Goals, Overview } from "./Overview";
 import { blankEntry, EntryForm, type EntryDraft } from "./EntryForm";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
-import type { View } from "../../shared/contracts/manual";
-import { display } from "../../shared/contracts/manual";
+import type { LedgerSnapshot } from "../../shared/contracts/manual-transactions";
+import { selectLatestSnapshot } from "../../shared/contracts/manual-transactions";
 import mark from "./study/Wordmark-light.svg";
 import night from "./study/Wordmark-dark.svg";
 import lake from "./study/lake.png";
@@ -70,7 +70,7 @@ function Workspace() {
   const [revoking, revoke] = useState(
     () => localStorage.getItem(logoutKey) === "pending",
   );
-  const [editing, hold] = useState<View>();
+  const [editing, hold] = useState<LedgerSnapshot>();
   const [page, go] = useState("Overview");
   const [entries, setEntries] = useState<Record<string, EntryDraft>>({});
   const [edits, setEdits] = useState<
@@ -89,7 +89,7 @@ function Workspace() {
   const intent = useRef<{ key: string; done: () => void } | null>(null);
 
   const [dark, theme] = useState(false),
-    [view, setView] = useState<View>(),
+    [view, setView] = useState<LedgerSnapshot>(),
     [msg, note] = useState(""),
     [busy, lock] = useState(false),
     [search, find] = useState(""),
@@ -175,9 +175,9 @@ function Workspace() {
     if (blocked()) return;
     const g = generation.current;
     try {
-      const data = await api<View>("transactions");
+      const data = await api<LedgerSnapshot>("transactions");
       if (g !== generation.current || blocked()) return;
-      setView((old) => (old ? display(old, data) : data));
+      setView((old) => (old ? selectLatestSnapshot(old, data) : data));
       const k = intent.current?.key ?? localStorage.getItem(keyName);
       if (k && !writing.current) {
         try {
@@ -351,11 +351,11 @@ function Workspace() {
     attempted.current = target;
     void configure({ action: "open" });
   }, [month, plans?.rev, busy, draftConflict, retry]);
-  const pair = plans ? current(plans, month) : undefined;
+  const pair = plans ? resolveMonthlyPlan(plans, month) : undefined;
   const budget = pair?.budget.lines ?? [];
   const selectedCategory = (name: string) =>
-    pair ? allowanceId(pair, name) : null;
-  const label = (r: View["rows"][number]) =>
+    pair ? findAllowanceId(pair, name) : null;
+  const label = (r: LedgerSnapshot["rows"][number]) =>
     budget.find((line) => line.id === r.categoryId)?.name ?? r.category;
   function investigate(id: string) {
     const target = view?.rows.find((r) => r.id === id);

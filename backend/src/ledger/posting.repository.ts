@@ -1,6 +1,9 @@
 import type pg from "pg";
 import { safeInteger } from "../infrastructure/database/integer.parser.js";
-import type { Command, Receipt } from "../../../shared/contracts/manual.js";
+import type {
+  ManualTransactionCommand,
+  TransactionReceipt,
+} from "../../../shared/contracts/manual-transactions.js";
 
 type Posting = {
   id: string;
@@ -112,9 +115,9 @@ export async function pairedRepayment(
 export async function persistPosting(
   db: pg.PoolClient,
   owner: string,
-  command: Command,
+  command: ManualTransactionCommand,
   posting: Posting,
-): Promise<Receipt> {
+): Promise<TransactionReceipt> {
   const {
     id,
     month,

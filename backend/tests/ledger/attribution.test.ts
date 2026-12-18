@@ -4,8 +4,8 @@ import { Ledger } from "../../src/ledger/ledger.service.js";
 import { isolated, principal } from "../support/manual-fixture.js";
 import { seed } from "../support/seed.js";
 import {
-  current,
-  forecast,
+  resolveMonthlyPlan,
+  calculateFinancialForecast,
 } from "../../../shared/contracts/financial-planning.js";
 import { migrate } from "../../src/infrastructure/database/schema.migrations.js";
 const month = "2026-12";
@@ -16,12 +16,14 @@ test(
       const l = new Ledger(connect(), principal);
       await seed(l);
       const v = await l.read(),
-        pair = current(v.plans!, month);
+        pair = resolveMonthlyPlan(v.plans!, month);
       const groceries = pair.budget.lines.find((x) => x.name === "Groceries")!;
       groceries.name = "Market";
       pair.budget.lines.push({ id: id(), name: "Groceries", cents: 0 });
       expect(
-        forecast(pair, v.rows).lines.find((x) => x.name === "Market")?.spent,
+        calculateFinancialForecast(pair, v.rows).lines.find(
+          (x) => x.name === "Market",
+        )?.spent,
       ).toBe(38000);
       await l.plan({
         key: id(),
@@ -32,7 +34,7 @@ test(
         next: pair,
       });
       const total = async () =>
-        forecast(pair, (await l.read()).rows).lines.find(
+        calculateFinancialForecast(pair, (await l.read()).rows).lines.find(
           (x) => x.name === "Market",
         )?.spent;
       expect(await total()).toBe(38000);
@@ -57,7 +59,7 @@ test(
         rev: 2,
       });
       expect(await total()).toBe(38000);
-      const jan = current((await l.read()).plans!, "2027-01");
+      const jan = resolveMonthlyPlan((await l.read()).plans!, "2027-01");
       expect(jan.budget.lines.find((x) => x.id === groceries.id)?.name).toBe(
         "Groceries",
       );
@@ -65,8 +67,9 @@ test(
         (x) => x.id !== groceries.id,
       );
       expect(
-        forecast(pair, (await l.read()).rows).lines.find((x) => !x.planned)
-          ?.spent,
+        calculateFinancialForecast(pair, (await l.read()).rows).lines.find(
+          (x) => !x.planned,
+        )?.spent,
       ).toBe(38000);
     }),
   30000,

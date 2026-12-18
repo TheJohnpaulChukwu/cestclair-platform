@@ -1,85 +1,127 @@
 import { z } from "zod";
-const name = z.string().trim().min(1).max(80);
-export const cash = z.int().nonnegative().max(100000000000);
-const line = z.strictObject({ id: z.uuid(), name, cents: cash });
-const profile = z.strictObject({
+const planNameSchema = z.string().trim().min(1).max(80);
+export const nonnegativeCentsSchema = z.int().nonnegative().max(100000000000);
+const profileLineSchema = z.strictObject({
   id: z.uuid(),
-  name,
+  name: planNameSchema,
+  cents: nonnegativeCentsSchema,
+});
+const financialProfileSchema = z.strictObject({
+  id: z.uuid(),
+  name: planNameSchema,
   kind: z.enum(["budget", "income"]),
   lines: z
-    .array(line)
+    .array(profileLineSchema)
     .max(50)
     .refine(
-      (ls) =>
-        new Set(ls.map((l) => l.name.toLowerCase())).size === ls.length &&
-        new Set(ls.map((l) => l.id)).size === ls.length,
+      (lines) =>
+        new Set(lines.map((line) => line.name.toLowerCase())).size ===
+          lines.length &&
+        new Set(lines.map((line) => line.id)).size === lines.length,
     ),
 });
-const pair = z
-  .strictObject({ budget: profile, income: profile })
+const monthlyPlanSchema = z
+  .strictObject({
+    budget: financialProfileSchema,
+    income: financialProfileSchema,
+  })
   .refine((p) => p.budget.kind === "budget" && p.income.kind === "income");
-const base = {
+const planCommandFields = {
   key: z.uuid(),
   rev: z.int().nonnegative(),
   month: z.string().regex(/^\d{4}-(0[1-9]|1[012])$/),
 };
-const goal = z
+const savingsGoalSchema = z
   .strictObject({
     id: z.uuid(),
-    name,
+    name: planNameSchema,
     start: z.iso.date(),
-    opening: cash,
-    target: cash.refine((n) => n > 0),
-    monthly: cash,
-    deadline: base.month.optional(),
+    opening: nonnegativeCentsSchema,
+    target: nonnegativeCentsSchema.refine((n) => n > 0),
+    monthly: nonnegativeCentsSchema,
+    deadline: planCommandFields.month.optional(),
     priority: z.int().positive(),
     archived: z.boolean(),
   })
   .refine((g) => !g.deadline || g.deadline >= g.start.slice(0, 7));
-export type Goal = z.infer<typeof goal>;
-const split = z.strictObject({
+export type SavingsGoal = z.infer<typeof savingsGoalSchema>;
+const goalAllocationSchema = z.strictObject({
   goal: z.uuid(),
-  cents: cash.refine((n) => n > 0),
+  cents: nonnegativeCentsSchema.refine((n) => n > 0),
 });
-const basis = z
+const revisionBasisSchema = z
   .strictObject({ l: z.int().nonnegative(), r: z.int().nonnegative() })
   .optional();
-export const change = z.discriminatedUnion("action", [
-  z.strictObject({ ...base, action: z.literal("goal"), goal }),
+export const financialPlanCommandSchema = z.discriminatedUnion("action", [
   z.strictObject({
-    ...base,
+    ...planCommandFields,
+    action: z.literal("goal"),
+    goal: savingsGoalSchema,
+  }),
+  z.strictObject({
+    ...planCommandFields,
     action: z.literal("assign"),
-    basis,
+    basis: revisionBasisSchema,
     event: z.uuid(),
     release: z.array(z.uuid()).max(50).optional(),
     parts: z
-      .array(split)
+      .array(goalAllocationSchema)
       .max(50)
-      .refine((ls) => new Set(ls.map((l) => l.goal)).size === ls.length),
+      .refine(
+        (allocations) =>
+          new Set(allocations.map((allocation) => allocation.goal)).size ===
+          allocations.length,
+      ),
   }),
-  z.strictObject({ ...base, action: z.literal("save"), profile }),
-  z.strictObject({ ...base, action: z.literal("default"), id: z.uuid() }),
-  z.strictObject({ ...base, action: z.literal("retire"), id: z.uuid() }),
-  z.strictObject({ ...base, action: z.literal("open") }),
-  z.strictObject({ ...base, action: z.literal("apply"), basis, next: pair }),
+  z.strictObject({
+    ...planCommandFields,
+    action: z.literal("save"),
+    profile: financialProfileSchema,
+  }),
+  z.strictObject({
+    ...planCommandFields,
+    action: z.literal("default"),
+    id: z.uuid(),
+  }),
+  z.strictObject({
+    ...planCommandFields,
+    action: z.literal("retire"),
+    id: z.uuid(),
+  }),
+  z.strictObject({ ...planCommandFields, action: z.literal("open") }),
+  z.strictObject({
+    ...planCommandFields,
+    action: z.literal("apply"),
+    basis: revisionBasisSchema,
+    next: monthlyPlanSchema,
+  }),
 ]);
-export type Template = z.infer<typeof profile>;
-export type Pair = z.infer<typeof pair>;
+export type FinancialProfile = z.infer<typeof financialProfileSchema>;
+export type MonthlyFinancialPlan = z.infer<typeof monthlyPlanSchema>;
 export type FinancialPlans = {
   rev: number;
-  goals?: Goal[];
+  goals?: SavingsGoal[];
   assignments?: Record<
     string,
-    { date: string; sign: number; parts: z.infer<typeof split>[] }
+    {
+      date: string;
+      sign: number;
+      parts: z.infer<typeof goalAllocationSchema>[];
+    }
   >;
-  profiles: Template[];
-  defaults: { month: string; value: Template }[];
-  months: Record<string, Pair>;
+  profiles: FinancialProfile[];
+  defaults: { month: string; value: FinancialProfile }[];
+  months: Record<string, MonthlyFinancialPlan>;
 };
-export function current(p: FinancialPlans, month: string): Pair {
-  function pick(kind: Template["kind"]): Template {
+export function resolveMonthlyPlan(
+  financialPlans: FinancialPlans,
+  month: string,
+): MonthlyFinancialPlan {
+  function selectDefaultProfile(
+    kind: FinancialProfile["kind"],
+  ): FinancialProfile {
     return (
-      p.defaults
+      financialPlans.defaults
         .filter((d) => d.month <= month && d.value.kind === kind)
         .sort((a, b) => b.month.localeCompare(a.month))[0]?.value ?? {
         id:
@@ -92,16 +134,21 @@ export function current(p: FinancialPlans, month: string): Pair {
       }
     );
   }
-  return p.months[month] ?? { budget: pick("budget"), income: pick("income") };
+  return (
+    financialPlans.months[month] ?? {
+      budget: selectDefaultProfile("budget"),
+      income: selectDefaultProfile("income"),
+    }
+  );
 }
-export function allowanceId(plan: Pair, name: string) {
+export function findAllowanceId(plan: MonthlyFinancialPlan, name: string) {
   return (
     plan.budget.lines.find(
       (line) => line.name.toLowerCase() === name.trim().toLowerCase(),
     )?.id ?? null
   );
 }
-export type Entry = {
+export type ForecastEntry = {
   kind: string;
   category: string;
   categoryId?: string | null;
@@ -109,44 +156,62 @@ export type Entry = {
 };
 // Only fixture inputs predating attribution can omit categoryId. Explicit null
 // means unassigned, including ambiguous upgrades. Never infer it from a new name.
-export function groupKey(plan: Pair, r: Entry) {
+export function categoryGroupKey(
+  plan: MonthlyFinancialPlan,
+  entry: ForecastEntry,
+) {
   const id =
-    r.categoryId === undefined
+    entry.categoryId === undefined
       ? plan.budget.lines.find(
-          (l) => l.name.toLowerCase() === r.category.toLowerCase(),
+          (line) => line.name.toLowerCase() === entry.category.toLowerCase(),
         )?.id
-      : r.categoryId;
-  return id ?? "unassigned:" + r.category.toLowerCase();
+      : entry.categoryId;
+  return id ?? "unassigned:" + entry.category.toLowerCase();
 }
-export function forecast(plan: Pair, rows: Entry[]) {
+export function calculateFinancialForecast(
+  plan: MonthlyFinancialPlan,
+  rows: ForecastEntry[],
+) {
   const categories = new Map(
-    plan.budget.lines.map((l) => [
-      l.id,
-      { key: l.id, name: l.name, limit: l.cents, spent: 0, planned: true },
+    plan.budget.lines.map((line) => [
+      line.id,
+      {
+        key: line.id,
+        name: line.name,
+        limit: line.cents,
+        spent: 0,
+        planned: true,
+      },
     ]),
   );
   let spent = 0,
     income = 0;
-  for (const r of rows) {
-    if (r.kind === "income") income += r.cents;
-    if (r.kind !== "purchase" && r.kind !== "refund") continue;
-    const k = groupKey(plan, r),
-      a = categories.get(k) ?? {
-        key: k,
-        name: r.category,
+  for (const entry of rows) {
+    if (entry.kind === "income") income += entry.cents;
+    if (entry.kind !== "purchase" && entry.kind !== "refund") continue;
+    const categoryKey = categoryGroupKey(plan, entry),
+      categoryTotals = categories.get(categoryKey) ?? {
+        key: categoryKey,
+        name: entry.category,
         limit: 0,
         spent: 0,
         planned: false,
       };
-    const net = r.kind === "refund" ? -r.cents : r.cents;
-    spent += net;
-    a.spent += net;
-    categories.set(k, a);
+    const netSpendCents = entry.kind === "refund" ? -entry.cents : entry.cents;
+    spent += netSpendCents;
+    categoryTotals.spent += netSpendCents;
+    categories.set(categoryKey, categoryTotals);
   }
   const lines = [...categories.values()],
-    expected = plan.income.lines.reduce((t, l) => t + l.cents, 0),
-    budget = lines.reduce((t, l) => t + l.limit, 0),
-    reserved = lines.reduce((t, l) => t + Math.max(l.limit, l.spent), 0);
+    expected = plan.income.lines.reduce(
+      (sumCents, line) => sumCents + line.cents,
+      0,
+    ),
+    budget = lines.reduce((sumCents, line) => sumCents + line.limit, 0),
+    reserved = lines.reduce(
+      (sumCents, line) => sumCents + Math.max(line.limit, line.spent),
+      0,
+    );
   const result = {
     expected,
     budget,

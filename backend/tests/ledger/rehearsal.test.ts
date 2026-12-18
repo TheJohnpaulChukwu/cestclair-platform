@@ -3,8 +3,8 @@ import { Ledger } from "../../src/ledger/ledger.service.js";
 import { isolated, principal } from "../support/manual-fixture.js";
 import { seed } from "../support/seed.js";
 import {
-  forecast,
-  current,
+  calculateFinancialForecast,
+  resolveMonthlyPlan,
 } from "../../../shared/contracts/financial-planning.js";
 test(
   "rehearsal persists December and matches hand totals after replacing the client pool",
@@ -15,7 +15,12 @@ test(
       await first.end();
       const v = await new Ledger(connect(), principal).read();
       expect(v.rows.length).toBe(11);
-      expect(forecast(current(v.plans!, "2026-12"), v.rows)).toMatchObject({
+      expect(
+        calculateFinancialForecast(
+          resolveMonthlyPlan(v.plans!, "2026-12"),
+          v.rows,
+        ),
+      ).toMatchObject({
         budget: 360000,
         spent: 236000,
         income: 480000,

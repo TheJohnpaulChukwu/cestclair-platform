@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
 import { Ledger } from "../../src/ledger/ledger.service.js";
 import { isolated, principal } from "../support/manual-fixture.js";
-import { forecast } from "../../../shared/contracts/financial-planning.js";
+import { calculateFinancialForecast } from "../../../shared/contracts/financial-planning.js";
 test(
   "profile changes preserve snapshots, serialize concurrent adjustments and replay safely",
   () =>
@@ -61,11 +61,13 @@ test(
         { kind: "income" as const, category: "Pay", cents: 100000 },
         { kind: "purchase" as const, category: "Dining", cents: 55000 },
       ];
-      expect(forecast({ ...next, budget: profile }, rows)).toMatchObject({
+      expect(
+        calculateFinancialForecast({ ...next, budget: profile }, rows),
+      ).toMatchObject({
         projected: 235000,
         recorded: 45000,
       });
-      expect(forecast(next, rows).projected).toBe(240000);
+      expect(calculateFinancialForecast(next, rows).projected).toBe(240000);
     }, true),
   30000,
 );

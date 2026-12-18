@@ -1,24 +1,24 @@
-import { groupKey } from "../../shared/contracts/financial-planning";
+import { categoryGroupKey } from "../../shared/contracts/financial-planning";
 import { useState } from "react";
 import {
-  current,
-  forecast,
-  type Goal,
+  resolveMonthlyPlan,
+  calculateFinancialForecast,
+  type SavingsGoal,
 } from "../../shared/contracts/financial-planning";
-import type { View } from "../../shared/contracts/manual";
-import { progress } from "../../shared/contracts/goals";
+import type { LedgerSnapshot } from "../../shared/contracts/manual-transactions";
+import { calculateSavingsGoalProgress } from "../../shared/contracts/goals";
 import { money, amount } from "./amount";
 import type { Props } from "./FinancialPlanningSettings";
 import lake from "./study/lake.png";
-type Data = Omit<Props, "rows"> & { rows: View["rows"] };
+type Data = Omit<Props, "rows"> & { rows: LedgerSnapshot["rows"] };
 export function Overview({
   p,
   month,
   rows,
   inspect,
 }: Data & { inspect: (id: string) => void }) {
-  const plan = current(p, month),
-    f = forecast(plan, rows),
+  const plan = resolveMonthlyPlan(p, month),
+    f = calculateFinancialForecast(plan, rows),
     rate = f.budget ? Math.round((100 * f.spent) / f.budget) : null;
   const spending = rows.filter(
     (r) => r.kind === "purchase" || r.kind === "refund",
@@ -126,7 +126,7 @@ export function Overview({
               />
             )}
           </summary>
-          {list(spending.filter((r) => groupKey(plan, r) === l.key))}
+          {list(spending.filter((r) => categoryGroupKey(plan, r) === l.key))}
           Remaining · {money(l.limit - l.spent)}
         </details>
       ))}
@@ -134,7 +134,7 @@ export function Overview({
   );
 }
 export function Goals({ p, month, rows, submit }: Data) {
-  const [draft, edit] = useState<Goal>(),
+  const [draft, edit] = useState<SavingsGoal>(),
     [error, warn] = useState("");
   const goals = [...(p.goals ?? [])].sort((a, b) => a.priority - b.priority);
   if (draft)
@@ -225,7 +225,7 @@ export function Goals({ p, month, rows, submit }: Data) {
         New goal
       </button>
       {goals.map((g) => {
-        const a = progress(p, g, month);
+        const a = calculateSavingsGoalProgress(p, g, month);
         return (
           <section key={g.id}>
             <h2>

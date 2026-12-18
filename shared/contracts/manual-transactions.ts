@@ -1,4 +1,4 @@
-export const kinds = [
+export const transactionKinds = [
   "purchase",
   "refund",
   "income",
@@ -9,17 +9,22 @@ export const kinds = [
 ] as const;
 import { z } from "zod";
 
-const positive = z.int().positive();
-const text = z
+const positiveIntegerSchema = z.int().positive();
+const transactionTextSchema = z
   .string()
   .trim()
   .min(1)
   .max(160)
   .regex(/^[^\p{Cc}]+$/u);
-const base = { key: z.uuid() };
-const existing = { ...base, id: z.uuid(), rev: positive, reason: text };
+const operationFields = { key: z.uuid() };
+const existingTransactionFields = {
+  ...operationFields,
+  id: z.uuid(),
+  rev: positiveIntegerSchema,
+  reason: transactionTextSchema,
+};
 // Optional on the wire for historical replay and installations without a plan.
-const attribution = {
+const planAttributionFields = {
   planRev: z.int().nonnegative().optional(),
   planMonth: z
     .string()
@@ -27,41 +32,43 @@ const attribution = {
     .optional(),
   categoryId: z.uuid().nullable().optional(),
 };
-export const command = z.discriminatedUnion("action", [
+export const manualTransactionCommandSchema = z.discriminatedUnion("action", [
   z.strictObject({
-    ...base,
+    ...operationFields,
     action: z.literal("add"),
     date: z.iso.date().refine((s) => !s.startsWith("0000")),
     currency: z.literal("CAD"),
-    merchant: text,
-    kind: z.enum(kinds).optional(),
+    merchant: transactionTextSchema,
+    kind: z.enum(transactionKinds).optional(),
     account: z.enum(["unknown", "chequing", "card", "savings"]).optional(),
     pending: z.boolean().optional(),
     related: z.uuid().optional(),
     // Older receipts must still parse. New writes require an explicit decision after replay lookup.
     payment: z.enum(["independent", "counterpart"]).optional(),
-    relatedRev: positive.optional(),
-    ...attribution,
-    category: text,
-    cents: positive,
+    relatedRev: positiveIntegerSchema.optional(),
+    ...planAttributionFields,
+    category: transactionTextSchema,
+    cents: positiveIntegerSchema,
   }),
   z.strictObject({
-    ...existing,
+    ...existingTransactionFields,
     action: z.literal("edit"),
-    reason: text.optional(),
-    ...attribution,
-    category: text.optional(),
-    cents: positive.optional(),
+    reason: transactionTextSchema.optional(),
+    ...planAttributionFields,
+    category: transactionTextSchema.optional(),
+    cents: positiveIntegerSchema.optional(),
     posted: z.iso.date().optional(),
   }),
   z.strictObject({
-    ...existing,
+    ...existingTransactionFields,
     action: z.literal("undo"),
     operation: z.uuid(),
   }),
 ]);
-export type Command = z.infer<typeof command>;
-export type Receipt = {
+export type ManualTransactionCommand = z.infer<
+  typeof manualTransactionCommandSchema
+>;
+export type TransactionReceipt = {
   key: string;
   id: string;
   rev: number;
@@ -69,7 +76,7 @@ export type Receipt = {
   r: number;
   cents: number;
 };
-export type View = {
+export type LedgerSnapshot = {
   plans?: import("./financial-planning.js").FinancialPlans;
   l: number;
   r: number;
@@ -81,7 +88,7 @@ export type View = {
     id: string;
     date: string;
     merchant: string;
-    kind: (typeof kinds)[number];
+    kind: (typeof transactionKinds)[number];
     account: string;
     posted: string | null;
     pending: boolean;
@@ -102,12 +109,15 @@ export type View = {
 };
 
 // Only full snapshots replace the visible totals. Receipts are historical.
-export function display(current: View, incoming: View) {
+export function selectLatestSnapshot(
+  current: LedgerSnapshot,
+  incoming: LedgerSnapshot,
+) {
   return incoming.l < current.l || incoming.r < current.r ? current : incoming;
 }
 
-export function totals(
-  rows: (Pick<View["rows"][number], "cents" | "kind" | "account"> & {
+export function calculateLedgerTotals(
+  rows: (Pick<LedgerSnapshot["rows"][number], "cents" | "kind" | "account"> & {
     related?: string | null;
   })[],
 ) {

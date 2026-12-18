@@ -3,8 +3,8 @@ import { readOwnerState } from "../access/owner.repository.js";
 import { claimOperation } from "../common/operation-key.repository.js";
 import { Refusal } from "../common/refusal.error.js";
 import {
-  change,
-  current,
+  financialPlanCommandSchema,
+  resolveMonthlyPlan,
 } from "../../../shared/contracts/financial-planning.js";
 import {
   readPlans,
@@ -20,7 +20,7 @@ export async function savePlan(
   owner: string,
   input: unknown,
 ) {
-  const parsed = change.safeParse(input);
+  const parsed = financialPlanCommandSchema.safeParse(input);
   if (!parsed.success) throw new Refusal("invalid");
   const command = parsed.data,
     { month, key } = command,
@@ -101,7 +101,7 @@ export async function savePlan(
     };
   } else if (command.action === "open") {
     if (plans.months[month]) return { rev: plans.rev };
-    plans.months[month] = current(plans, month);
+    plans.months[month] = resolveMonthlyPlan(plans, month);
   } else if (command.action === "apply") plans.months[month] = command.next;
   else {
     const value =
@@ -112,7 +112,9 @@ export async function savePlan(
     const { kind, id } = value;
     const rest = plans.profiles.filter((v) => v.id !== id);
     if (command.action === "retire") {
-      if (current({ ...plans, months: {} }, "9999-12")[kind].id === id)
+      if (
+        resolveMonthlyPlan({ ...plans, months: {} }, "9999-12")[kind].id === id
+      )
         throw new Refusal("invalid");
       plans.profiles = rest;
     } else {
@@ -132,7 +134,7 @@ export async function savePlan(
       if (
         command.action === "default" ||
         !prior.length ||
-        current({ ...plans, months: {} }, month)[kind].id === id
+        resolveMonthlyPlan({ ...plans, months: {} }, month)[kind].id === id
       ) {
         plans.defaults = plans.defaults.filter(
           (entry) => entry.month !== month || entry.value.kind !== kind,

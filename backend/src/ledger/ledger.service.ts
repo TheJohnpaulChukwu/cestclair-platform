@@ -9,10 +9,10 @@ import { appConfig } from "../config/app.config.js";
 import type pg from "pg";
 import { savePlan } from "../financial-planning/financial-planning.service.js";
 import {
-  command,
-  type Receipt,
-  type View,
-} from "../../../shared/contracts/manual.js";
+  manualTransactionCommandSchema,
+  type TransactionReceipt,
+  type LedgerSnapshot,
+} from "../../../shared/contracts/manual-transactions.js";
 import { z } from "zod";
 import { Signals } from "./ledger.signals.js";
 import { post } from "./posting.service.js";
@@ -53,12 +53,12 @@ export class Ledger {
   }
 
   /** Validate a bounded manual command before the posting transaction. */
-  async write(input: unknown): Promise<Receipt> {
+  async write(input: unknown): Promise<TransactionReceipt> {
     let data;
     try {
       if (Buffer.byteLength(JSON.stringify(input)) > appConfig.requestBodyBytes)
         throw new Refusal("size");
-      data = command.parse(input);
+      data = manualTransactionCommandSchema.parse(input);
     } catch (e) {
       const code = e instanceof Refusal ? e.message : "invalid";
       this.signals.record(code);
@@ -70,7 +70,7 @@ export class Ledger {
   }
 
   /** Read a saved receipt without preventing a later write. */
-  async receipt(key: string): Promise<Receipt | null> {
+  async receipt(key: string): Promise<TransactionReceipt | null> {
     if (!z.uuid().safeParse(key).success) throw new Refusal("invalid");
     return this.run("read", async (db) => {
       await readOwnerState(db, this.owner, false);
@@ -96,7 +96,7 @@ export class Ledger {
   }
 
   /** Read entries and plans from a single repeatable snapshot. */
-  async read(): Promise<View> {
+  async read(): Promise<LedgerSnapshot> {
     return this.run("read", (db) =>
       snapshot(db, this.owner, this.controls.afterVersion),
     );

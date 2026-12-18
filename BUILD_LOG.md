@@ -455,3 +455,7 @@ Tree 1b15d28959b5c78fb5ca4e3b946d80de69509602 before this log entry passed npm r
 ## Naming in context · 17 December 2026
 
 Updated the mandatory standard, portable starter and PR checklist to require meaningful names at the point of use. Reviewed domain, action, quantity, permission and short local examples. Documentation only. Existing code and external contracts are unchanged.
+
+## Semantic naming · Shared contracts · 17 December 2026
+
+Local refactor/semantic-naming stacks on 0fbf2f4. Renamed internal types, helpers and validation schemas with their importers. Preserved serialized names, discriminators and the existing receipt and snapshot shapes. All 157 Vitest cases, types and documentation checks passed. No migration.

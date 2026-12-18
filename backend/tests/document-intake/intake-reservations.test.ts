@@ -21,7 +21,7 @@ import {
   checkSchema,
 } from "../../src/infrastructure/database/schema.migrations.js";
 import { post } from "../../src/ledger/posting.service.js";
-import { command } from "../../../shared/contracts/manual.js";
+import { manualTransactionCommandSchema } from "../../../shared/contracts/manual-transactions.js";
 import { Ledger } from "../../src/ledger/ledger.service.js";
 
 const MiB = 1024 * 1024;
@@ -150,7 +150,7 @@ test(
       ]);
       const pool = connect(),
         db = await pool.connect();
-      const input = command.parse({
+      const input = manualTransactionCommandSchema.parse({
         action: "add",
         key: randomUUID(),
         date: "2026-12-01",

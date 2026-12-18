@@ -4,8 +4,8 @@ import { isolated, principal } from "../support/manual-fixture.js";
 import { Ledger } from "../../src/ledger/ledger.service.js";
 import { seed } from "../support/seed.js";
 import {
-  forecast,
-  current,
+  calculateFinancialForecast,
+  resolveMonthlyPlan,
 } from "../../../shared/contracts/financial-planning.js";
 test(
   "approval is bound to ledger and plan inputs and exact retry replays",
@@ -16,9 +16,9 @@ test(
         month = "2026-12";
       await seed(a);
       const v = await a.read(),
-        next = current(v.plans!, month);
+        next = resolveMonthlyPlan(v.plans!, month);
       next.budget.lines.find((x) => x.name === "Dining")!.cents = 40000;
-      expect(forecast(next, v.rows).projected).toBe(115000);
+      expect(calculateFinancialForecast(next, v.rows).projected).toBe(115000);
       const cmd = {
         key: id(),
         month,
@@ -44,7 +44,9 @@ test(
       ).rejects.toThrow("conflict");
       const fresh = await a.read();
       expect(fresh.plans!.rev).toBe(v.plans!.rev);
-      expect(forecast(next, fresh.rows).projected).toBe(60000);
+      expect(calculateFinancialForecast(next, fresh.rows).projected).toBe(
+        60000,
+      );
       const approved = { ...cmd, basis: { l: fresh.l, r: fresh.r } };
       const saved = await a.plan(approved);
       await expect(b.plan({ ...approved, key: id() })).rejects.toThrow(

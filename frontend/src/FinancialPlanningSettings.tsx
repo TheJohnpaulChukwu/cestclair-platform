@@ -1,17 +1,17 @@
 import { useState } from "react";
 import {
-  current,
-  forecast,
-  type Template,
-  type Pair,
+  resolveMonthlyPlan,
+  calculateFinancialForecast,
+  type FinancialProfile,
+  type MonthlyFinancialPlan,
   type FinancialPlans,
-  type Entry,
+  type ForecastEntry,
 } from "../../shared/contracts/financial-planning";
 import { amount, money } from "./amount";
 export type Props = {
   p: FinancialPlans;
   month: string;
-  rows: Entry[];
+  rows: ForecastEntry[];
   submit: (data: object) => Promise<void>;
 };
 export function FinancialPlanningSettings({
@@ -21,26 +21,26 @@ export function FinancialPlanningSettings({
   submit,
   basis,
 }: Props & { basis: { l: number; r: number } }) {
-  const plan = current(p, month),
-    defaults = current({ ...p, months: {} }, month);
-  const [draft, set] = useState<Template>(),
+  const plan = resolveMonthlyPlan(p, month),
+    defaults = resolveMonthlyPlan({ ...p, months: {} }, month);
+  const [draft, set] = useState<FinancialProfile>(),
     [once, mode] = useState(false),
-    [preview, setPreview] = useState<Pair>(),
+    [preview, setPreview] = useState<MonthlyFinancialPlan>(),
     [seen, acknowledge] = useState(basis),
     [error, warn] = useState("");
-  function show(pair?: Pair) {
+  function show(pair?: MonthlyFinancialPlan) {
     setPreview(pair);
     acknowledge(basis);
   }
   const stale = seen.l !== basis.l || seen.r !== basis.r;
-  function edit(t: Template, monthly = false) {
+  function edit(t: FinancialProfile, monthly = false) {
     set(t);
     mode(monthly);
     show(undefined);
     warn("");
   }
-  function impact(a: Pair) {
-    const f = forecast(a, rows);
+  function impact(a: MonthlyFinancialPlan) {
+    const f = calculateFinancialForecast(a, rows);
     return (
       money(f.budget) +
       " budget · " +
@@ -222,7 +222,8 @@ export function FinancialPlanningSettings({
           </button>
           <button
             disabled={
-              current({ ...p, months: {} }, "9999-12")[t.kind].id === t.id
+              resolveMonthlyPlan({ ...p, months: {} }, "9999-12")[t.kind].id ===
+              t.id
             }
             onClick={() => void submit({ action: "retire", id: t.id })}
           >

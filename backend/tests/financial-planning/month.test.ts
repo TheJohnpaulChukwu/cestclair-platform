@@ -3,14 +3,14 @@ import { randomUUID as id } from "node:crypto";
 import { isolated, principal, latch } from "../support/manual-fixture.js";
 import { Ledger } from "../../src/ledger/ledger.service.js";
 import {
-  current,
-  forecast,
+  resolveMonthlyPlan,
+  calculateFinancialForecast,
 } from "../../../shared/contracts/financial-planning.js";
-import type { View } from "../../../shared/contracts/manual.js";
+import type { LedgerSnapshot } from "../../../shared/contracts/manual-transactions.js";
 import { seed } from "../support/seed.js";
 const dec = "2026-12",
   jan = "2027-01";
-function entry(v: View, month = jan, category = "Dining") {
+function entry(v: LedgerSnapshot, month = jan, category = "Dining") {
   return {
     action: "add",
     key: id(),
@@ -22,8 +22,9 @@ function entry(v: View, month = jan, category = "Dining") {
     planRev: v.plans!.rev,
     planMonth: month,
     categoryId:
-      current(v.plans!, month).budget.lines.find((l) => l.name === category)
-        ?.id ?? null,
+      resolveMonthlyPlan(v.plans!, month).budget.lines.find(
+        (l) => l.name === category,
+      )?.id ?? null,
   };
 }
 test.each(["purchase", "refund", "edit"])(
@@ -34,7 +35,7 @@ test.each(["purchase", "refund", "edit"])(
         b = new Ledger(connect(), principal);
       await seed(a);
       const v = await a.read(),
-        pair = current(v.plans!, dec),
+        pair = resolveMonthlyPlan(v.plans!, dec),
         original = pair.budget.lines[1]!,
         replacement = { name: "Groceries", id: id(), cents: 0 };
       const old = entry(v, dec, "Groceries"),
@@ -113,10 +114,12 @@ test.each(["purchase", "refund", "edit"])(
       expect(saved.rows.find((r) => r.id === receipt.id)?.categoryId).toBe(
         original.id,
       );
-      expect(forecast(pair, saved.rows).projected).toBe(120000);
+      expect(calculateFinancialForecast(pair, saved.rows).projected).toBe(
+        120000,
+      );
       if (kind === "purchase")
         expect(
-          forecast(pair, saved.rows).lines.find(
+          calculateFinancialForecast(pair, saved.rows).lines.find(
             (line) => line.key === original.id,
           )?.spent,
         ).toBe(48000);
@@ -132,7 +135,9 @@ test.each(["purchase", "refund", "edit"])(
       };
       const changedRow = await b.write(move);
       if (kind === "purchase")
-        expect(forecast(pair, (await a.read()).rows)).toMatchObject({
+        expect(
+          calculateFinancialForecast(pair, (await a.read()).rows),
+        ).toMatchObject({
           spent: 246000,
           projected: 110000,
         });
@@ -159,7 +164,7 @@ test.each(["budget", "income", "replacement"])(
       await seed(a);
       const v = await a.read(),
         cmd = entry(v),
-        expected = current(v.plans!, jan);
+        expected = resolveMonthlyPlan(v.plans!, jan);
       const receipt = await a.write(cmd);
       const saved = await a.read();
       expect(saved.plans!.months[jan]).toEqual(expected);
@@ -195,8 +200,8 @@ test.each(["budget", "income", "replacement"])(
       expect(after.plans!.months[jan]).toEqual(expected);
       expect(after.plans!.months[dec]).toEqual(v.plans!.months[dec]);
       expect(
-        forecast(
-          current(after.plans!, jan),
+        calculateFinancialForecast(
+          resolveMonthlyPlan(after.plans!, jan),
           after.rows.filter((r) => r.date.startsWith(jan)),
         ),
       ).toMatchObject({ spent: 10000, projected: 120000, recorded: -10000 });
@@ -211,7 +216,9 @@ test.each(["open", "save", "default"])(
         const a = new Ledger(connect(), principal);
         await seed(a);
         const initial = await a.read();
-        const profile = structuredClone(current(initial.plans!, jan).budget);
+        const profile = structuredClone(
+          resolveMonthlyPlan(initial.plans!, jan).budget,
+        );
         profile.lines[2]!.cents = 85000;
         if (action === "default") {
           profile.id = id();
@@ -292,7 +299,9 @@ test(
         new Ledger(connect(), principal, { afterCommit: fail }).write(cmd),
       ).rejects.toThrow();
       const committed = await a.read();
-      expect(committed.plans!.months[jan]).toEqual(current(v.plans!, jan));
+      expect(committed.plans!.months[jan]).toEqual(
+        resolveMonthlyPlan(v.plans!, jan),
+      );
       expect(await a.resolve(cmd.key)).toEqual({ committed: true });
       expect(await a.write(cmd)).toEqual(await a.receipt(cmd.key));
       expect(await a.read()).toEqual(committed);
@@ -323,7 +332,7 @@ test.each(["income", "budget"])(
         saved.rows.find((r) => r.date === earlier.date)?.categoryId,
       ).toBeNull();
       const pair = saved.plans!.months[jan]!;
-      expect(pair).toEqual(current(original.plans!, jan));
+      expect(pair).toEqual(resolveMonthlyPlan(original.plans!, jan));
       expect(pair[kind === "income" ? "budget" : "income"].lines).toHaveLength(
         0,
       );
@@ -376,7 +385,9 @@ test(
         ).toBe(1);
       const next = await b.read();
       expect(next.plans!.rev).toBe(v.plans!.rev + 1);
-      expect(next.plans!.months[jan]).toEqual(current(v.plans!, jan));
+      expect(next.plans!.months[jan]).toEqual(
+        resolveMonthlyPlan(v.plans!, jan),
+      );
       expect(next.rows.filter((r) => r.id === x.id)).toHaveLength(1);
     }),
   30000,
