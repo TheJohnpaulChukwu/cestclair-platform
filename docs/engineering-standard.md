@@ -55,6 +55,12 @@ Treat readability and simplicity as high-priority requirements in every project,
 - Use comments for the reason behind a decision, a non-obvious invariant or a failure mode. Keep required API documentation current. Avoid narrating syntax. Group code that changes for the same reason and avoid splitting a readable sequence merely to meet a line count.
 - During self-review, read the diff as a newcomer. Trace a success and a failure, remove unnecessary indirection and simplify confusing sections before committing. Treat unresolved ambiguity in consequential code as a review blocker.
 
+### Naming in context
+
+**Names must communicate intent in context.** Apply this to every identifier, folder, file, test, configuration key and database object. Name values by what they represent, booleans as predicates, methods by action and effect, classes by responsibility and paths by capability and role. Use consistent domain terms and explicit units where relevant. Choose the shortest unambiguous name at the point of use. During review, flag names that force readers to inspect the implementation to discover their purpose. Respect established external contracts.
+
+Read the path, signature and call site first. For example, `financial-planning` identifies the business capability, `reserveUploadCapacity` describes a state change and `maxFilesPerBatch` identifies both the quantity and its scope. Use `hasUploadPermission` when checking authorization alone. A broader name like `canUpload` implies a decision about all relevant conditions. A short name like `slot` is clear inside a loop over `batch.slots`.
+
 ### Application configuration and database ownership
 
 - Each deployable application owns one discoverable configuration entry point with named, typed settings and explicit units. Keep secrets in trusted runtime inputs. Frontend configuration is public. Validate externally supplied settings before use. Keep authoritative business policy in one place.

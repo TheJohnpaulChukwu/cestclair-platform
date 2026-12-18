@@ -451,3 +451,7 @@ Reviewed the changes from 04ff883 through the candidate tree 76604f0789b3c133033
 Local refactor/financial-planning stacks on a846a9f. Renamed the [backend module](backend/src/financial-planning/financial-planning.service.ts), matching tests, shared contract and React settings component together. The API path, payload fields, database schema and financial behavior remain unchanged. All 20 planning cases passed before and after the move, including unauthorized access, retry and conflict cases. Four repository structure checks passed. Reviewed the diff and checked stale imports and links.
 
 Tree 1b15d28959b5c78fb5ca4e3b946d80de69509602 before this log entry passed npm run verify with 157 Vitest cases, 55 Python cases and 40 Chrome journeys. Separate npm run verify --workspace backend and npm run verify --workspace frontend passed 109 and 23 tests respectively. Local synthetic verification only. No independent assessment, publication or deployment.
+
+## Naming in context · 17 December 2026
+
+Updated the mandatory standard, portable starter and PR checklist to require meaningful names at the point of use. Reviewed domain, action, quantity, permission and short local examples. Documentation only. Existing code and external contracts are unchanged.
