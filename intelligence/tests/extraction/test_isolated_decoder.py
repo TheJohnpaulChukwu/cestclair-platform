@@ -28,7 +28,8 @@ class IsolationTests(unittest.IsolatedAsyncioTestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name).resolve()
-        (root / KEY).write_bytes(b"only this file")
+        self.source = root / KEY
+        self.source.write_bytes(b"only this file")
         self.cli = AsyncMock(return_value=PAYLOAD)
         target = "intelligence.extraction.infrastructure.podman_decoder.exchange_decoder_bytes"
         self.enterContext(patch(target, self.cli))
@@ -102,3 +103,22 @@ class IsolationTests(unittest.IsolatedAsyncioTestCase):
         self.cli.side_effect = [TimeoutError(), OSError("private diagnostics")]
         with self.assertRaisesRegex(RuntimeError, "decoder cleanup uncertain"):
             await self.decode(JOB)
+
+    async def test_recheck_each_snapshot(self) -> None:
+        """Never pass changed bytes on the first attempt or after interruption."""
+        for data in (b"", b"only that file", b"only this", b"only this file!"):
+            self.source.write_bytes(data)
+            with self.assertRaises(OSError):
+                await self.decode(JOB)
+            self.cli.assert_not_awaited()
+        self.source.write_bytes(b"only this file")
+        for bad in (
+            JOB._replace(receipt_owner="foreign"),
+            JOB._replace(expected_bytes=0),
+            JOB._replace(expected_bytes=15),
+        ):
+            with self.assertRaises(OSError):
+                await self.decode(bad)
+        self.cli.assert_not_awaited()
+        await self.decode(JOB)
+        self.assertEqual(self.cli.await_args_list[0].args[1], b"only this file")

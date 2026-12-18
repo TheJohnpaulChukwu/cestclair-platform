@@ -18,6 +18,9 @@ JOB = JobClaim(
     ),
     4102444800000,
     5,
+    "fixture",
+    1,
+    "b" * 64,
 )
 REPLY = encode_frame({**BASE, "type": "error", "code": "encrypted"}, IDS, "reply")
 

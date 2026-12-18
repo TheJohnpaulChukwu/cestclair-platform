@@ -511,3 +511,7 @@ Separated the prototype mount and verified unchanged component bodies. Initial a
 A combined percentage can hide a production regression when prototype tests improve. Keep all source in the combined result and check production independently. With 68 passing tests, a temporary 100% production line floor rejected 426 of 473 lines (90.06%). The final 90% floor passed. Combined coverage reached 865 of 1,064 lines (81.29%) from 18.23%. Both scopes also enforce statement, function and branch floors.
 
 Clean frontend workspace verification passed. Final local verification passed 203 Vitest tests, 55 Python tests and 40 Chrome journeys. Browser journeys are separate from unit coverage. No hosted run or publication.
+
+## V2.1.5 · Receipt integrity and owner-bound leases
+
+An equal-length synthetic substitution reached the recording child. Regression tests failed on changed bytes, missing claim metadata and an unrelated login receiving a lease. Migration 13 scopes all lease operations, with explicit provisioning and no table grant. The manager verifies the immutable buffer on every attempt. Restart tests proved two damaged attempts produced no ready reply, identical restoration published once and persistent damage exhausted retries with no evidence. Local verification passed 56 Python tests, 205 Vitest tests and 40 Chrome journeys. No native model or Podman run. Keep intake-backed extraction disabled pending independent retest.

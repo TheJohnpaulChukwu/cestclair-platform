@@ -30,7 +30,18 @@ class PostgresJobQueue:
         row = await cursor.fetchone()
         if row is None:
             return None
-        job, source, attempt, key, kind, deadline, heartbeat = row
+        (
+            job,
+            source,
+            attempt,
+            key,
+            kind,
+            deadline,
+            owner,
+            size,
+            fingerprint,
+            heartbeat,
+        ) = row
         identity = {
             name: str(value).replace("-", "")
             for name, value in zip(
@@ -41,6 +52,13 @@ class PostgresJobQueue:
             raise ValueError("invalid deadline")
         if type(heartbeat) is not int or heartbeat <= 0:
             raise ValueError("invalid heartbeat")
+        if (
+            not isinstance(owner, str)
+            or not owner
+            or type(size) is not int
+            or not isinstance(fingerprint, str)
+        ):
+            raise ValueError("invalid receipt")
         frame = encode_frame(
             {
                 "version": 1,
@@ -52,7 +70,7 @@ class PostgresJobQueue:
             identity,
             "job",
         )
-        return JobClaim(identity, frame, deadline, heartbeat)
+        return JobClaim(identity, frame, deadline, heartbeat, owner, size, fingerprint)
 
     async def renew_lease(self, claim: JobClaim) -> bool:
         """Extend a current attempt without moving its absolute deadline."""

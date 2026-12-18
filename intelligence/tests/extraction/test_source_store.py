@@ -14,7 +14,15 @@ KEY = "d" * 32
 FRAME = encode_frame(
     {"version": 1, **IDS, "type": "job", "storageKey": KEY, "format": "png"}, IDS, "job"
 )
-JOB = JobClaim(IDS, FRAME, 4102444800000, 100)
+JOB = JobClaim(
+    IDS,
+    FRAME,
+    4102444800000,
+    100,
+    "fixture_diner_one",
+    14,
+    "99c263cb82b8b81076fd059d80d471e8e28feb6468f39d904c8b5c1d718b77b0",
+)
 
 
 def test_read_only_and_bounded(tmp_path: Path) -> None:

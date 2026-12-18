@@ -30,9 +30,9 @@ class PostgresJobQueueTests(unittest.IsolatedAsyncioTestCase):
         row = (job, source, attempt, "a" * 32, "png")
         self.cursor.fetchone.side_effect = [
             None,
-            (*row, None, 5000),
-            (*row, 123, 0),
-            (*row, 123, 5000),
+            (*row, None, "fixture", 1, "b" * 64, 5000),
+            (*row, 123, "fixture", 1, "b" * 64, 0),
+            (*row, 123, "fixture", 1, "b" * 64, 5000),
             (True,),
             (False,),
         ]
@@ -47,6 +47,10 @@ class PostgresJobQueueTests(unittest.IsolatedAsyncioTestCase):
         ids = {"job": job.hex, "source": source.hex, "attempt": attempt.hex}
         self.assertEqual(claim.identity, ids)
         self.assertEqual(parse_frame(claim.frame, ids, "job")["format"], "png")
+        self.assertEqual(
+            (claim.receipt_owner, claim.expected_bytes, claim.fingerprint),
+            ("fixture", 1, "b" * 64),
+        )
         self.assertEqual(claim.deadline_ms, 123)
         self.assertEqual(claim.heartbeat_ms, 5000)
         self.assertTrue(await self.queue.renew_lease(claim))

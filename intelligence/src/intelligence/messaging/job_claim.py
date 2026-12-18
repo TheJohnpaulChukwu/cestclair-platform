@@ -15,3 +15,6 @@ class JobClaim(NamedTuple):
     frame: bytes
     deadline_ms: int
     heartbeat_ms: int
+    receipt_owner: str
+    expected_bytes: int
+    fingerprint: str

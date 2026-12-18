@@ -49,8 +49,8 @@ async function seed(admin: pg.Client) {
   );
   return job;
 }
-const grant =
-  "create role manager login; grant usage on schema delivery to manager; grant execute on all functions in schema delivery to manager";
+const grant = `create role manager login; grant usage on schema delivery to manager; grant execute on all functions in schema delivery to manager;
+ insert into delivery.worker_owners values('manager','${ownerId}')`;
 const claim = async (pool: pg.Pool) =>
   (await pool.query("select * from delivery.claim()")).rows;
 const finish = async (
@@ -92,7 +92,13 @@ test(
       ).flat();
       expect(leases).toHaveLength(1);
       const first = leases[0];
-      expect(first).toMatchObject({ job, format: "pdf" });
+      expect(first).toMatchObject({
+        job,
+        format: "pdf",
+        receipt_owner: ownerId,
+        expected_bytes: 1,
+        fingerprint: "b".repeat(64),
+      });
       const renew = async () =>
         (
           await worker.query("select delivery.renew($1,$2) ok", [
@@ -352,3 +358,33 @@ test(
     }),
   15000,
 );
+
+test("a worker cannot claim, renew or settle outside its assigned owner", () =>
+  withIsolatedLedger(async (admin, connect) => {
+    const job = await seed(admin);
+    await admin.query(grant);
+    await admin.query(
+      "create role outsider login; grant usage on schema delivery to outsider; grant execute on all functions in schema delivery to outsider",
+    );
+    const outsider = connect("outsider");
+    expect(await claim(outsider)).toEqual([]);
+    await admin.query(
+      "insert into delivery.worker_owners values('outsider',$1)",
+      [otherOwnerId],
+    );
+    expect(await claim(outsider)).toEqual([]);
+    const [lease] = await claim(connect("manager"));
+    expect(lease.job).toBe(job);
+    expect(
+      (
+        await outsider.query("select delivery.renew($1,$2) as ok", [
+          job,
+          lease.attempt,
+        ])
+      ).rows,
+    ).toEqual([{ ok: false }]);
+    expect(await finish(outsider, job, lease.attempt, null)).toBe(false);
+    await expect(
+      outsider.query("select * from delivery.worker_owners"),
+    ).rejects.toMatchObject({ code: "42501" });
+  }));

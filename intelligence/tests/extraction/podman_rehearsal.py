@@ -39,11 +39,11 @@ class PodmanTests(unittest.IsolatedAsyncioTestCase):
             patch.dict(os.environ, {"PGPASSWORD": "synthetic"}),
         ):
             root = Path(folder).resolve()
-            (root / KEY).write_bytes(b"assigned")
+            (root / KEY).write_bytes(b"only this file")
             sibling = root / "sibling"
             sibling.write_bytes(b"unassigned")
             checks = {
-                "input": '[ "$(cat)" = assigned ]',
+                "input": '[ "$(cat)" = "only this file" ]',
                 "sibling": f"[ ! -r {shlex.quote(str(sibling))} ]",
                 "secrets": "[ ! -r /run/secrets/rhsm ]",
                 "credentials": '[ -z "$PGPASSWORD" ]',
@@ -61,10 +61,10 @@ class PodmanTests(unittest.IsolatedAsyncioTestCase):
             script = "\n".join(
                 f"{check} || echo {name}" for name, check in checks.items()
             )
-            self.assertEqual(await probe(script)(b"assigned"), b"")
+            self.assertEqual(await probe(script)(b"only this file"), b"")
             decode = IsolatedDecoder(
                 LocalSourceStore(root),
-                probe("""[ "$(cat)" = assigned ]
+                probe("""[ "$(cat)" = "only this file" ]
 printf '%s' '{"type":"error","code":"no_rows"}'"""),
             )
             self.assertEqual(

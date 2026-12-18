@@ -11,7 +11,6 @@ import psycopg
 
 from intelligence.extraction.application.isolated_decoder import IsolatedDecoder
 from intelligence.extraction.infrastructure.local_source_store import LocalSourceStore
-from intelligence.messaging.extraction_frame_codec import encode_frame
 from intelligence.messaging.job_claim import JobClaim
 from intelligence.messaging.postgres_worker import run_worker
 from tests.extraction.podman_rehearsal import probe
@@ -36,20 +35,20 @@ async def dummy(claim: JobClaim) -> bytes:
             }
         ],
     }
-    if len(sys.argv) == 3:
+    store = LocalSourceStore(Path(sys.argv[2]).resolve())
+    if sys.argv[3] == "podman":
         body["engine"] = "isolated"
         payload = shlex.quote(json.dumps(body, separators=(",", ":")))
-        # Only the test constant is embedded. The assigned PDF arrives on stdin.
         run = probe(f"""[ "$(cat)" = '%PDF-' ]
 printf '%s' {payload}""")
-        return await IsolatedDecoder(
-            LocalSourceStore(Path(sys.argv[2]).resolve()), run
-        )(claim)
-    return encode_frame(
-        {"version": 1, **claim.identity, **body},
-        claim.identity,
-        "reply",
-    )
+        return await IsolatedDecoder(store, run)(claim)
+
+    async def record(data: bytes) -> bytes:
+        if data != b"%PDF-":
+            raise AssertionError("unverified source reached decoder")
+        return json.dumps(body, separators=(",", ":")).encode()
+
+    return await IsolatedDecoder(store, record)(claim)
 
 
 async def main() -> None:
