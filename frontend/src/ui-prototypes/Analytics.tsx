@@ -1,41 +1,46 @@
 import {
-  reference,
+  buildComparisonSeries,
   comparisons,
   type Comparison,
-  trend,
-  grocery,
-  type summarize,
+  calculateSpendingTrend,
+  summarizeGroceries,
+  type summarizeLedger,
 } from "./ledger.js";
 import { Icon } from "./Icons";
-export type Numbers = ReturnType<typeof summarize>;
-export const cash = (n: number) =>
-  (n < 0 ? "−" : "") + "$" + (Math.abs(n) / 100).toLocaleString("en-CA");
-export const signed = (n: number) => (n > 0 ? "+" : "") + cash(n);
+export type FinancialSummary = ReturnType<typeof summarizeLedger>;
+export const formatScenarioCurrency = (cents: number) =>
+  (cents < 0 ? "−" : "") +
+  "$" +
+  (Math.abs(cents) / 100).toLocaleString("en-CA");
+export const formatSignedCurrency = (cents: number) =>
+  (cents > 0 ? "+" : "") + formatScenarioCurrency(cents);
 export function Analytics({
-  m,
+  summary,
   open,
   comparison,
   compare,
 }: {
-  m: Numbers;
+  summary: FinancialSummary;
   open: (s: string) => void;
   comparison: Comparison;
   compare: (value: Comparison) => void;
 }) {
-  const a = trend(m.rows),
-    b = reference(comparison, m.budget);
-  if (!b) return null;
-  const diff = m.spent - Number(b.at(-1)),
+  const currentTrend = calculateSpendingTrend(summary.rows),
+    comparisonTrend = buildComparisonSeries(comparison, summary.budget);
+  if (!comparisonTrend) return null;
+  const spendingDifferenceCents =
+      summary.spent - Number(comparisonTrend.at(-1)),
     ceiling = comparison === "Budget",
-    g = grocery(m.rows);
+    grocerySummary = summarizeGroceries(summary.rows);
 
-  const scale = Math.ceil(Math.max(...a, ...b) / 100000) * 100000;
+  const scale =
+    Math.ceil(Math.max(...currentTrend, ...comparisonTrend) / 100000) * 100000;
   const points = (values: number[]) =>
     values.reduce(
       (path, v, i) =>
         path + "H" + (i + 1) * 25 + "V" + (152 - (v * 150) / scale),
-      values === b && ceiling
-        ? "M0 " + (152 - (m.budget * 150) / scale)
+      values === comparisonTrend && ceiling
+        ? "M0 " + (152 - (summary.budget * 150) / scale)
         : "M0 152",
     );
   return (
@@ -45,8 +50,9 @@ export function Analytics({
           <h2>Spending</h2>
           <button onClick={() => open("Daily totals")}>
             {ceiling
-              ? cash(Math.abs(diff)) + (diff > 0 ? " over" : " left")
-              : signed(diff) +
+              ? formatScenarioCurrency(Math.abs(spendingDifferenceCents)) +
+                (spendingDifferenceCents > 0 ? " over" : " left")
+              : formatSignedCurrency(spendingDifferenceCents) +
                 (comparison === "March" ? " vs Mar" : " vs avg")}{" "}
             <Icon name="next" />
           </button>
@@ -60,7 +66,7 @@ export function Analytics({
               onChange={(e) => compare(e.target.value as Comparison)}
             >
               {comparisons
-                .filter((c) => reference(c, m.budget))
+                .filter((c) => buildComparisonSeries(c, summary.budget))
                 .map((c) => (
                   <option key={c} value={c}>
                     {c === "Budget"
@@ -80,8 +86,8 @@ export function Analytics({
         >
           <span className="sr">Cumulative spending by day</span>
           <span className="axis">
-            <span>{cash(scale)}</span>
-            <span>{cash(scale / 2)}</span>
+            <span>{formatScenarioCurrency(scale)}</span>
+            <span>{formatScenarioCurrency(scale / 2)}</span>
             <span>$0</span>
           </span>
           <svg
@@ -93,21 +99,21 @@ export function Analytics({
               <path key={y} stroke="var(--rule)" d={"M0 " + y + "H478"} />
             ))}
             <path
-              d={points(b)}
+              d={points(comparisonTrend)}
               stroke="var(--muted)"
               strokeWidth="2"
               fill="none"
               strokeDasharray="5 4"
             />
             <path
-              d={points(a)}
+              d={points(currentTrend)}
               stroke="currentColor"
               strokeWidth="3"
               fill="none"
             />
             <circle
               cx="475"
-              cy={152 - (m.spent * 150) / scale}
+              cy={152 - (summary.spent * 150) / scale}
               r="4"
               fill="currentColor"
             />
@@ -124,7 +130,7 @@ export function Analytics({
           <h2>By category</h2>
           <small>Spent / plan</small>
         </div>
-        {m.categories.map(({ category, used, plan }) => (
+        {summary.categories.map(({ category, used, plan }) => (
           <button
             className={"category " + (used > plan ? "warning" : "")}
             key={category}
@@ -134,9 +140,14 @@ export function Analytics({
             <div>
               {category}
               {used > plan ? (
-                <small>{cash(used - plan)} over</small>
+                <small>{formatScenarioCurrency(used - plan)} over</small>
               ) : category === "Groceries" ? (
-                <small>{signed(g.current - g.prior)} vs Mar 1–19</small>
+                <small>
+                  {formatSignedCurrency(
+                    grocerySummary.current - grocerySummary.prior,
+                  )}{" "}
+                  vs Mar 1–19
+                </small>
               ) : null}
             </div>
             <progress
@@ -145,7 +156,7 @@ export function Analytics({
               max={plan}
             />
             <span>
-              {cash(used)} / {cash(plan)}
+              {formatScenarioCurrency(used)} / {formatScenarioCurrency(plan)}
             </span>
           </button>
         ))}

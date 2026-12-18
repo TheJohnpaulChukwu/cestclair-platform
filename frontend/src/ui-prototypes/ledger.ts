@@ -7,7 +7,7 @@ export const plans = {
   Other: 60000,
 };
 type Category = keyof typeof plans;
-export type Row = {
+export type ScenarioLedgerRow = {
   day: number;
   merchant: string;
   category: Category;
@@ -22,7 +22,7 @@ function entry(
   dollars: number,
   pending = false,
   account = "Credit card",
-): Row {
+): ScenarioLedgerRow {
   return { account, day, merchant, category, amount: dollars * 100, pending };
 }
 const original = [
@@ -85,7 +85,7 @@ export const batch = [
 ];
 export const scenarios = ["Review", "Ordinary", "Repair", "Batch"] as const;
 export type Scenario = (typeof scenarios)[number];
-export function start(scenario: Scenario) {
+export function createLedgerScenario(scenario: Scenario) {
   return {
     scenario,
     completed: false,
@@ -99,16 +99,16 @@ export function start(scenario: Scenario) {
     ).map((): "accept" | "exclude" | "held" => "held"),
   };
 }
-export type Study = ReturnType<typeof start>;
-export function change(
-  s: Study,
+export type LedgerScenarioState = ReturnType<typeof createLedgerScenario>;
+export function applyScenarioAction(
+  state: LedgerScenarioState,
   action:
     "defer" | "undo" | "complete" | "approve" | "upload" | "exclude" | "accept",
   index = -1,
   reason = "",
-): Study {
+): LedgerScenarioState {
   const describe = (verb: string) => [
-    ...s.history,
+    ...state.history,
     (candidates[index]?.merchant ?? "Batch") +
       " · " +
       verb +
@@ -116,52 +116,56 @@ export function change(
   ];
   switch (action) {
     case "defer":
-      return s.choices[index] === "held"
-        ? { ...s, history: describe("Deferred") }
-        : s;
+      return state.choices[index] === "held"
+        ? { ...state, history: describe("Deferred") }
+        : state;
     case "undo":
-      return s.completed ||
-        s.committedRows.includes(index) ||
-        !s.choices[index] ||
-        s.choices[index] === "held"
-        ? s
+      return state.completed ||
+        state.committedRows.includes(index) ||
+        !state.choices[index] ||
+        state.choices[index] === "held"
+        ? state
         : {
-            ...s,
+            ...state,
             history: describe("Draft undone"),
-            choices: s.choices.map((v, i) => (i === index ? "held" : v)),
+            choices: state.choices.map((v, i) => (i === index ? "held" : v)),
           };
     case "complete":
-      if (s.scenario === "Batch" && s.batch === "idle") return s;
-      return s.choices.length !== s.committedRows.length ||
-        s.batch === "ready" ||
-        (s.completed && (s.reviewedBatch || s.batch !== "approved"))
-        ? s
-        : { ...s, completed: true, reviewedBatch: s.batch === "approved" };
+      if (state.scenario === "Batch" && state.batch === "idle") return state;
+      return state.choices.length !== state.committedRows.length ||
+        state.batch === "ready" ||
+        (state.completed && (state.reviewedBatch || state.batch !== "approved"))
+        ? state
+        : {
+            ...state,
+            completed: true,
+            reviewedBatch: state.batch === "approved",
+          };
     case "upload":
-      return s.batch === "idle"
+      return state.batch === "idle"
         ? {
-            ...s,
+            ...state,
             batch: "ready",
             choices:
-              s.scenario === "Batch"
+              state.scenario === "Batch"
                 ? candidates.map(() => "held" as const)
-                : s.choices,
+                : state.choices,
           }
-        : s;
+        : state;
     case "approve": {
-      const committedRows = s.choices.flatMap((v, i) =>
+      const committedRows = state.choices.flatMap((v, i) =>
         v === "held" ? [] : [i],
       );
       if (
-        s.batch !== "ready" &&
-        committedRows.length === s.committedRows.length
+        state.batch !== "ready" &&
+        committedRows.length === state.committedRows.length
       )
-        return s;
-      const m = summarize(s);
+        return state;
+      const m = summarizeLedger(state);
       return {
-        ...s,
+        ...state,
         committedRows,
-        batch: s.batch === "ready" ? "approved" : s.batch,
+        batch: state.batch === "ready" ? "approved" : state.batch,
         history: describe(
           "Approved " +
             m.readyCount +
@@ -172,58 +176,63 @@ export function change(
       };
     }
     default:
-      return s.choices[index] === "held"
+      return state.choices[index] === "held"
         ? {
-            ...s,
+            ...state,
             history: describe(
               action === "accept" ? "Proposed inclusion" : "Proposed exclusion",
             ),
-            choices: s.choices.map((v, i) => (i === index ? action : v)),
+            choices: state.choices.map((v, i) => (i === index ? action : v)),
           }
-        : s;
+        : state;
   }
 }
-export const sum = (rows: Row[]) => rows.reduce((n, r) => n + r.amount, 0);
-export const trend = (rows: Row[]) =>
-  Array.from({ length: 19 }, (_, i) => sum(rows.filter((r) => r.day <= i + 1)));
-export function grocery(rows: Row[]) {
+export const sumRowAmountsCents = (rows: ScenarioLedgerRow[]) =>
+  rows.reduce((n, r) => n + r.amount, 0);
+export const calculateSpendingTrend = (rows: ScenarioLedgerRow[]) =>
+  Array.from({ length: 19 }, (_, i) =>
+    sumRowAmountsCents(rows.filter((r) => r.day <= i + 1)),
+  );
+export function summarizeGroceries(rows: ScenarioLedgerRow[]) {
   return {
-    current: sum(rows.filter((r) => r.category === "Groceries")),
-    prior: sum(priorGroceries),
+    current: sumRowAmountsCents(rows.filter((r) => r.category === "Groceries")),
+    prior: sumRowAmountsCents(priorGroceries),
   };
 }
-export function summarize(s: Study) {
+export function summarizeLedger(state: LedgerScenarioState) {
   const held = candidates.flatMap((row, i) =>
-    s.choices[i] === "held" ? [{ row, i }] : [],
+    state.choices[i] === "held" ? [{ row, i }] : [],
   );
   const accepted = candidates.filter(
-    (_, i) => s.committedRows.includes(i) && s.choices[i] === "accept",
+    (_, i) => state.committedRows.includes(i) && state.choices[i] === "accept",
   );
   const drafts = candidates.flatMap((row, i) =>
-    s.choices[i] && s.choices[i] !== "held" && !s.committedRows.includes(i)
+    state.choices[i] &&
+    state.choices[i] !== "held" &&
+    !state.committedRows.includes(i)
       ? [{ row, i }]
       : [],
   );
   const base =
-    s.scenario === "Repair"
+    state.scenario === "Repair"
       ? [...original, entry(18, "Spruce Auto", "Transport", 1360)]
       : original;
-  const batchRows = s.scenario === "Batch" ? sampleWeek : batch;
-  const added = s.batch === "approved" ? batchRows : [];
+  const batchRows = state.scenario === "Batch" ? sampleWeek : batch;
+  const added = state.batch === "approved" ? batchRows : [];
   const proposed = drafts
-    .filter(({ i }) => s.choices[i] === "accept")
+    .filter(({ i }) => state.choices[i] === "accept")
     .map(({ row }) => row);
-  const ready = [...proposed, ...(s.batch === "ready" ? batchRows : [])];
+  const ready = [...proposed, ...(state.batch === "ready" ? batchRows : [])];
   const posted = [...added, ...accepted];
   const received =
-    s.choices.length + (s.batch === "idle" ? 0 : batchRows.length);
-  const excluded = s.committedRows.length - accepted.length;
+    state.choices.length + (state.batch === "idle" ? 0 : batchRows.length);
+  const excluded = state.committedRows.length - accepted.length;
   const rows = [...base, ...accepted, ...added].sort((a, b) => b.day - a.day);
-  const spent = sum(rows),
-    pending = sum(rows.filter((r) => r.pending));
+  const spent = sumRowAmountsCents(rows),
+    pending = sumRowAmountsCents(rows.filter((r) => r.pending));
   const categories = (Object.keys(plans) as Category[]).map((category) => {
     const items = rows.filter((r) => r.category === category);
-    const used = sum(items),
+    const used = sumRowAmountsCents(items),
       plan = plans[category];
     return { category, items, used, plan, reserve: Math.max(0, plan - used) };
   });
@@ -234,24 +243,24 @@ export function summarize(s: Study) {
     left = budget - spent;
   const income = 240000 * 2,
     expected = 480000;
-  const since = s.completed
-    ? s.reviewedBatch
+  const since = state.completed
+    ? state.reviewedBatch
       ? []
       : added
     : rows.filter((r) => r.day > 12);
-  const purchases = sum(since.filter((r) => r.amount > 0)),
-    refunds = Math.abs(sum(since.filter((r) => r.amount < 0)));
-  const adjustment = s.completed ? 0 : 1000;
+  const purchases = sumRowAmountsCents(since.filter((r) => r.amount > 0)),
+    refunds = Math.abs(sumRowAmountsCents(since.filter((r) => r.amount < 0)));
+  const adjustment = state.completed ? 0 : 1000;
   const delta = refunds - purchases - adjustment;
   return {
     posted,
     received,
     included: posted.length,
     excluded,
-    impact: sum(posted),
-    opening: budget - sum(base),
+    impact: sumRowAmountsCents(posted),
+    opening: budget - sumRowAmountsCents(base),
     drafts,
-    preview: sum(ready),
+    preview: sumRowAmountsCents(ready),
     readyCount: ready.length,
     draftExcluded: drafts.length - proposed.length,
     batchRows,
@@ -283,8 +292,12 @@ const history = [
 ].map((days) =>
   days.map((_, i) => days.slice(0, i + 1).reduce((a, b) => a + b, 0) * 100),
 );
-history.push(trend(march));
-export function reference(kind: Comparison, budget: number, months = history) {
+history.push(calculateSpendingTrend(march));
+export function buildComparisonSeries(
+  kind: Comparison,
+  budget: number,
+  months = history,
+) {
   if (kind === "Budget")
     return budget > 0 ? Array<number>(19).fill(budget) : undefined;
   const selected = months.slice(kind === "March" ? -1 : -3);

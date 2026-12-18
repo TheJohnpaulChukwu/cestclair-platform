@@ -1,4 +1,4 @@
-export type Item = {
+export type ScenarioTransaction = {
   funding?: number;
   detached?: number[];
   id: number;
@@ -9,7 +9,7 @@ export type Item = {
   kind: string;
 };
 export const categories = ["Tech", "Subscriptions", "Household", "Other"];
-export const incoming: Item[] = [
+export const incoming: ScenarioTransaction[] = [
   {
     id: 5,
     day: 4,
@@ -61,8 +61,8 @@ export const incoming: Item[] = [
     kind: "Posted",
   },
 ];
-export function winter() {
-  const rows: Item[] = [
+export function createDecemberScenario() {
+  const rows: ScenarioTransaction[] = [
     {
       id: 0,
       day: 3,
@@ -84,38 +84,49 @@ export function winter() {
     events: [] as {
       id: number;
       reason: string;
-      before: Item | undefined;
-      after: Item;
+      before: ScenarioTransaction | undefined;
+      after: ScenarioTransaction;
     }[],
   };
 }
-export type Winter = ReturnType<typeof winter>;
-export function total(rows: Item[]) {
+export type DecemberLedgerScenario = ReturnType<typeof createDecemberScenario>;
+export function calculateScenarioTotalCents(rows: ScenarioTransaction[]) {
   return rows.reduce(
-    (n, r) =>
+    (n, transaction) =>
       n +
-      (isPair(r) || r.kind === "Transfer" || r.kind === "Separate repayment"
+      (isPair(transaction) ||
+      transaction.kind === "Transfer" ||
+      transaction.kind === "Separate repayment"
         ? 0
-        : r.amount),
+        : transaction.amount),
     0,
   );
 }
-export function post(s: Winter, replace = true, skip = true) {
-  if (s.posted) return s;
-  const approved = incoming.filter((r) => !skip || r.id !== 11);
-  const prior = s.rows.find((r) => r.id === 0);
-  const rows = [...s.rows.filter((r) => !replace || r.id !== 0), ...approved];
+export function postScenarioBatch(
+  state: DecemberLedgerScenario,
+  replace = true,
+  skip = true,
+) {
+  if (state.posted) return state;
+  const approved = incoming.filter(
+    (transaction) => !skip || transaction.id !== 11,
+  );
+  const prior = state.rows.find((transaction) => transaction.id === 0);
+  const rows = [
+    ...state.rows.filter((transaction) => !replace || transaction.id !== 0),
+    ...approved,
+  ];
   return {
     posted: true,
     rows,
     receipt: {
-      before: total(s.rows),
-      after: total(rows),
+      before: calculateScenarioTotalCents(state.rows),
+      after: calculateScenarioTotalCents(rows),
       excluded: Number(skip),
       approved: approved.length,
     },
     events: [
-      ...s.events,
+      ...state.events,
       ...approved.map((after) => ({
         id: after.id,
         before: after.id === 5 && replace ? prior : undefined,
@@ -136,27 +147,33 @@ export function post(s: Winter, replace = true, skip = true) {
     ],
   };
 }
-export function parseAmount(text: string) {
+export function parseScenarioAmountCents(text: string) {
   if (!/^\d{1,6}(\.\d{1,2})?$/.test(text)) return;
   const [units, cents = ""] = text.split(".");
   const amount = Number(units) * 100 + Number(cents.padEnd(2, "0"));
   return amount > 0 ? amount : undefined;
 }
-export function previewAmount(s: Winter, row: Item, value: number) {
-  return total(
-    s.rows.map((r) =>
-      r.id === row.id ? { ...r, amount: Math.sign(r.amount) * value } : r,
+export function previewAmount(
+  state: DecemberLedgerScenario,
+  row: ScenarioTransaction,
+  value: number,
+) {
+  return calculateScenarioTotalCents(
+    state.rows.map((transaction) =>
+      transaction.id === row.id
+        ? { ...transaction, amount: Math.sign(transaction.amount) * value }
+        : transaction,
     ),
   );
 }
-export function correct(
-  s: Winter,
+export function correctScenarioTransaction(
+  state: DecemberLedgerScenario,
   id: number,
   amount: number,
   category: string,
   reason: string,
 ) {
-  const before = s.rows.find((r) => r.id === id);
+  const before = state.rows.find((transaction) => transaction.id === id);
   if (
     !before ||
     isPair(before) ||
@@ -166,26 +183,28 @@ export function correct(
     !categories.includes(category) ||
     (amount !== Math.abs(before.amount) && !reason.trim())
   )
-    return s;
+    return state;
   const after = {
     ...before,
     category,
     amount: before.amount < 0 ? -amount : amount,
   };
   if (after.amount === before.amount && after.category === before.category)
-    return s;
+    return state;
   return {
-    ...s,
-    rows: s.rows.map((r) => (r.id === id ? after : r)),
+    ...state,
+    rows: state.rows.map((transaction) =>
+      transaction.id === id ? after : transaction,
+    ),
     events: [
-      ...s.events,
+      ...state.events,
       { id, reason: reason.trim() || "Category changed", before, after },
     ],
   };
 }
 
 // One review case carries two source observations. Neither is an expense.
-export function isPair(row: Item) {
+export function isPair(row: ScenarioTransaction) {
   return (
     row.kind === "Repayment" ||
     row.kind === "Unlinked" ||
@@ -243,7 +262,7 @@ export const debits = [
 export function debit(id: number | undefined) {
   return debits.find((d) => d.id === id);
 }
-export function pairStatus(state: Winter) {
+export function pairStatus(state: DecemberLedgerScenario) {
   const row = state.rows.find(isPair);
   const held = !!row && row.kind !== "Repayment";
   const detached = row?.detached ?? [];
@@ -258,19 +277,19 @@ export function pairStatus(state: Winter) {
     debtEffect: row && !uncertain ? -row.amount : null,
   };
 }
-export function eligible(state: Winter) {
+export function eligible(state: DecemberLedgerScenario) {
   const { row, held } = pairStatus(state);
   if (!row || !held) return [];
   return debits.filter(
     (d) =>
       !d.used &&
-      !state.rows.some((r) => r.id === d.id) &&
+      !state.rows.some((transaction) => transaction.id === d.id) &&
       d.amount === row.amount &&
       Math.abs(d.day - row.day) <= 2 &&
       (!d.reference || d.reference === cardReference),
   );
 }
-export function suggestions(state: Winter) {
+export function suggestions(state: DecemberLedgerScenario) {
   const { detached } = pairStatus(state);
   return eligible(state)
     .filter((d) => !detached.includes(d.id))
@@ -281,15 +300,15 @@ export function suggestions(state: Winter) {
     );
 }
 export function pairChange(
-  state: Winter,
+  state: DecemberLedgerScenario,
   action: "unlink" | "detach" | "relink",
   reason: string,
   source?: number,
   confirmed = false,
-): Winter {
+): DecemberLedgerScenario {
   const { row, held, uncertain, detached } = pairStatus(state);
   if (!state.posted || !row || !reason.trim()) return state;
-  let after: Item;
+  let after: ScenarioTransaction;
   if (action === "relink") {
     if (
       !confirmed ||
@@ -319,7 +338,9 @@ export function pairChange(
   }
   return {
     ...state,
-    rows: state.rows.map((r) => (r === row ? after : r)),
+    rows: state.rows.map((transaction) =>
+      transaction === row ? after : transaction,
+    ),
     events: [
       ...state.events,
       { id: row.id, before: row, after, reason: reason.trim() },

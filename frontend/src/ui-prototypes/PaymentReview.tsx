@@ -6,12 +6,12 @@ import {
   pairStatus,
   pairChange,
   suggestions,
-  total,
-  type Winter,
+  calculateScenarioTotalCents,
+  type DecemberLedgerScenario,
 } from "./december";
 import { Evidence } from "./Evidence";
-import { Reason } from "./Reason";
-import { cash } from "./Analytics";
+import { CorrectionReason } from "./CorrectionReason";
+import { formatScenarioCurrency } from "./Analytics";
 
 const reasons = {
   detach: [
@@ -24,14 +24,14 @@ const reasons = {
 };
 type Action = keyof typeof reasons;
 function effect(n: number | null) {
-  return n === null ? "On hold" : cash(n);
+  return n === null ? "On hold" : formatScenarioCurrency(n);
 }
 export function PaymentReview({
   state,
   save,
 }: {
-  state: Winter;
-  save: (s: Winter) => void;
+  state: DecemberLedgerScenario;
+  save: (s: DecemberLedgerScenario) => void;
 }) {
   const [action, setAction] = useState<Action>();
   const [source, pick] = useState<number>();
@@ -86,7 +86,8 @@ export function PaymentReview({
       <div className="pair">
         <div>
           <small>Card credit · Dec 7</small>
-          <strong>+{cash(row.amount)}</strong>Ref {cardReference}
+          <strong>+{formatScenarioCurrency(row.amount)}</strong>Ref{" "}
+          {cardReference}
         </div>
         <div>
           <small>Card debt effect</small>
@@ -99,7 +100,8 @@ export function PaymentReview({
         <>
           <h3>Linked debit</h3>
           <p>
-            {linked.account} · Dec {linked.day} · −{cash(linked.amount)}
+            {linked.account} · Dec {linked.day} · −
+            {formatScenarioCurrency(linked.amount)}
           </p>
           <Evidence index={linked.id} />
         </>
@@ -132,7 +134,8 @@ export function PaymentReview({
                     <br />
                     Dec 7
                   </small>
-                  <strong>+{cash(row.amount)}</strong>Ref {cardReference}
+                  <strong>+{formatScenarioCurrency(row.amount)}</strong>Ref{" "}
+                  {cardReference}
                 </div>
                 <div>
                   <small>
@@ -140,7 +143,7 @@ export function PaymentReview({
                     <br />
                     Dec {candidate.day}
                   </small>
-                  <strong>−{cash(candidate.amount)}</strong>
+                  <strong>−{formatScenarioCurrency(candidate.amount)}</strong>
                   {candidate.reference
                     ? "Ref " + candidate.reference
                     : "No reference"}
@@ -167,7 +170,10 @@ export function PaymentReview({
             </b>
           </div>
           <div className="amount">
-            Spending stays at <b>{cash(total(state.rows))}</b>
+            Spending stays at{" "}
+            <b>
+              {formatScenarioCurrency(calculateScenarioTotalCents(state.rows))}
+            </b>
           </div>
           <div className="amount">
             Income change <b>$0</b>
@@ -197,7 +203,7 @@ export function PaymentReview({
                 : "I verified settlement on the card statement."}
             </label>
           )}
-          <Reason
+          <CorrectionReason
             required
             options={
               action === "relink" && !candidate?.reference
@@ -242,7 +248,7 @@ export function PaymentReview({
                 <div key={d.id} className="candidate">
                   <b>{d.account}</b>
                   <small>
-                    Dec {d.day} · −{cash(d.amount)} ·{" "}
+                    Dec {d.day} · −{formatScenarioCurrency(d.amount)} ·{" "}
                     {d.reference
                       ? "Reference " + d.reference + " matches"
                       : "Same date and amount only"}
@@ -265,7 +271,7 @@ export function PaymentReview({
                 <div key={id}>
                   <p>
                     {debit(id)?.account} · Dec {debit(id)?.day} · −
-                    {cash(row.amount)}
+                    {formatScenarioCurrency(row.amount)}
                   </p>
                   <Evidence index={id} />
                   {held && (

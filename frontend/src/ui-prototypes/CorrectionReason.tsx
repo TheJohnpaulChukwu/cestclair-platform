@@ -1,4 +1,4 @@
-export function Reason({
+export function CorrectionReason({
   options,
   required,
   preset,

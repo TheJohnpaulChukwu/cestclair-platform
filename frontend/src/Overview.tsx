@@ -9,7 +9,7 @@ import type { LedgerSnapshot } from "../../shared/contracts/manual-transactions"
 import { calculateSavingsGoalProgress } from "../../shared/contracts/goals";
 import { formatCadFromCents, parseCadToCents } from "./currency";
 import type { FinancialPlanningProps } from "./FinancialPlanningSettings";
-import lake from "./study/lake.png";
+import lake from "./ui-prototypes/lake.png";
 type OverviewProps = Omit<FinancialPlanningProps, "rows"> & {
   rows: LedgerSnapshot["rows"];
 };

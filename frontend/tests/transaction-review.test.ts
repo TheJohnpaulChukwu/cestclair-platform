@@ -1,29 +1,35 @@
 import { expect, test } from "vitest";
 import {
-  classify,
+  classifyDebit,
   debtEffect,
   reopenDebit,
   reviewExample,
   reviewCount,
-} from "../src/study/centre.js";
+} from "../src/ui-prototypes/transaction-review.js";
 import {
-  total,
+  calculateScenarioTotalCents,
   pairStatus,
   pairChange,
   suggestions,
-  post,
-  winter,
-} from "../src/study/december.js";
+  postScenarioBatch,
+  createDecemberScenario,
+} from "../src/ui-prototypes/december.js";
 test("an actionable queue counts unpaired verified credits even after the last debit is resolved", () => {
   const pending = pairChange(
-    post(winter()),
+    postScenarioBatch(createDecemberScenario()),
     "detach",
     "Wrong account",
     undefined,
     true,
   );
   expect(reviewCount(pending)).toBe(2);
-  const resolved = classify(pending, 8, "Expense", "Tech", "Receipt checked");
+  const resolved = classifyDebit(
+    pending,
+    8,
+    "Expense",
+    "Tech",
+    "Receipt checked",
+  );
   expect(reviewCount(resolved)).toBe(1);
   expect(suggestions(resolved).map((d) => d.id)).not.toContain(8);
   expect(pairChange(resolved, "relink", "Cannot reuse", 8, true)).toBe(
@@ -39,16 +45,16 @@ test.each([
   (kind, target, expected) => {
     const initial = reviewExample();
     expect(reviewCount(initial)).toBe(1);
-    expect(classify(initial, 8, kind, target, "")).toBe(initial);
-    expect(classify(initial, 12, kind, target, "Verified")).toBe(initial);
-    const result = classify(initial, 8, kind, target, "Verified");
+    expect(classifyDebit(initial, 8, kind, target, "")).toBe(initial);
+    expect(classifyDebit(initial, 12, kind, target, "Verified")).toBe(initial);
+    const result = classifyDebit(initial, 8, kind, target, "Verified");
     expect(reviewCount(result)).toBe(0);
-    expect(total(result.rows)).toBe(expected);
+    expect(calculateScenarioTotalCents(result.rows)).toBe(expected);
     expect(pairStatus(result).debtEffect).toBe(-50000);
-    expect(classify(result, 8, kind, target, "Retry")).toBe(result);
+    expect(classifyDebit(result, 8, kind, target, "Retry")).toBe(result);
     expect(result.receipt).toBe(initial.receipt);
     const restored = reopenDebit(result, 8);
-    expect(total(restored.rows)).toBe(29699);
+    expect(calculateScenarioTotalCents(restored.rows)).toBe(29699);
     expect(reviewCount(restored)).toBe(1);
     expect(restored.events.length).toBe(initial.events.length + 2);
     expect(reopenDebit(restored, 8)).toBe(restored);
@@ -56,12 +62,14 @@ test.each([
 );
 test("a second repayment needs separate evidence and cannot reuse the current credit", () => {
   const s = reviewExample();
-  expect(classify(s, 8, "Separate repayment", "CC71", "Same credit")).toBe(s);
-  expect(classify(s, 8, "Unresolved", "", "")).toBe(s);
+  expect(classifyDebit(s, 8, "Separate repayment", "CC71", "Same credit")).toBe(
+    s,
+  );
+  expect(classifyDebit(s, 8, "Unresolved", "", "")).toBe(s);
 });
 test("second credit changes debt once and reopening reverses only that change", () => {
   const base = reviewExample();
-  const result = classify(
+  const result = classifyDebit(
     base,
     8,
     "Separate repayment",
@@ -77,10 +85,10 @@ test("second credit changes debt once and reopening reverses only that change", 
     undefined,
     true,
   );
-  expect(classify(another, 12, "Separate repayment", "DK42", "Reuse")).toBe(
-    another,
-  );
   expect(
-    classify(another, 12, "Transfer", "Reserve chequing", "Same account"),
+    classifyDebit(another, 12, "Separate repayment", "DK42", "Reuse"),
+  ).toBe(another);
+  expect(
+    classifyDebit(another, 12, "Transfer", "Reserve chequing", "Same account"),
   ).toBe(another);
 });

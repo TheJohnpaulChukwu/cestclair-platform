@@ -1,25 +1,29 @@
 import { ReviewCentre } from "./ReviewCentre";
-import { reviewExample, reviewCount } from "./centre";
-import { December } from "./WinterLedger";
-import { winter, post } from "./december";
+import { reviewExample, reviewCount } from "./transaction-review";
+import { DecemberLedger } from "./DecemberLedger";
+import { createDecemberScenario, postScenarioBatch } from "./december";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  start,
-  change,
+  createLedgerScenario,
+  applyScenarioAction,
   scenarios,
-  summarize,
+  summarizeLedger,
   type Comparison,
   type Scenario,
 } from "./ledger";
-import { Analytics, cash, signed } from "./Analytics";
+import {
+  Analytics,
+  formatScenarioCurrency,
+  formatSignedCurrency,
+} from "./Analytics";
 import { Icon } from "./Icons";
-import { Content } from "./Panel";
+import { LedgerReviewPanel } from "./LedgerReviewPanel";
 import lake from "./lake.png";
 import lightMark from "./Wordmark-light.svg";
 import darkMark from "./Wordmark-dark.svg";
 import inlet from "./Inlet-light.svg";
-import "./study.css";
+import "./ui-prototypes.css";
 const compact = window.matchMedia("(max-width: 43.75em)");
 const nav = ["Overview", "Transactions", "Upload", "Budget", "More"] as const;
 const wide = window.matchMedia("(min-width: 1680px)");
@@ -47,15 +51,19 @@ function App() {
     repaymentStudy || centreStudy ? "December" : "Overview",
   );
   const [revision, restart] = useState(0);
-  const [dec, setDec] = useState(() =>
-    centreStudy ? reviewExample() : repaymentStudy ? post(winter()) : winter(),
+  const [decemberScenario, setDecemberScenario] = useState(() =>
+    centreStudy
+      ? reviewExample()
+      : repaymentStudy
+        ? postScenarioBatch(createDecemberScenario())
+        : createDecemberScenario(),
   );
   const screens = ["December", "Empty", "Loading", "Incomplete", "Error"];
   const [studies, setStudies] = useState({
-    Review: start("Review"),
-    Ordinary: start("Ordinary"),
-    Repair: start("Repair"),
-    Batch: start("Batch"),
+    Review: createLedgerScenario("Review"),
+    Ordinary: createLedgerScenario("Ordinary"),
+    Repair: createLedgerScenario("Repair"),
+    Batch: createLedgerScenario("Batch"),
   });
   const [scenario, setScenario] = useState<Scenario>("Review");
   const [stack, setStack] = useState<string[]>(centreStudy ? [centre] : []),
@@ -69,10 +77,10 @@ function App() {
   const origin = useRef<HTMLElement | null>(null);
   const name = stack.at(-1),
     exercise = scenario === "Batch" && studies.Batch.batch === "idle";
-  const s = studies[scenario],
-    m = summarize(s);
-  const staged = stage && !dec.posted;
-  const decemberCount = reviewCount(dec) + Number(staged);
+  const scenarioState = studies[scenario],
+    summary = summarizeLedger(scenarioState);
+  const staged = stage && !decemberScenario.posted;
+  const decemberCount = reviewCount(decemberScenario) + Number(staged);
   function showLedger(upload = false) {
     close();
     setScreen("December");
@@ -83,13 +91,13 @@ function App() {
     );
   }
   function act(
-    a: Parameters<typeof change>[1],
+    action: Parameters<typeof applyScenarioAction>[1],
     index?: number,
     reason?: string,
   ) {
     setStudies((prev) => ({
       ...prev,
-      [scenario]: change(prev[scenario], a, index, reason),
+      [scenario]: applyScenarioAction(prev[scenario], action, index, reason),
     }));
   }
   function close() {
@@ -131,13 +139,16 @@ function App() {
       el.querySelector("h2")?.focus();
     }
   }, [name, pinned]);
-  const n = m.held.length + m.drafts.length,
-    done = s.completed && m.delta === 0 && s.batch !== "ready";
-  const current = s.completed ? 19 : 12;
-  const exclude = n
-    ? n + " excluded from totals"
-    : s.batch === "ready"
-      ? m.batchRows.length + " awaiting approval"
+  const pendingReviewCount = summary.held.length + summary.drafts.length,
+    done =
+      scenarioState.completed &&
+      summary.delta === 0 &&
+      scenarioState.batch !== "ready";
+  const current = scenarioState.completed ? 19 : 12;
+  const exclude = pendingReviewCount
+    ? pendingReviewCount + " excluded from totals"
+    : scenarioState.batch === "ready"
+      ? summary.batchRows.length + " awaiting approval"
       : done
         ? "Review complete"
         : exercise
@@ -148,17 +159,17 @@ function App() {
       ? "Review Centre"
       : exercise
         ? "Try batch"
-        : n
-          ? "Review (" + n + ")"
-          : s.batch === "ready"
+        : pendingReviewCount
+          ? "Review (" + pendingReviewCount + ")"
+          : scenarioState.batch === "ready"
             ? "Review batch"
             : done
               ? "Receipt"
               : "Finish review";
   const metrics = [
-    ["Income", "Income", m.income],
-    ["Spent", "Spent", m.spent],
-    ["Forecast", "Forecast surplus", m.forecast],
+    ["Income", "Income", summary.income],
+    ["Spent", "Spent", summary.spent],
+    ["Forecast", "Forecast surplus", summary.forecast],
   ] as const;
   const review = (
     <button
@@ -167,7 +178,8 @@ function App() {
         open(
           decemberCount && !exercise
             ? centre
-            : exercise || (!n && s.batch === "ready")
+            : exercise ||
+                (!pendingReviewCount && scenarioState.batch === "ready")
               ? "Upload"
               : "Review",
         )
@@ -215,9 +227,9 @@ function App() {
           <ReviewCentre
             later={later}
             park={park}
-            state={dec}
-            save={setDec}
-            m={m}
+            state={decemberScenario}
+            save={setDecemberScenario}
+            summary={summary}
             staged={staged}
             review={(i) => {
               open("Review");
@@ -248,13 +260,13 @@ function App() {
           </p>
         </>
       ) : (
-        <Content
+        <LedgerReviewPanel
           initialCursor={cursor}
           comparison={comparison}
           key={name}
           name={name}
-          m={m}
-          s={s}
+          summary={summary}
+          scenarioState={scenarioState}
           open={open}
           act={act}
         />
@@ -298,14 +310,17 @@ function App() {
               restart(revision + 1);
               park([]);
               setStage(false);
-              setDec(winter());
+              setDecemberScenario(createDecemberScenario());
               return;
             }
             setScreen("Overview");
             show(false);
             setExpanded(false);
             compare("March");
-            setStudies({ ...studies, [scenario]: start(scenario) });
+            setStudies({
+              ...studies,
+              [scenario]: createLedgerScenario(scenario),
+            });
           }}
         >
           <Icon name="Adjustments" />
@@ -313,15 +328,15 @@ function App() {
         {theme}
       </div>
       <div hidden={screen !== "December"}>
-        <December
+        <DecemberLedger
           stage={stage}
           show={setStage}
           initialPayment={repaymentStudy && revision === 0}
           centre={() => open(centre)}
           key={revision}
           mark={dark ? darkMark : lightMark}
-          state={dec}
-          save={setDec}
+          state={decemberScenario}
+          save={setDecemberScenario}
           review={() => setScreen("Overview")}
         />
       </div>
@@ -352,7 +367,10 @@ function App() {
               setScreen("Overview");
               if (screen === "Empty") {
                 setScenario("Batch");
-                setStudies({ ...studies, Batch: start("Batch") });
+                setStudies({
+                  ...studies,
+                  Batch: createLedgerScenario("Batch"),
+                });
                 open("Upload");
               }
             }}
@@ -397,25 +415,29 @@ function App() {
             </header>
             <div className="hero">
               <button
-                className={"budget " + (m.left < 0 ? "warning" : "")}
+                className={"budget " + (summary.left < 0 ? "warning" : "")}
                 onClick={() => open("Budget")}
               >
                 <span>
-                  {m.left < 0 ? "Over budget" : "Budget left"}{" "}
+                  {summary.left < 0 ? "Over budget" : "Budget left"}{" "}
                   <Icon name="next" />
                 </span>
-                <strong>{cash(Math.abs(m.left))}</strong>
+                <strong>
+                  {formatScenarioCurrency(Math.abs(summary.left))}
+                </strong>
                 <progress
-                  max={m.budget}
-                  value={Math.min(m.budget, m.spent)}
+                  max={summary.budget}
+                  value={Math.min(summary.budget, summary.spent)}
                   aria-hidden="true"
                 />
                 <span className="line">
                   <span>
-                    {cash(m.spent)} of {cash(m.budget)}
+                    {formatScenarioCurrency(summary.spent)} of{" "}
+                    {formatScenarioCurrency(summary.budget)}
                   </span>
                   <b>
-                    {Math.round((m.spent / m.budget) * 100)}%{" spent"}
+                    {Math.round((summary.spent / summary.budget) * 100)}%
+                    {" spent"}
                   </b>
                 </span>
               </button>
@@ -429,11 +451,11 @@ function App() {
                     {short}
                     <Icon name="next" />
                   </span>
-                  <strong>{cash(value)}</strong>
+                  <strong>{formatScenarioCurrency(value)}</strong>
                   {icon === "Spent" && (
                     <small>
                       <Icon name="time" />
-                      {cash(m.pending)} pending included
+                      {formatScenarioCurrency(summary.pending)} pending included
                     </small>
                   )}
                 </button>
@@ -442,24 +464,28 @@ function App() {
             <section
               className={
                 "brief " +
-                (!n && !exercise && s.batch !== "ready" ? "quiet" : "")
+                (!pendingReviewCount &&
+                !exercise &&
+                scenarioState.batch !== "ready"
+                  ? "quiet"
+                  : "")
               }
               aria-label="Changes since review"
             >
               <div className="change">
                 <small>Since Apr {current}</small>
                 <button onClick={() => open("Weekly brief")}>
-                  <strong>{signed(m.delta)}</strong>
+                  <strong>{formatSignedCurrency(summary.delta)}</strong>
                   <span>
-                    {m.delta < 0
+                    {summary.delta < 0
                       ? "Less budget remaining"
-                      : m.delta > 0
+                      : summary.delta > 0
                         ? "More budget remaining"
                         : "Budget unchanged"}
                   </span>
                 </button>
               </div>
-              {m.delta !== 0 && (
+              {summary.delta !== 0 && (
                 <button
                   className="disclose"
                   aria-expanded={breakdown}
@@ -469,13 +495,13 @@ function App() {
                   <Icon name="down" />
                 </button>
               )}
-              {m.delta !== 0 && (
+              {summary.delta !== 0 && (
                 <div className={"bridge " + (breakdown ? "visible" : "")}>
                   {(
                     [
-                      ["Purchases", -m.purchases],
-                      ["Refunds", m.refunds],
-                      ["Adjustments", -m.adjustment],
+                      ["Purchases", -summary.purchases],
+                      ["Refunds", summary.refunds],
+                      ["Adjustments", -summary.adjustment],
                     ] as const
                   ).map(([k, v]) => (
                     <button
@@ -487,17 +513,21 @@ function App() {
                     >
                       <Icon name={k} />
                       {k}
-                      <b>{signed(v)}</b>
+                      <b>{formatSignedCurrency(v)}</b>
                     </button>
                   ))}
                 </div>
               )}
               <div className="actions">
                 {exclude && (
-                  <span className={n ? "warning" : ""}>
+                  <span className={pendingReviewCount ? "warning" : ""}>
                     {!exercise && (
                       <Icon
-                        name={n || s.batch === "ready" ? "flag" : "check"}
+                        name={
+                          pendingReviewCount || scenarioState.batch === "ready"
+                            ? "flag"
+                            : "check"
+                        }
                       />
                     )}
                     {exclude}
@@ -519,7 +549,7 @@ function App() {
               </button>
               <div className={expanded ? "shown" : "hidden"}>
                 <Analytics
-                  m={m}
+                  summary={summary}
                   open={open}
                   comparison={comparison}
                   compare={compare}

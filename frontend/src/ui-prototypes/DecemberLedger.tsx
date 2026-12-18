@@ -1,5 +1,5 @@
-import { reviewCount, reopenDebit } from "./centre";
-import { Reason } from "./Reason";
+import { reviewCount, reopenDebit } from "./transaction-review";
+import { CorrectionReason } from "./CorrectionReason";
 import { Investigation, describe } from "./Investigation";
 import { useState } from "react";
 import {
@@ -8,16 +8,16 @@ import {
   pairStatus,
   correctionReason,
   debit,
-  correct,
-  post,
-  total,
-  parseAmount,
+  correctScenarioTransaction,
+  postScenarioBatch,
+  calculateScenarioTotalCents,
+  parseScenarioAmountCents,
   previewAmount,
-  type Winter,
-  type Item,
+  type DecemberLedgerScenario,
+  type ScenarioTransaction,
 } from "./december";
 import { Evidence } from "./Evidence";
-import { cash, signed } from "./Analytics";
+import { formatScenarioCurrency, formatSignedCurrency } from "./Analytics";
 import { Icon } from "./Icons";
 function Editor({
   row,
@@ -25,18 +25,24 @@ function Editor({
   state,
   save,
 }: {
-  row: Item;
+  row: ScenarioTransaction;
   inspect: (id: number) => void;
-  state: Winter;
-  save: (v: Winter) => void;
+  state: DecemberLedgerScenario;
+  save: (v: DecemberLedgerScenario) => void;
 }) {
   const [amount, setAmount] = useState((Math.abs(row.amount) / 100).toFixed(2));
-  const [category, choose] = useState(row.category);
-  const [preset, chooseReason] = useState("");
-  const [note, write] = useState("");
+  const [category, setCategory] = useState(row.category);
+  const [preset, setPresetReason] = useState("");
+  const [note, setNote] = useState("");
   const reason = correctionReason(preset, note);
-  const value = parseAmount(amount);
-  const updated = correct(state, row.id, value ?? 0, category, reason);
+  const value = parseScenarioAmountCents(amount);
+  const updated = correctScenarioTransaction(
+    state,
+    row.id,
+    value ?? 0,
+    category,
+    reason,
+  );
   return (
     <details className="record">
       <summary>
@@ -47,7 +53,7 @@ function Editor({
             {row.kind} · {row.category}
           </small>
         </div>
-        <b>{cash(row.amount)}</b>
+        <b>{formatScenarioCurrency(row.amount)}</b>
         <Icon name="down" />
       </summary>
       <div className="inset">
@@ -55,8 +61,12 @@ function Editor({
           <>
             <p>
               Reopen to change classification. December spending{" "}
-              {cash(total(state.rows))} →{" "}
-              {cash(total(reopenDebit(state, row.id).rows))}.
+              {formatScenarioCurrency(calculateScenarioTotalCents(state.rows))}{" "}
+              →{" "}
+              {formatScenarioCurrency(
+                calculateScenarioTotalCents(reopenDebit(state, row.id).rows),
+              )}
+              .
             </p>
             {row.kind === "Separate repayment" && (
               <p>
@@ -82,7 +92,7 @@ function Editor({
                 <select
                   aria-label="Category"
                   value={category}
-                  onChange={(e) => choose(e.target.value)}
+                  onChange={(e) => setCategory(e.target.value)}
                 >
                   {categories.map((c) => (
                     <option key={c}>{c}</option>
@@ -98,7 +108,7 @@ function Editor({
                 />
               </label>
             </div>
-            <Reason
+            <CorrectionReason
               options={[
                 "Receipt checked",
                 "Statement correction",
@@ -106,9 +116,9 @@ function Editor({
               ]}
               required={!!value && value !== Math.abs(row.amount)}
               preset={preset}
-              choose={chooseReason}
+              choose={setPresetReason}
               note={note}
-              write={write}
+              write={setNote}
             />
             {!value ? (
               <p role="alert">
@@ -117,8 +127,11 @@ function Editor({
             ) : (
               value !== Math.abs(row.amount) && (
                 <p>
-                  Net spending {cash(total(state.rows))} →{" "}
-                  {cash(previewAmount(state, row, value))}
+                  Net spending{" "}
+                  {formatScenarioCurrency(
+                    calculateScenarioTotalCents(state.rows),
+                  )}{" "}
+                  → {formatScenarioCurrency(previewAmount(state, row, value))}
                 </p>
               )
             )}
@@ -139,7 +152,7 @@ function Editor({
     </details>
   );
 }
-export function December({
+export function DecemberLedger({
   mark,
   state,
   save,
@@ -150,8 +163,8 @@ export function December({
   initialPayment,
 }: {
   mark: string;
-  state: Winter;
-  save: (s: Winter) => void;
+  state: DecemberLedgerScenario;
+  save: (s: DecemberLedgerScenario) => void;
   review: () => void;
   centre: () => void;
   stage: boolean;
@@ -162,8 +175,8 @@ export function December({
     initialPayment ? 7 : undefined,
   );
   const pair = pairStatus(state);
-  const [query, search] = useState(""),
-    [filter, select] = useState("All");
+  const [query, setSearchQuery] = useState(""),
+    [filter, setFilter] = useState("All");
   const [apple, decide] = useState(""),
     [overlap, resolve] = useState(""),
     [linked, link] = useState(false);
@@ -189,7 +202,11 @@ export function December({
           filter === r.category),
     )
     .sort((a, b) => b.day - a.day);
-  const preview = post(state, apple === "replace", overlap === "skip");
+  const preview = postScenarioBatch(
+    state,
+    apple === "replace",
+    overlap === "skip",
+  );
   const ready = apple && overlap && linked;
   return (
     <main className="winter">
@@ -207,7 +224,12 @@ export function December({
         <section id="decLedger">
           <div className="line">
             <div>
-              Net spending<strong>{cash(total(state.rows))}</strong>
+              Net spending
+              <strong>
+                {formatScenarioCurrency(
+                  calculateScenarioTotalCents(state.rows),
+                )}
+              </strong>
             </div>
             <small>
               {state.rows.length} entries
@@ -230,12 +252,12 @@ export function December({
               type="search"
               value={query}
               placeholder="Search ledger"
-              onChange={(e) => search(e.target.value)}
+              onChange={(e) => setSearchQuery(e.target.value)}
             />
             <select
               aria-label="Filter ledger"
               value={filter}
-              onChange={(e) => select(e.target.value)}
+              onChange={(e) => setFilter(e.target.value)}
             >
               {[
                 "All",
@@ -255,11 +277,13 @@ export function December({
           </div>
           {(filter !== "All" || query) && (
             <p>
-              {rows.length} results · {cash(total(rows))} spending{" "}
+              {rows.length} results ·{" "}
+              {formatScenarioCurrency(calculateScenarioTotalCents(rows))}{" "}
+              spending{" "}
               <button
                 onClick={() => {
-                  select("All");
-                  search("");
+                  setFilter("All");
+                  setSearchQuery("");
                 }}
               >
                 Clear filters
@@ -308,8 +332,9 @@ export function December({
               <p className="imported" role="status">
                 7 received · {receipt.excluded} excluded · 1 linked pair ·{" "}
                 {receipt.approved} approved entries · 0 outstanding at approval.
-                Spending {signed(receipt.after - receipt.before)}. At approval{" "}
-                {cash(receipt.before)} → {cash(receipt.after)}.
+                Spending {formatSignedCurrency(receipt.after - receipt.before)}.
+                At approval {formatScenarioCurrency(receipt.before)} →{" "}
+                {formatScenarioCurrency(receipt.after)}.
               </p>
               <p>
                 Receipt fixed at approval. Open a row for its source and
@@ -331,7 +356,8 @@ export function December({
             <>
               <h3>Apple · $84.99 posted</h3>
               <p>
-                Dec 3 pending · {cash(state.rows[0]?.amount ?? 0)} → Dec 4
+                Dec 3 pending ·{" "}
+                {formatScenarioCurrency(state.rows[0]?.amount ?? 0)} → Dec 4
                 posted
               </p>
               <Evidence index={5} />
@@ -375,8 +401,14 @@ export function December({
               <Evidence index={10} />
               {ready ? (
                 <p>
-                  Spending {cash(total(state.rows))} →{" "}
-                  {cash(total(preview.rows))}
+                  Spending{" "}
+                  {formatScenarioCurrency(
+                    calculateScenarioTotalCents(state.rows),
+                  )}{" "}
+                  →{" "}
+                  {formatScenarioCurrency(
+                    calculateScenarioTotalCents(preview.rows),
+                  )}
                 </p>
               ) : (
                 <p>
@@ -389,8 +421,8 @@ export function December({
                 disabled={!ready}
                 onClick={() => {
                   save(preview);
-                  search("");
-                  select("All");
+                  setSearchQuery("");
+                  setFilter("All");
                   window.scrollTo(0, 0);
                 }}
               >

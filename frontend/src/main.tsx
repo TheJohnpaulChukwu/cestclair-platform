@@ -9,9 +9,9 @@ import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
 import type { LedgerSnapshot } from "../../shared/contracts/manual-transactions";
 import { selectLatestSnapshot } from "../../shared/contracts/manual-transactions";
-import mark from "./study/Wordmark-light.svg";
-import night from "./study/Wordmark-dark.svg";
-import lake from "./study/lake.png";
+import mark from "./ui-prototypes/Wordmark-light.svg";
+import night from "./ui-prototypes/Wordmark-dark.svg";
+import lake from "./ui-prototypes/lake.png";
 import "./workspace.css";
 
 import { formatCadFromCents, parseCadToCents } from "./currency";

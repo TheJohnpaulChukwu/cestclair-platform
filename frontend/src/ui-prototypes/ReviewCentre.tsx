@@ -1,21 +1,29 @@
 import { useState } from "react";
-import { cash, type Numbers } from "./Analytics";
+import { formatScenarioCurrency, type FinancialSummary } from "./Analytics";
 import {
-  choices,
-  classify,
-  targets,
+  debitClassifications,
+  classifyDebit,
+  findClassificationTargets,
   debtEffect,
   reopenDebit,
   reviewCount,
-  type Choice,
-} from "./centre";
-import { pairStatus, total, debit, type Winter } from "./december";
+  type DebitClassification,
+} from "./transaction-review";
+import {
+  pairStatus,
+  calculateScenarioTotalCents,
+  debit,
+  type DecemberLedgerScenario,
+} from "./december";
 import { Evidence } from "./Evidence";
 import { matchEvidence } from "./ledger";
 import { Icon } from "./Icons";
 import { Investigation } from "./Investigation";
 
-type Props = { state: Winter; save: (s: Winter) => void };
+type Props = {
+  state: DecemberLedgerScenario;
+  save: (s: DecemberLedgerScenario) => void;
+};
 function Displaced({
   state,
   save,
@@ -29,12 +37,12 @@ function Displaced({
   investigate: () => void;
   restoreChoice: string | undefined;
 }) {
-  const [kind, select] = useState<Choice>();
-  const [target, set] = useState("");
-  const [note, write] = useState("");
-  const [verified, check] = useState(false);
-  const d = debit(id);
-  if (!d) return null;
+  const [kind, setClassification] = useState<DebitClassification>();
+  const [target, setTarget] = useState("");
+  const [note, setNote] = useState("");
+  const [verified, setVerified] = useState(false);
+  const selectedDebit = debit(id);
+  if (!selectedDebit) return null;
   const repayment = kind === "Separate repayment";
   const reason = [
     kind === "Expense"
@@ -46,20 +54,22 @@ function Displaced({
   ]
     .filter(Boolean)
     .join(" · ");
-  const preview = kind ? classify(state, id, kind, target, reason) : state;
+  const preview = kind ? classifyDebit(state, id, kind, target, reason) : state;
   const options = kind
-    ? targets(state, kind).filter((v) => v !== d.account)
+    ? findClassificationTargets(state, kind).filter(
+        (v) => v !== selectedDebit.account,
+      )
     : [];
   return (
     <section className="displaced">
       <div className="line">
-        <b>{d.account}</b>
-        <b>−{cash(d.amount)}</b>
+        <b>{selectedDebit.account}</b>
+        <b>−{formatScenarioCurrency(selectedDebit.amount)}</b>
       </div>
-      <small>Dec {d.day} · Excluded from spending</small>
+      <small>Dec {selectedDebit.day} · Excluded from spending</small>
       <p>What was this unmatched debit for?</p>
       <div className="formats">
-        {choices.map((v) => (
+        {debitClassifications.map((v) => (
           <button
             key={v}
             autoFocus={restoreChoice === v}
@@ -67,13 +77,13 @@ function Displaced({
             onClick={() => {
               if (v === "Unresolved") {
                 defer();
-                select(undefined);
+                setClassification(undefined);
                 return;
               }
-              select(v);
-              set(v === "Separate repayment" ? "DK42" : "");
-              check(false);
-              write("");
+              setClassification(v);
+              setTarget(v === "Separate repayment" ? "DK42" : "");
+              setVerified(false);
+              setNote("");
             }}
           >
             {v === "Separate repayment"
@@ -95,7 +105,7 @@ function Displaced({
                   <input
                     type="checkbox"
                     checked={verified}
-                    onChange={(e) => check(e.target.checked)}
+                    onChange={(e) => setVerified(e.target.checked)}
                   />
                   I verified this separate settled credit.
                 </label>
@@ -109,7 +119,7 @@ function Displaced({
                 kind === "Expense" ? "Expense category" : "Destination account"
               }
               value={target}
-              onChange={(e) => set(e.target.value)}
+              onChange={(e) => setTarget(e.target.value)}
             >
               <option value="">
                 {kind === "Expense"
@@ -124,17 +134,23 @@ function Displaced({
           {preview !== state && (
             <>
               <p className="impact">
-                December spending · {cash(total(state.rows))} →{" "}
-                {cash(total(preview.rows))}
+                December spending ·{" "}
+                {formatScenarioCurrency(
+                  calculateScenarioTotalCents(state.rows),
+                )}{" "}
+                →{" "}
+                {formatScenarioCurrency(
+                  calculateScenarioTotalCents(preview.rows),
+                )}
               </p>
               {repayment && (
                 <p>
                   {debtEffect(state) === null
                     ? "Separate debt reduction −$500. Card coverage remains incomplete."
                     : "Card debt effect · " +
-                      cash(Number(debtEffect(state))) +
+                      formatScenarioCurrency(Number(debtEffect(state))) +
                       " → " +
-                      cash(Number(debtEffect(preview)))}
+                      formatScenarioCurrency(Number(debtEffect(preview)))}
                 </p>
               )}
               <details>
@@ -142,7 +158,7 @@ function Displaced({
                 <input
                   aria-label="Optional note"
                   value={note}
-                  onChange={(e) => write(e.target.value)}
+                  onChange={(e) => setNote(e.target.value)}
                   maxLength={180}
                   placeholder="Add a note (optional)"
                 />
@@ -168,7 +184,7 @@ function Displaced({
 export function ReviewCentre({
   state,
   save,
-  m,
+  summary,
   review,
   staged,
   resume,
@@ -176,7 +192,7 @@ export function ReviewCentre({
   later,
   park,
 }: Props & {
-  m: Numbers;
+  summary: FinancialSummary;
   review: (i: number) => void;
   staged: boolean;
   resume: () => void;
@@ -191,9 +207,12 @@ export function ReviewCentre({
   const pair = pairStatus(state);
   const queue = pair.detached.filter((id) => !later.includes(id));
   const deferred = pair.detached.filter((id) => later.includes(id));
-  const pending = m.readyCount + m.draftExcluded;
+  const pending = summary.readyCount + summary.draftExcluded;
   const count =
-    reviewCount(state) + m.held.length + Number(pending > 0) + Number(staged);
+    reviewCount(state) +
+    summary.held.length +
+    Number(pending > 0) +
+    Number(staged);
   return (
     <div className="centre">
       <p role="status">
@@ -259,10 +278,10 @@ export function ReviewCentre({
           )}
         </>
       )}
-      {(m.held.length > 0 || pending > 0) && (
+      {(summary.held.length > 0 || pending > 0) && (
         <>
           <h3>April</h3>
-          {m.held.map(({ i, row }) => (
+          {summary.held.map(({ i, row }) => (
             <button className="task" key={i} onClick={() => review(i)}>
               <span>
                 {row.merchant}
@@ -270,7 +289,7 @@ export function ReviewCentre({
                   {matchEvidence(i) ? "Possible duplicate" : "Date to confirm"}
                 </small>
               </span>
-              <b>{cash(row.amount)}</b>
+              <b>{formatScenarioCurrency(row.amount)}</b>
               <Icon name="next" />
             </button>
           ))}

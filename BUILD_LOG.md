@@ -475,3 +475,7 @@ Changed Python symbols and module paths while preserving SQL function names, fra
 ## Semantic naming · Test scenarios
 
 Renamed ledger fixtures, approval and safety suites, extraction cases and the browser runner. Fill and submit are separate actions. Preserved test registration, shards and Python fixture keys. All 165 Vitest cases and 40 Chrome journeys passed with no skips. Types, lint and documentation checks passed.
+
+## Semantic naming · Prototypes and tooling
+
+Moved the synthetic front end into ui-prototypes, clarified scenario types and component names and renamed the documentation verifier with its negative tests. The 31 frontend cases and 23 repository checks passed. Local Chrome rendered the overview, review centre and repayment entries without page errors. The study remains separate from the application build.

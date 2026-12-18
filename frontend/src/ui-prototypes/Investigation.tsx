@@ -1,14 +1,21 @@
 import { useEffect, useRef } from "react";
-import { debit, isPair, type Item, type Winter } from "./december";
-import { cash } from "./Analytics";
+import {
+  debit,
+  isPair,
+  type ScenarioTransaction,
+  type DecemberLedgerScenario,
+} from "./december";
+import { formatScenarioCurrency } from "./Analytics";
 import { Evidence } from "./Evidence";
 import { PaymentReview } from "./PaymentReview";
 import { Icon } from "./Icons";
 
-export function describe(r: Item) {
-  return [r.kind, cash(r.amount), debit(r.funding)?.account ?? r.category].join(
-    " · ",
-  );
+export function describe(transaction: ScenarioTransaction) {
+  return [
+    transaction.kind,
+    formatScenarioCurrency(transaction.amount),
+    debit(transaction.funding)?.account ?? transaction.category,
+  ].join(" · ");
 }
 export function Investigation({
   id,
@@ -17,12 +24,12 @@ export function Investigation({
   close,
 }: {
   id: number;
-  state: Winter;
-  save: (s: Winter) => void;
+  state: DecemberLedgerScenario;
+  save: (s: DecemberLedgerScenario) => void;
   close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const row = state.rows.find((r) => r.id === id);
+  const row = state.rows.find((transaction) => transaction.id === id);
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
