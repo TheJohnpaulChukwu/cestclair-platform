@@ -363,3 +363,7 @@ Local chore/backend-domain-structure stacks on b6acdce and the two standards com
 - Coverage. The initial standalone gate exposed uncovered receipt fallback and plan handler paths after separation. Added a missing receipt check before posting and a session, replay and conflict [plan route test](backend/tests/plans/plans.routes.test.ts). The unchanged standalone gate passed 103 tests with 98.33% line coverage. The integrated gate also required formatting the moved rehearsal imports.
 
 Full local npm run verify passed 149 Vitest checks, 28 Python tests and 40 Chrome journeys using synthetic data. Formatting, documentation and whitespace checks passed on the final log and guide. Revert the refactor commit as a unit for rollback. No migration or additional service is needed. No hosted run, publication or independent review.
+
+## Result queue boundary · 17 December 2026
+
+Local feature/delivery-hardening from 96d1c53. Tree before this entry 72122cf6b18b288730ddfe17d6f003b6a23e7afc. The [independent consumer test](backend/tests/job-processing/result-consumer.test.ts) failed on pool.connect. ResultQueue now supplies trusted metadata to consumeNext. The PostgreSQL adapter owns atomic settlement, locks and rollback. Provider-independent tests cover valid and mismatched attempts. PostgreSQL races and offline restart still pass. Intake remains PostgreSQL-backed. Local npm run verify passed 150 Vitest, 28 Python and 40 browser cases. Revert this change with its callers to roll back. No publication.

@@ -23,6 +23,10 @@ Run `./node_modules/.bin/vitest run backend/tests/job-processing/delivery.test.t
 
 For rollback, stop polling and retain a schema-compatible reader. Older builds reject version 11. Restore a pre-upgrade disposable snapshot for a full rehearsal reset. Do not discard accepted replies on a live system.
 
+### Result queue boundary
+
+The [consumer](../backend/src/job-processing/result-consumer.service.ts) depends on the [result queue port](../backend/src/job-processing/job-queue.port.ts). It decides whether a frame matches trusted metadata. The [PostgreSQL adapter](../backend/src/job-processing/postgres-result-queue.adapter.ts) owns row locking, durable settlement and commit. A different provider must preserve cancellation, expiry and replay safety. Intake still registers work atomically with the PostgreSQL receipt. An external broker would need reliable forwarding from that transaction.
+
 ## Wire rules
 
 One compact UTF-8 JSON object per delivery. No BOM, repeated keys, whitespace outside strings or alternate escape spellings. Use JSON.stringify or the Python encoder with unescaped Unicode. Preserve bytes through transport. Structural schema is generated from Zod. Both validators additionally enforce the delivery binding, channel, Unicode and document invariants. Python uses the standard library and an independent validator. Keep parity fixtures for every change.

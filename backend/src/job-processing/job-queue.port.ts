@@ -1,17 +1,14 @@
 import type { z } from "zod";
 import type { identity } from "../extraction/extraction.contract.js";
 
-/** Durable transport. The application retains authoritative job and review state. */
-export interface ExtractionQueue {
-  /** Publish a validated attempt idempotently, resolving only after durable acceptance. */
-  publish(frame: Uint8Array): Promise<void>;
+type Decision = "published" | "quarantined";
+type Outcome = { job: string; status: Decision | "failed" };
 
-  /** Acknowledge only after the handler commits or durably rejects a reply. */
+/** Owner-scoped inbox for completed extraction attempts. */
+export interface ResultQueue {
+  /** Settle one available reply atomically, checking expiry and cancellation before commit.
+   * Return null when idle. Never acknowledge an uncommitted decision. */
   consume(
-    handle: (
-      frame: Uint8Array,
-      expected: z.infer<typeof identity>,
-    ) => Promise<void>,
-    signal: AbortSignal,
-  ): Promise<void>;
+    decide: (frame: Uint8Array, expected: z.infer<typeof identity>) => Decision,
+  ): Promise<Outcome | null>;
 }

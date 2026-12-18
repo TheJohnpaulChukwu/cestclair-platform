@@ -1,3 +1,4 @@
+import { postgresResultQueue } from "../../backend/src/job-processing/postgres-result-queue.adapter.js";
 import { test, expect } from "vitest";
 import { spawnSync } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
@@ -89,11 +90,11 @@ test(
         const restarted = connect();
         app = createApp({ ...ctx, pool: restarted }, root);
         await app.ready();
-        expect(await consumeNext(restarted)).toEqual({
+        expect(await consumeNext(postgresResultQueue(restarted))).toEqual({
           job: upload.json().job,
           status: "published",
         });
-        expect(await consumeNext(restarted)).toBeNull();
+        expect(await consumeNext(postgresResultQueue(restarted))).toBeNull();
         expect(
           (await restarted.query("select status from ledger.import_jobs")).rows,
         ).toEqual([{ status: "published" }]);

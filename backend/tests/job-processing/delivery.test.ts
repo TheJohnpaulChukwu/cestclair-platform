@@ -1,3 +1,4 @@
+import { postgresResultQueue } from "../../src/job-processing/postgres-result-queue.adapter.js";
 import { cancelDelivery } from "../../src/job-processing/job.repository.js";
 import { consumeNext } from "../../src/job-processing/result-consumer.service.js";
 import { randomUUID } from "node:crypto";
@@ -167,12 +168,15 @@ test(
       expect(await second.send()).toBe(true);
       expect(await second.send()).toBe(false);
       expect(await cancelDelivery(owner, second.job)).toBe(true);
-      expect(await consumeNext(owner)).toBeNull();
+      expect(await consumeNext(postgresResultQueue(owner))).toBeNull();
       const third = await start();
       expect(await third.send()).toBe(true);
-      expect(await consumeNext(stranger)).toBeNull();
+      expect(await consumeNext(postgresResultQueue(stranger))).toBeNull();
       expect(
-        await Promise.all([consumeNext(owner), consumeNext(owner)]),
+        await Promise.all([
+          consumeNext(postgresResultQueue(owner)),
+          consumeNext(postgresResultQueue(owner)),
+        ]),
       ).toEqual(
         expect.arrayContaining([null, { job: third.job, status: "published" }]),
       );
@@ -194,7 +198,7 @@ test(
           Buffer.from(JSON.stringify({ ...result, version: 2 })),
         ),
       ).toBe(true);
-      expect(await consumeNext(owner)).toEqual({
+      expect(await consumeNext(postgresResultQueue(owner))).toEqual({
         job: invalid.job,
         status: "quarantined",
       });
@@ -203,11 +207,11 @@ test(
       await admin.query(
         "update ledger.import_batches set created=0,expires=604800000",
       );
-      expect(await consumeNext(owner)).toEqual({
+      expect(await consumeNext(postgresResultQueue(owner))).toEqual({
         job: expired.job,
         status: "failed",
       });
-      expect(await consumeNext(owner)).toBeNull();
+      expect(await consumeNext(postgresResultQueue(owner))).toBeNull();
       expect(
         (
           await owner.query(
@@ -300,7 +304,7 @@ test(
         }
         expect(await first).toBe(true);
         expect(await second).toBe(!cancelFirst);
-        expect(await consumeNext(owner)).toBeNull();
+        expect(await consumeNext(postgresResultQueue(owner))).toBeNull();
       }
     }),
   15000,
