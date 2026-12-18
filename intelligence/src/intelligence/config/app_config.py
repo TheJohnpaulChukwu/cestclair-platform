@@ -11,6 +11,7 @@ class AppConfig:
     @Date 2026-12-17
     """
 
+    source_bytes: int = 12 * 1024 * 1024
     connect_seconds: int = 5
     statement_ms: int = 5000
     poll_seconds: float = 1

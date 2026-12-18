@@ -405,3 +405,7 @@ Combined local npm run verify on tree 93be8a80adf53812c86123040196074404e4a8c7 b
 ## Portable engineering practice 1.0 · 17 December 2026
 
 JP requested a reusable process across projects. The starter separates transferable rules from the project's own tools, permissions and resource settings. A project record captures setup and verification. A learning procedure covers corrections, counterexamples and versioned adoption. The live standard and contributor entry point require independent judgment and handoff review. Documentation only on cc90053. Verified detached copy, internal links, formatting, repository documentation and diff whitespace. No runtime change or external publication.
+
+## V2.1.5 · Private source access · 17 December 2026
+
+Local feature/v2-1-5-decoder-containment stacks on 04ff883. The source test first failed to import the adapter. The POSIX store revalidates the job and opens only a regular, single-link file under the configured private owner directory. A second publication link left after interruption must be reconciled before reading. Verified exact 12 MiB and one extra byte, aliasing, permissions, identity, special files and cleanup. Locked Python verification passed 43 tests. Trusted parent directories and a read-only staging mount remain deployment requirements. No live worker.
