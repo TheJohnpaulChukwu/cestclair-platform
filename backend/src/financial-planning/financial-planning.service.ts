@@ -2,14 +2,17 @@ import type pg from "pg";
 import { readOwnerState } from "../access/owner.repository.js";
 import { claimOperation } from "../common/operation-key.repository.js";
 import { Refusal } from "../common/refusal.error.js";
-import { change, current } from "../../../shared/contracts/plans.js";
+import {
+  change,
+  current,
+} from "../../../shared/contracts/financial-planning.js";
 import {
   readPlans,
   appendPlan,
   previousPlan,
   assignmentEvent,
   advanceRevision,
-} from "./plans.repository.js";
+} from "./financial-planning.repository.js";
 
 /** Resolve retries before validating the current workspace and changing a plan. */
 export async function savePlan(

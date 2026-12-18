@@ -4,17 +4,17 @@ import {
   forecast,
   type Template,
   type Pair,
-  type Plans,
+  type FinancialPlans,
   type Entry,
-} from "../../shared/contracts/plans";
+} from "../../shared/contracts/financial-planning";
 import { amount, money } from "./amount";
 export type Props = {
-  p: Plans;
+  p: FinancialPlans;
   month: string;
   rows: Entry[];
   submit: (data: object) => Promise<void>;
 };
-export function Settings({
+export function FinancialPlanningSettings({
   p,
   month,
   rows,

@@ -65,7 +65,7 @@ export const change = z.discriminatedUnion("action", [
 ]);
 export type Template = z.infer<typeof profile>;
 export type Pair = z.infer<typeof pair>;
-export type Plans = {
+export type FinancialPlans = {
   rev: number;
   goals?: Goal[];
   assignments?: Record<
@@ -76,7 +76,7 @@ export type Plans = {
   defaults: { month: string; value: Template }[];
   months: Record<string, Pair>;
 };
-export function current(p: Plans, month: string): Pair {
+export function current(p: FinancialPlans, month: string): Pair {
   function pick(kind: Template["kind"]): Template {
     return (
       p.defaults

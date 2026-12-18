@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
 import { Ledger } from "../../src/ledger/ledger.service.js";
 import { isolated, principal } from "../support/manual-fixture.js";
-import { forecast } from "../../../shared/contracts/plans.js";
+import { forecast } from "../../../shared/contracts/financial-planning.js";
 test(
   "profile changes preserve snapshots, serialize concurrent adjustments and replay safely",
   () =>

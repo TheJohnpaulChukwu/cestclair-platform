@@ -6,7 +6,7 @@ import {
   type View,
   type Receipt,
 } from "../../../shared/contracts/manual.js";
-import { readPlans } from "../plans/plans.repository.js";
+import { readPlans } from "../financial-planning/financial-planning.repository.js";
 
 /** Read rows, audit history and plans inside the caller's repeatable snapshot. */
 export async function snapshot(

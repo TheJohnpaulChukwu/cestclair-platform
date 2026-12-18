@@ -3,8 +3,14 @@ import { readOwnerState } from "../access/owner.repository.js";
 import { claimOperation } from "../common/operation-key.repository.js";
 import { Refusal } from "../common/refusal.error.js";
 import { safeInteger } from "../infrastructure/database/integer.parser.js";
-import { allowanceId, current } from "../../../shared/contracts/plans.js";
-import { appendPlan, readPlans } from "../plans/plans.repository.js";
+import {
+  allowanceId,
+  current,
+} from "../../../shared/contracts/financial-planning.js";
+import {
+  appendPlan,
+  readPlans,
+} from "../financial-planning/financial-planning.repository.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { Command, Receipt } from "../../../shared/contracts/manual.js";
 import {

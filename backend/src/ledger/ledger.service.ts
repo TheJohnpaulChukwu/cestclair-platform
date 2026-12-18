@@ -7,7 +7,7 @@ import {
 } from "../infrastructure/database/ledger-transaction.manager.js";
 import { appConfig } from "../config/app.config.js";
 import type pg from "pg";
-import { savePlan } from "../plans/plans.service.js";
+import { savePlan } from "../financial-planning/financial-planning.service.js";
 import {
   command,
   type Receipt,

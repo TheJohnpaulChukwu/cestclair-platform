@@ -1,5 +1,8 @@
 import { appConfig } from "./config/app.config";
-import { current, allowanceId } from "../../shared/contracts/plans";
+import {
+  current,
+  allowanceId,
+} from "../../shared/contracts/financial-planning";
 import { Goals, Overview } from "./Overview";
 import { blankEntry, EntryForm, type EntryDraft } from "./EntryForm";
 import { createRoot } from "react-dom/client";
@@ -12,7 +15,7 @@ import lake from "./study/lake.png";
 import "./workspace.css";
 
 import { money, amount } from "./amount";
-import { Settings } from "./Plans";
+import { FinancialPlanningSettings } from "./FinancialPlanningSettings";
 
 /**
  * Carries an API rejection to the workspace for user-facing recovery.
@@ -519,7 +522,7 @@ function Workspace() {
                 disabled={busy || draftConflict}
                 onChangeCapture={() => hold(view)}
               >
-                <Settings
+                <FinancialPlanningSettings
                   basis={{ l: view.l, r: view.r }}
                   key={month + editorPlans.rev}
                   p={editorPlans}

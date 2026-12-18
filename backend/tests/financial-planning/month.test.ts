@@ -2,7 +2,10 @@ import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
 import { isolated, principal, latch } from "../support/manual-fixture.js";
 import { Ledger } from "../../src/ledger/ledger.service.js";
-import { current, forecast } from "../../../shared/contracts/plans.js";
+import {
+  current,
+  forecast,
+} from "../../../shared/contracts/financial-planning.js";
 import type { View } from "../../../shared/contracts/manual.js";
 import { seed } from "../support/seed.js";
 const dec = "2026-12",

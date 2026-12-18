@@ -6,16 +6,16 @@ This guide covers the synthetic V1 workspace. For each revision the registered [
 
 Start with [app.ts](../backend/src/app.ts) for registration order. Under `backend/src`, the folder identifies the capability and the filename identifies the responsibility. Matching tests live under `backend/tests`.
 
-| Area                                                                          | Review here                                                |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| [access](../backend/src/access/session.routes.ts)                             | Origin, authentication, session expiry and owner checks    |
-| [ledger](../backend/src/ledger/ledger.routes.ts)                              | Manual transactions, edits, receipt lookup and recovery    |
-| [plans](../backend/src/plans/plans.service.ts)                                | Plan changes, goals, assignments and monthly snapshots     |
-| [document-intake](../backend/src/document-intake/batch.routes.ts)             | Reservations, uploads and interrupted transfers            |
-| [job-processing](../backend/src/job-processing/result-consumer.service.ts)    | Cancellation, validation and publication of worker replies |
-| [extraction](../backend/src/extraction/extraction.contract.ts)                | Wire contracts, encoding and retention policy              |
-| [infrastructure](../backend/src/infrastructure/database/schema.migrations.ts) | Migrations, database transaction helpers and local storage |
-| [common](../backend/src/common/operation-key.repository.ts)                   | Owner-wide operation keys and controlled refusals          |
+| Area                                                                                  | Review here                                                        |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [access](../backend/src/access/session.routes.ts)                                     | Origin, authentication, session expiry and owner checks            |
+| [ledger](../backend/src/ledger/ledger.routes.ts)                                      | Manual transactions, edits, receipt lookup and recovery            |
+| [financial-planning](../backend/src/financial-planning/financial-planning.service.ts) | Budgets, income profiles, goals, allocations and monthly snapshots |
+| [document-intake](../backend/src/document-intake/batch.routes.ts)                     | Reservations, uploads and interrupted transfers                    |
+| [job-processing](../backend/src/job-processing/result-consumer.service.ts)            | Cancellation, validation and publication of worker replies         |
+| [extraction](../backend/src/extraction/extraction.contract.ts)                        | Wire contracts, encoding and retention policy                      |
+| [infrastructure](../backend/src/infrastructure/database/schema.migrations.ts)         | Migrations, database transaction helpers and local storage         |
+| [common](../backend/src/common/operation-key.repository.ts)                           | Owner-wide operation keys and controlled refusals                  |
 
 For an upload review, follow the [HTTP handler](../backend/src/document-intake/batch.routes.ts) into the [document service](../backend/src/document-intake/document.service.ts). It checks the slot and session before the [document repository](../backend/src/document-intake/document.repository.ts) records a receipt. Review the [recovery tests](../backend/tests/document-intake/intake.test.ts) alongside it. The public path remains `/api/v1/imports`.
 
@@ -41,7 +41,7 @@ Budget the maximum number of simultaneously open pools across identities and rep
 
 1. [Workspace](../frontend/src/main.tsx) and [entry form](../frontend/src/EntryForm.tsx) collect the user's decision. A changed label alone cannot confirm a replacement category. The browser talks to Fastify over the same origin.
 2. The server supplies the authenticated owner's database context. [Ledger](../backend/src/ledger/ledger.service.ts) validates commands and selects the read or write transaction policy. A consistent snapshot keeps the displayed rows, plans and totals together.
-3. [Posting](../backend/src/ledger/posting.service.ts) checks the owner's current state and prior receipts. [Operations](../backend/src/common/operation-key.repository.ts) prevents a command key being reused for a different purpose. [Plans](../backend/src/plans/plans.service.ts) handles plan changes. Native PostgreSQL persists events, revisions, history and receipts.
+3. [Posting](../backend/src/ledger/posting.service.ts) checks the owner's current state and prior receipts. [Operations](../backend/src/common/operation-key.repository.ts) prevents a command key being reused for a different purpose. [Financial planning](../backend/src/financial-planning/financial-planning.service.ts) handles plan changes from [FinancialPlanningSettings](../frontend/src/FinancialPlanningSettings.tsx) and other clients. The existing POST /api/v1/plans endpoint and plans response field remain stable. Native PostgreSQL persists events, revisions, history and receipts.
 4. A successful reply acknowledges the original intent. A missing reply leaves the outcome uncertain. Consult the receipt and resolve the original key before considering a new command. The [intent playbook](intent-preservation.md) defines the regression cases.
 
 ## Current HTTP surface
@@ -54,7 +54,7 @@ All paths below are relative to `/api/v1`. Only the health route is installed wh
 | POST, GET, DELETE | `/session`                 | Authenticate, inspect or revoke the current session                                                 |
 | GET               | `/transactions`            | Read workspace rows, totals, plans and revisions                                                    |
 | POST              | `/transactions`            | Submit a validated [manual command](../shared/contracts/manual.ts) for add, edit or undo            |
-| POST              | `/plans`                   | Apply a [plan command](../shared/contracts/plans.ts)                                                |
+| POST              | `/plans`                   | Apply a [plan command](../shared/contracts/financial-planning.ts)                                   |
 | GET               | `/operations/:key`         | Look up a transaction receipt. Absence at read time does not cancel a write                         |
 | POST              | `/operations/:key/resolve` | Resolve a transaction key under lock. An unused key can be cancelled, preventing delayed submission |
 

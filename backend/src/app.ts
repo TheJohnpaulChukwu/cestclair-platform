@@ -3,7 +3,7 @@ import { localStorage } from "./infrastructure/storage/local-storage.adapter.js"
 import { registerIntake } from "./document-intake/batch.routes.js";
 import { Ledger } from "./ledger/ledger.service.js";
 import { registerLedger } from "./ledger/ledger.routes.js";
-import { registerPlans } from "./plans/plans.routes.js";
+import { registerFinancialPlanningRoutes } from "./financial-planning/financial-planning.routes.js";
 import { access } from "./access/session.routes.js";
 import type { Access } from "./access/session.service.js";
 import Fastify from "fastify";
@@ -21,7 +21,7 @@ export function createApp(ctx?: Access, intakeRoot?: string) {
           registerIntake(scope, ctx, await localStorage(intakeRoot, ctx.owner)),
         );
       const ledger = new Ledger(ctx.pool, ctx.owner);
-      registerPlans(api, ledger);
+      registerFinancialPlanningRoutes(api, ledger);
       registerLedger(api, ledger);
     });
   return app;

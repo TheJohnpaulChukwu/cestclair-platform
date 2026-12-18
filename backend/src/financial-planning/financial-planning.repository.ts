@@ -1,11 +1,11 @@
 import type pg from "pg";
-import type { Plans } from "../../../shared/contracts/plans.js";
+import type { FinancialPlans } from "../../../shared/contracts/financial-planning.js";
 
 /** Use an empty revision until the first saved plan. */
 export async function readPlans(
   db: pg.PoolClient,
   owner: string,
-): Promise<Plans> {
+): Promise<FinancialPlans> {
   const { rows } = await db.query(
     "select body from ledger.plans where owner=$1 order by rev desc limit 1",
     [owner],
@@ -17,7 +17,7 @@ export async function readPlans(
 export async function appendPlan(
   db: pg.PoolClient,
   owner: string,
-  plans: Plans,
+  plans: FinancialPlans,
   key: string,
   intent: string,
 ) {

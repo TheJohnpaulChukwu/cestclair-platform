@@ -70,7 +70,7 @@ export type Receipt = {
   cents: number;
 };
 export type View = {
-  plans?: import("./plans.js").Plans;
+  plans?: import("./financial-planning.js").FinancialPlans;
   l: number;
   r: number;
   total: number;

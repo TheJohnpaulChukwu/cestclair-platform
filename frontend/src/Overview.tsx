@@ -1,10 +1,14 @@
-import { groupKey } from "../../shared/contracts/plans";
+import { groupKey } from "../../shared/contracts/financial-planning";
 import { useState } from "react";
-import { current, forecast, type Goal } from "../../shared/contracts/plans";
+import {
+  current,
+  forecast,
+  type Goal,
+} from "../../shared/contracts/financial-planning";
 import type { View } from "../../shared/contracts/manual";
 import { progress } from "../../shared/contracts/goals";
 import { money, amount } from "./amount";
-import type { Props } from "./Plans";
+import type { Props } from "./FinancialPlanningSettings";
 import lake from "./study/lake.png";
 type Data = Omit<Props, "rows"> & { rows: View["rows"] };
 export function Overview({

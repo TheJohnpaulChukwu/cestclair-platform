@@ -1,5 +1,8 @@
 import { useEffect } from "react";
-import { allowanceId, current } from "../../shared/contracts/plans";
+import {
+  allowanceId,
+  current,
+} from "../../shared/contracts/financial-planning";
 import { kinds, type View } from "../../shared/contracts/manual";
 import { amount, money } from "./amount";
 type Link =

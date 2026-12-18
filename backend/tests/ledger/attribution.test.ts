@@ -3,7 +3,10 @@ import { randomUUID as id } from "node:crypto";
 import { Ledger } from "../../src/ledger/ledger.service.js";
 import { isolated, principal } from "../support/manual-fixture.js";
 import { seed } from "../support/seed.js";
-import { current, forecast } from "../../../shared/contracts/plans.js";
+import {
+  current,
+  forecast,
+} from "../../../shared/contracts/financial-planning.js";
 import { migrate } from "../../src/infrastructure/database/schema.migrations.js";
 const month = "2026-12";
 test(

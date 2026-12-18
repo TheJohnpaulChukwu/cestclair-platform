@@ -2,7 +2,10 @@ import { test, expect } from "vitest";
 import { Ledger } from "../../src/ledger/ledger.service.js";
 import { isolated, principal } from "../support/manual-fixture.js";
 import { seed } from "../support/seed.js";
-import { forecast, current } from "../../../shared/contracts/plans.js";
+import {
+  forecast,
+  current,
+} from "../../../shared/contracts/financial-planning.js";
 test(
   "rehearsal persists December and matches hand totals after replacing the client pool",
   () =>
