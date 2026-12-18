@@ -39,7 +39,7 @@ Budget the maximum number of simultaneously open pools across identities and rep
 
 ## A save from screen to receipt
 
-1. [Workspace](../frontend/src/main.tsx) and [entry form](../frontend/src/EntryForm.tsx) collect the user's decision. A changed label alone cannot confirm a replacement category. The browser talks to Fastify over the same origin.
+1. [Workspace](../frontend/src/Workspace.tsx) and [entry form](../frontend/src/EntryForm.tsx) collect the user's decision. A changed label alone cannot confirm a replacement category. The browser talks to Fastify over the same origin.
 2. The server supplies the authenticated owner's database context. [LedgerService](../backend/src/ledger/ledger.service.ts) validates commands and selects the read or write transaction policy. A consistent snapshot keeps the displayed rows, plans and totals together.
 3. [Posting](../backend/src/ledger/posting.service.ts) checks the owner's current state and prior receipts. [Operations](../backend/src/common/operation-key.repository.ts) prevents a command key being reused for a different purpose. [Financial planning](../backend/src/financial-planning/financial-planning.service.ts) handles plan changes from [FinancialPlanningSettings](../frontend/src/FinancialPlanningSettings.tsx) and other clients. The existing POST /api/v1/plans endpoint and plans response field remain stable. Native PostgreSQL persists events, revisions, history and receipts.
 4. A successful reply acknowledges the original intent. A missing reply leaves the outcome uncertain. Consult the receipt and resolve the original key before considering a new command. The [intent playbook](intent-preservation.md) defines the regression cases.

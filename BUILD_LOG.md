@@ -497,3 +497,7 @@ Local test/frontend-behaviour-coverage stacks on cc277c6. The baseline had 31 te
 ## Frontend unit coverage · Overview and settings
 
 The first category assertion matched the same merchant in two lists. Scoping it to the category verifies the intended interaction. All 47 frontend tests and the full verification suite passed. Overview reached 91.42% line coverage and planning settings reached 98.03%.
+
+## Frontend unit coverage · Workspace
+
+Separated mounting from the existing component so tests can own its lifetime. Verified the moved logic against the original. An initial one-shot offline stub allowed the automatic sign-out retry through, so the test now holds the outage until reconnect. Native browser locks and modal behavior remain covered separately by journeys. All 61 frontend tests, 196 repository Vitest tests, 55 Python tests and 40 Chrome journeys passed.
