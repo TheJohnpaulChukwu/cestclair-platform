@@ -527,3 +527,7 @@ A local child closed stdin before receiving two million synthetic bytes, exited 
 ## V2.1.5 · Verification discovery
 
 An ignored synthetic checkout returned success with zero lint targets. The revised gate discovered both deliberate lint failures and rejected a missing test population. Added a CI contract regression. Full local verification passed 57 Python tests, 206 Vitest tests and 40 browser journeys. No hosted run.
+
+## V2.1.6 · Comparison preparation only
+
+Added isolated measurement checks after the delivery and validation fixes. A changed answer key initially escaped detection. The scoring helper now verifies its bytes against the pinned manifest and preserves conflicting readings. Six tests cover the engineering partition, substitution, signed multiplicity, timing statistics, altered answers and sign disagreements. Native PaddleOCR and ONNX CPU execution are blocked on approved offline dependencies and model provenance. No model was installed, tuned or measured. No winner. Full local verification passed 63 Python, 206 Vitest and 40 browser tests. Frontend, backend and integration checks passed separately.
