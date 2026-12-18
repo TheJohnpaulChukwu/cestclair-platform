@@ -5,10 +5,13 @@ import { createServer } from "node:https";
 import { join, extname } from "node:path";
 import { once } from "node:events";
 import { createApp } from "../../backend/src/app.js";
-import { passwordHash } from "../../backend/src/access.js";
-import { Ledger } from "../../backend/src/ledger.js";
-import { isolated, principal } from "../../backend/tests/manual-fixture.js";
-import { seed } from "../../backend/tests/seed.js";
+import { passwordHash } from "../../backend/src/access/password.service.js";
+import { Ledger } from "../../backend/src/ledger/ledger.service.js";
+import {
+  isolated,
+  principal,
+} from "../../backend/tests/support/manual-fixture.js";
+import { seed } from "../../backend/tests/support/seed.js";
 function tls() {
   const dir = mkdtempSync("/tmp/cc-local-");
   try {

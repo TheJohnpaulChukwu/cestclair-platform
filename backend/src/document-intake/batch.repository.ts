@@ -1,0 +1,77 @@
+import type pg from "pg";
+import { z } from "zod";
+import { manifest, type Manifest } from "./batch.contract.js";
+
+const batchRow = z.object({
+  id: z.uuid(),
+  manifest,
+  expires: z.coerce.number().int(),
+  received: z.array(z.uuid()),
+});
+const query = `select b.id,b.manifest,b.expires,
+ array(select j.slot from ledger.import_jobs j where j.owner=b.owner and j.batch=b.id) as received
+ from ledger.import_batches b where b.owner=$1`;
+
+/** Read the original acknowledgement without adding later progress. */
+export async function reservationByKey(
+  db: pg.PoolClient,
+  owner: string,
+  key: string,
+) {
+  const { rows } = await db.query(
+    "select id,manifest,expires,array[]::uuid[] as received from ledger.import_batches where owner=$1 and operation=$2",
+    [owner, key],
+  );
+  return rows.length ? batchRow.parse(rows[0]) : null;
+}
+
+/** Count all unexpired reservations while holding the owner lock. */
+export async function usageAt(db: pg.PoolClient, owner: string, now: number) {
+  const used = await db.query(
+    "select coalesce(sum(reserved),0) as bytes,count(*) as batches from ledger.import_batches where owner=$1 and expires>$2",
+    [owner, now],
+  );
+  return z
+    .object({
+      bytes: z.coerce.number().int().nonnegative(),
+      batches: z.coerce.number().int().nonnegative(),
+    })
+    .parse(used.rows[0]);
+}
+
+/** Persist the ordered slots and their fixed retention cutoff. */
+export async function insertBatch(
+  db: pg.PoolClient,
+  owner: string,
+  input: Manifest,
+  bytes: number,
+  now: number,
+  expires: number,
+) {
+  const created = await db.query(
+    `insert into ledger.import_batches(owner,operation,manifest,reserved,created,expires)
+ values ($1,$2,$3,$4,$5,$6) returning id,manifest,expires,array[]::uuid[] as received`,
+    [owner, input.key, input, bytes, now, expires],
+  );
+  return batchRow.parse(created.rows[0]);
+}
+
+/** Read bounded progress for the authenticated owner. */
+export async function recentBatches(pool: pg.Pool, owner: string) {
+  const { rows } = await pool.query(
+    query + " order by b.created desc,b.id limit 128",
+    [owner],
+  );
+  return rows.map((row) => batchRow.parse(row));
+}
+
+/** Use the caller's transaction during transfer, or a single pool read when polling. */
+export async function findBatch(
+  db: pg.Pool | pg.PoolClient,
+  owner: string,
+  id: string,
+) {
+  const { rows } = await db.query(query + " and b.id=$2", [owner, id]);
+  return rows.length ? batchRow.parse(rows[0]) : null;
+}
+export type BatchRow = z.infer<typeof batchRow>;

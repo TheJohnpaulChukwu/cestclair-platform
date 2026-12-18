@@ -1,6 +1,6 @@
 # Extraction messages v1
 
-[Synthetic intake](intake.md) can persist receipts and queued work when explicitly configured. The delivery test uses a deterministic dummy decoder. Real decoding and financial writes are disabled. [TypeScript boundary](../backend/src/extraction.ts) · [Worker validation](../intelligence/src/intelligence/extraction/application/frame_validator.py) · [Wire codec](../intelligence/src/intelligence/messaging/frame_codec.py) · [Queue](../intelligence/src/intelligence/messaging/queue.py) · [OCR](../intelligence/src/intelligence/extraction/ports/ocr_engine.py) · [PDF](../intelligence/src/intelligence/extraction/ports/pdf_extractor.py) · [Source store](../intelligence/src/intelligence/extraction/ports/source_store.py) · [JSON Schema](../shared/schemas/extraction-v1.schema.json)
+[Synthetic intake](intake.md) can persist receipts and queued work when explicitly configured. The delivery test uses a deterministic dummy decoder. Real decoding and financial writes are disabled. [TypeScript boundary](../backend/src/extraction/extraction.codec.ts) · [Worker validation](../intelligence/src/intelligence/extraction/application/frame_validator.py) · [Wire codec](../intelligence/src/intelligence/messaging/frame_codec.py) · [Queue](../intelligence/src/intelligence/messaging/queue.py) · [OCR](../intelligence/src/intelligence/extraction/ports/ocr_engine.py) · [PDF](../intelligence/src/intelligence/extraction/ports/pdf_extractor.py) · [Source store](../intelligence/src/intelligence/extraction/ports/source_store.py) · [JSON Schema](../shared/schemas/extraction-v1.schema.json)
 
 ## Delivery
 
@@ -12,14 +12,14 @@
 
 ## Durable delivery · V2.1.4
 
-[Migration 11](../backend/src/imports/delivery-schema.ts) extends each existing receipt in place. The worker role gets schema usage and execution of delivery.claim, delivery.renew and delivery.finish only. The functions use a fixed search path. Public execution is revoked. The migration creates no login. Provisioning is limited to disposable test databases.
+[Migration 11](../backend/src/infrastructure/database/migrations/job-processing.migration.ts) extends each existing receipt in place. The worker role gets schema usage and execution of delivery.claim, delivery.renew and delivery.finish only. The functions use a fixed search path. Public execution is revoked. The migration creates no login. Provisioning is limited to disposable test databases.
 
 1. The [PostgreSQL adapter](../intelligence/src/intelligence/messaging/postgres_queue.py) uses a dedicated autocommit connection. A claim skips locked rows, binds the job and slot to a fresh attempt UUID, and returns a storage key without an owner. A poll discards at most ten expired, exhausted or unsupported jobs. A null poll can mean there is more work. Text remains staging-only under wire v1.
 2. The [manager](../intelligence/src/intelligence/messaging/manager.py) runs one cooperative decoder. Trial settings allow a 30-second lease with a heartbeat every 10 seconds and a 120-second maximum per attempt, capped by the original expiry. Database time governs acceptance. Renewal and completion recheck authority after locking. No database transaction stays open during decoding.
 3. A transient I/O error requests a retry after one second, then four seconds. A crashed worker loses the job at lease expiry. Both paths share three attempts total. Invalid frames yield a fixed terminal error. A lost finish acknowledgement must be resolved through durable state.
-4. A successful finish stores the bounded reply and marks it ready in one transaction. The [owner consumer](../backend/src/imports/delivery.ts) locks a ready row, checks the bound frame and expiry, and marks it published, quarantined or failed. Publication means a durable validated message, including a possible error. It creates no financial entry. Cancellation wins until publication commits. Terminal rows cannot be requeued by the application.
+4. A successful finish stores the bounded reply and marks it ready in one transaction. The [owner consumer](../backend/src/job-processing/result-consumer.service.ts) locks a ready row, checks the bound frame and expiry, and marks it published, quarantined or failed. Publication means a durable validated message, including a possible error. It creates no financial entry. Cancellation wins until publication commits. Terminal rows cannot be requeued by the application.
 
-Run `./node_modules/.bin/vitest run backend/tests/delivery.test.ts integration/contracts/delivery.test.ts` to reproduce the [lease and race checks](../backend/tests/delivery.test.ts) and [offline restart](../integration/contracts/delivery.test.ts). The latter closes the API and its database pool before launching the [test worker](../intelligence/tests/messaging/delivery_peer.py). The test invokes consumption explicitly after restart. No continuous service, decoder sandbox, user cancellation route or automatic file deletion is enabled.
+Run `./node_modules/.bin/vitest run backend/tests/job-processing/delivery.test.ts integration/contracts/delivery.test.ts` to reproduce the [lease and race checks](../backend/tests/job-processing/delivery.test.ts) and [offline restart](../integration/contracts/delivery.test.ts). The latter closes the API and its database pool before launching the [test worker](../intelligence/tests/messaging/delivery_peer.py). The test invokes consumption explicitly after restart. No continuous service, decoder sandbox, user cancellation route or automatic file deletion is enabled.
 
 For rollback, stop polling and retain a schema-compatible reader. Older builds reject version 11. Restore a pre-upgrade disposable snapshot for a full rehearsal reset. Do not discard accepted replies on a live system.
 
@@ -37,9 +37,9 @@ One compact UTF-8 JSON object per delivery. No BOM, repeated keys, whitespace ou
 Run the following from the repository root with Node from .nvmrc and uv 0.13.13 with Python 3.13. Regenerate the schema only after reviewing compatibility.
 
 ```sh
-node --input-type=module -e "import {wireSchema} from './backend/src/extraction.ts';console.log(JSON.stringify(wireSchema))" > shared/schemas/extraction-v1.schema.json
+node --input-type=module -e "import {wireSchema} from './backend/src/extraction/extraction.contract.ts';console.log(JSON.stringify(wireSchema))" > shared/schemas/extraction-v1.schema.json
 ./node_modules/.bin/prettier --write shared/schemas/extraction-v1.schema.json
-./node_modules/.bin/vitest run backend/tests/extraction.test.ts integration/contracts
+./node_modules/.bin/vitest run backend/tests/extraction/extraction.test.ts integration/contracts
 npm run verify
 ```
 

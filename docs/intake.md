@@ -1,6 +1,6 @@
 # Synthetic batch intake · V2.1.3
 
-The default application and local rehearsal install no upload routes. The [intake tests](../backend/tests/intake.test.ts) supply an explicit absolute, private directory to createApp with the authenticated access context. Use a dedicated disposable root per database, outside the web root. The adapter needs a local filesystem supporting exclusive creation, hard links and file and directory sync. Never point recovery at a directory used by another installation.
+The default application and local rehearsal install no upload routes. The [intake tests](../backend/tests/document-intake/intake.test.ts) supply an explicit absolute, private directory to createApp with the authenticated access context. Use a dedicated disposable root per database, outside the web root. The adapter needs a local filesystem supporting exclusive creation, hard links and file and directory sync. Never point recovery at a directory used by another installation.
 
 ## Receipt and recovery
 
@@ -21,12 +21,12 @@ Persist the manifest before the first request. If file seven stalls, poll for th
 - Two transfers per owner can hold a database connection each for the duration of a stream. A 60-second timer bounds reading. PostgreSQL advisory locks coordinate transfers and exclusive restart recovery. No financial row lock spans upload. A third simultaneous transfer returns 429.
 - Two unexpired reservations per owner permit up to 120 MiB of declared content. Capacity is reserved at creation even for an interrupted batch. Without the later cancellation and worker lifecycle, reservations remain active for seven days. This is not a total disk usage guarantee.
 - A missing or revoked session returns 401. Wrong origins return 403. Unknown owner-scoped identifiers return 404. Expired or changed operations return 409. Oversized inputs return 413 and invalid file metadata or signatures return 422. On a transport failure or 503, resolve progress before retrying.
-- The [storage adapter](../backend/src/imports/storage.ts) syncs a private temporary file and publishes an opaque name before the [repository](../backend/src/imports/repository.ts) records a single job and receipt in one row. Registration rechecks the owner, session and expiry. A crash or uncertain commit can leave extra bytes. At startup, recovery removes unregistered managed keys and preserves committed ones.
+- The [storage adapter](../backend/src/infrastructure/storage/local-storage.adapter.ts) syncs a private temporary file and publishes an opaque name before the [repository](../backend/src/document-intake/document.repository.ts) records a single job and receipt in one row. Registration rechecks the owner, session and expiry. A crash or uncertain commit can leave extra bytes. At startup, recovery removes unregistered managed keys and preserves committed ones.
 
 ## Rollout boundary
 
-[Schema version 10](../backend/src/imports/schema.ts) extends operation routing and adds owner-protected tables. A failed migration rolls back atomically. Earlier clients reject newer schemas. Disable intake by omitting the root while keeping the compatible application version. Use disposable clusters for rollback rehearsals. No live migration is authorized.
+[Schema version 10](../backend/src/infrastructure/database/migrations/document-intake.migration.ts) extends operation routing and adds owner-protected tables. A failed migration rolls back atomically. Earlier clients reject newer schemas. Disable intake by omitting the root while keeping the compatible application version. Use disposable clusters for rollback rehearsals. No live migration is authorized.
 
 File signatures do not establish decodability. The [delivery test](../integration/contracts/delivery.test.ts) exercises a synthetic worker. Real decoding, text interpretation, page and pixel limits, active expiry deletion, user cancellation, source review and browser upload controls are deferred. No financial event is written. Keep synthetic-only operation until security and lifecycle review.
 
-Run `./node_modules/.bin/vitest run backend/tests/intake` for focused checks and `npm run verify` for the full suite.
+Run `./node_modules/.bin/vitest run backend/tests/document-intake backend/tests/infrastructure/storage` for focused checks and `npm run verify` for the full suite.

@@ -1,10 +1,13 @@
-import { localStorage } from "./imports/storage.js";
-import { registerIntake } from "./imports/routes.js";
-import { Ledger } from "./ledger.js";
-
-import { access, type Access } from "./access.js";
+import { localStorage } from "./infrastructure/storage/local-storage.adapter.js";
+import { registerIntake } from "./document-intake/batch.routes.js";
+import { Ledger } from "./ledger/ledger.service.js";
+import { registerLedger } from "./ledger/ledger.routes.js";
+import { registerPlans } from "./plans/plans.routes.js";
+import { access } from "./access/session.routes.js";
+import type { Access } from "./access/session.service.js";
 import Fastify from "fastify";
 import { healthResponse } from "../../shared/contracts/health.js";
+
 /** Only an explicit private root enables synthetic intake. */
 export function createApp(ctx?: Access, intakeRoot?: string) {
   const app = Fastify({ logger: false, bodyLimit: 16384 });
@@ -17,19 +20,8 @@ export function createApp(ctx?: Access, intakeRoot?: string) {
           registerIntake(scope, ctx, await localStorage(intakeRoot, ctx.owner)),
         );
       const ledger = new Ledger(ctx.pool, ctx.owner);
-      api.post("/api/v1/plans", (req) => ledger.plan(req.body));
-      api.get("/api/v1/transactions", () => ledger.read());
-      api.post("/api/v1/transactions", (req) => ledger.write(req.body));
-      api.post<{ Params: { key: string } }>(
-        "/api/v1/operations/:key/resolve",
-        (req) => ledger.resolve(req.params.key),
-      );
-      api.get<{ Params: { key: string } }>(
-        "/api/v1/operations/:key",
-        async (req, reply) =>
-          (await ledger.receipt(req.params.key)) ??
-          reply.code(404).send({ code: "missing" }),
-      );
+      registerPlans(api, ledger);
+      registerLedger(api, ledger);
     });
   return app;
 }

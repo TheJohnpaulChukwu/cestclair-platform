@@ -1,12 +1,31 @@
 # Implemented architecture and API
 
-This guide covers the synthetic V1 workspace. For each revision the registered [routes](../backend/src/app.ts), [session handler](../backend/src/access.ts), [request schemas](../shared/contracts) and [ordered migrations](../backend/src/schema.ts) define the executable contract. Change those and this explanation together. The historical [specification snapshot](baseline-v2.md) includes proposals and cannot establish route availability.
+This guide covers the synthetic V1 workspace. For each revision the registered [routes](../backend/src/app.ts), [session handler](../backend/src/access/session.routes.ts), [request schemas](../shared/contracts) and [ordered migrations](../backend/src/infrastructure/database/schema.migrations.ts) define the executable contract. Change those and this explanation together. The historical [specification snapshot](baseline-v2.md) includes proposals and cannot establish route availability.
+
+## Reviewing the backend
+
+Start with [app.ts](../backend/src/app.ts) for registration order. Under `backend/src`, the folder identifies the capability and the filename identifies the responsibility. Matching tests live under `backend/tests`.
+
+| Area                                                                          | Review here                                                |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| [access](../backend/src/access/session.routes.ts)                             | Origin, authentication, session expiry and owner checks    |
+| [ledger](../backend/src/ledger/ledger.routes.ts)                              | Manual transactions, edits, receipt lookup and recovery    |
+| [plans](../backend/src/plans/plans.service.ts)                                | Plan changes, goals, assignments and monthly snapshots     |
+| [document-intake](../backend/src/document-intake/batch.routes.ts)             | Reservations, uploads and interrupted transfers            |
+| [job-processing](../backend/src/job-processing/result-consumer.service.ts)    | Cancellation, validation and publication of worker replies |
+| [extraction](../backend/src/extraction/extraction.contract.ts)                | Wire contracts, encoding and retention policy              |
+| [infrastructure](../backend/src/infrastructure/database/schema.migrations.ts) | Migrations, database transaction helpers and local storage |
+| [common](../backend/src/common/operation-key.repository.ts)                   | Owner-wide operation keys and controlled refusals          |
+
+For an upload review, follow the [HTTP handler](../backend/src/document-intake/batch.routes.ts) into the [document service](../backend/src/document-intake/document.service.ts). It checks the slot and session before the [document repository](../backend/src/document-intake/document.repository.ts) records a receipt. Review the [recovery tests](../backend/tests/document-intake/intake.test.ts) alongside it. The public path remains `/api/v1/imports`.
+
+The [structure checks](../integration/repository/structure.test.ts) flag ambiguous backend paths, direct database calls in route files and circular local imports. Reviewers still assess whether a name accurately describes the work.
 
 ## A save from screen to receipt
 
 1. [Workspace](../frontend/src/main.tsx) and [entry form](../frontend/src/EntryForm.tsx) collect the user's decision. A changed label alone cannot confirm a replacement category. The browser talks to Fastify over the same origin.
-2. The server supplies the authenticated owner's database context. [Ledger](../backend/src/ledger.ts) validates commands and owns the read or write transaction. A consistent snapshot keeps the displayed rows, plans and totals together.
-3. [Posting](../backend/src/posting.ts) checks the owner's current state and prior receipts. [Operations](../backend/src/operations.ts) prevents a command key being reused for a different purpose. [Plans](../backend/src/plans.ts) handles plan changes. Native PostgreSQL persists events, revisions, history and receipts.
+2. The server supplies the authenticated owner's database context. [Ledger](../backend/src/ledger/ledger.service.ts) validates commands and owns the read or write transaction. A consistent snapshot keeps the displayed rows, plans and totals together.
+3. [Posting](../backend/src/ledger/posting.service.ts) checks the owner's current state and prior receipts. [Operations](../backend/src/common/operation-key.repository.ts) prevents a command key being reused for a different purpose. [Plans](../backend/src/plans/plans.service.ts) handles plan changes. Native PostgreSQL persists events, revisions, history and receipts.
 4. A successful reply acknowledges the original intent. A missing reply leaves the outcome uncertain. Consult the receipt and resolve the original key before considering a new command. The [intent playbook](intent-preservation.md) defines the regression cases.
 
 ## Current HTTP surface

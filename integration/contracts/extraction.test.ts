@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { expect, test } from "vitest";
-import { parseFrame } from "../../backend/src/extraction.js";
+import { parseFrame } from "../../backend/src/extraction/extraction.codec.js";
 import {
   ids,
   job,
@@ -9,7 +9,7 @@ import {
   encode,
   ok,
   bad,
-} from "../../backend/tests/frames.js";
+} from "../../backend/tests/extraction/frames.js";
 test("Python consumes TypeScript frames and produces replies for TypeScript", () => {
   const r = spawnSync(
     "uv",

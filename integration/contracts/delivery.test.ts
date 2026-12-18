@@ -4,9 +4,12 @@ import { randomUUID, createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isolated, principal } from "../../backend/tests/manual-fixture.js";
+import {
+  isolated,
+  principal,
+} from "../../backend/tests/support/manual-fixture.js";
 import { createApp } from "../../backend/src/app.js";
-import { consumeNext } from "../../backend/src/imports/delivery.js";
+import { consumeNext } from "../../backend/src/job-processing/result-consumer.service.js";
 
 test(
   "Python completes a received PDF while the API is stopped, then two polls publish once",
