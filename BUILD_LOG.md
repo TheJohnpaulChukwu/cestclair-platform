@@ -379,3 +379,7 @@ Local candidate e1da36e76cf157cdf75d5ea65436b08e8bb5896b before this log on 1ca8
 The real synthetic peer received SIGTERM during decoding and committed before exit. Two additional disposable PostgreSQL checks delivered jobs across an idle gap with one attempt each, then forced a manager session disconnect and observed a new session and clean idle shutdown. No production service, real decoder, credentials or private data used. Hard termination of noncooperative decoders remains V2.1.5. Local backend verification passed 105 tests. No hosted CI or independent security assessment.
 
 Final npm run verify passed 151 Vitest checks, 32 Python cases and 40 Chrome journeys. Python coverage was 98%. No coverage thresholds changed.
+
+## Database ownership standard · 17 December 2026
+
+JP requested explicit connection ownership and application configuration. The live cross-project standard covers lifecycle, bounded capacity, secret boundaries, transaction safety and failure tests. Documentation only on 6435f70. Formatting, links and whitespace checked locally.

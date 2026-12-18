@@ -47,6 +47,13 @@ Treat readability and simplicity as high-priority requirements in every project,
 - Use comments for the reason behind a decision, a non-obvious invariant or a failure mode. Keep required API documentation current. Avoid narrating syntax. Group code that changes for the same reason and avoid splitting a readable sequence merely to meet a line count.
 - During self-review, read the diff as a newcomer. Trace a success and a failure, remove unnecessary indirection and simplify confusing sections before committing. Treat unresolved ambiguity in consequential code as a review blocker.
 
+### Application configuration and database ownership
+
+- Each deployable application owns one discoverable configuration entry point with named, typed settings and explicit units. Keep secrets in trusted runtime inputs. Frontend configuration is public. Validate externally supplied settings before use. Keep authoritative business policy in one place.
+- Startup owns connection resources and shutdown. Inject a bounded pool per database identity for concurrent requests or one dedicated connection for a serial worker. A repository can query an injected handle. Services and repositories must never open, release or close connections. Keep privileged migrations isolated.
+- Database infrastructure owns checkout, timeouts, release, rollback and disposal of uncertain connections. A use case selects its transaction policy. Preserve isolation, owner checks, lock order and unknown commit outcomes. Retry only confirmed transient failures where replay is safe.
+- Budget connections across replicas and roles, including workers, migrations and operational headroom. Verify saturation, cleanup after failure, reconnect, shutdown and lost replies with disposable resources. Do not log credentials or raw connection errors.
+
 ### Organize by domain and name each responsibility
 
 Apply this rule across the backend, frontend, intelligence, shared packages and future projects. A reviewer scanning a diff should be able to identify the business capability, the role of each changed file and where to find its tests.
