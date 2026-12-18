@@ -22,8 +22,39 @@ const result = {
 };
 const error = { ...base, type: "error", code: "unreadable" };
 const encode = (x: unknown) => JSON.stringify(x);
+// Both peers consume the same complete frames. The first row must never
+// survive a rejected second row, even when the invalid field is optional.
+const evidenceFields = [
+  "description",
+  "amount",
+  "date",
+  "posted",
+  "heading",
+  "currency",
+  "status",
+  "originalAmount",
+  "originalCurrency",
+  "rate",
+  "balance",
+];
+function textBoundaryFrames(values: string[]) {
+  return evidenceFields.flatMap((field) =>
+    values.map((value) => ({
+      ...result,
+      rows: [row, { ...row, [field]: value }],
+    })),
+  );
+}
+const mixedBoundary = "é食".repeat(128) + "😀".repeat(128);
 const validExtractionFrames = [
   job,
+  ...textBoundaryFrames([
+    "x".repeat(511),
+    "x".repeat(512),
+    "😀".repeat(256),
+    mixedBoundary,
+    "Café · Łódź · 東京 · تحويل · ₦ · e\u0301",
+  ]),
   { ...job, format: "pdf" },
   { ...job, format: "jpeg" },
   {
@@ -57,6 +88,13 @@ const validExtractionFrames = [
   { ...result, rows: [row, row] },
 ].map(encode);
 const invalidExtractionFrames = [
+  ...textBoundaryFrames([
+    "x".repeat(513),
+    "😀".repeat(256) + "x",
+    "😀".repeat(257),
+    "😀".repeat(512),
+    mixedBoundary + "x",
+  ]),
   { ...job, version: 2 },
   { ...job, version: 0 },
   { ...result, layout: "x".repeat(65) },

@@ -9,13 +9,17 @@ export const jobIdentitySchema = z.strictObject({
 const envelope = { version: z.literal(1), ...jobIdentitySchema.shape };
 const page = z.int().min(1).max(500);
 const coordinate = z.int().min(0).max(10000);
+const maxEvidenceUnits = 512;
 const text = z
   .string()
   .min(1)
-  .max(512)
+  .max(maxEvidenceUnits)
+  // JSON Schema counts code points. The wire budget counts UTF-16 code units.
+  .refine((value) => value.length <= maxEvidenceUnits)
   .refine(
     (s) => !/[\p{Cs}\p{Cc}]/u.test(s) && /[^\p{White_Space}\uFEFF]/u.test(s),
-  );
+  )
+  .meta({ "x-maxUtf16Units": maxEvidenceUnits });
 const tag = z.string().regex(/^[a-zA-Z0-9._-]{1,64}$/);
 const issues = z.enum([
   "date",

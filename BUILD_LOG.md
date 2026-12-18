@@ -515,3 +515,7 @@ Clean frontend workspace verification passed. Final local verification passed 20
 ## V2.1.5 · Receipt integrity and owner-bound leases
 
 An equal-length synthetic substitution reached the recording child. Regression tests failed on changed bytes, missing claim metadata and an unrelated login receiving a lease. Migration 13 scopes all lease operations, with explicit provisioning and no table grant. The manager verifies the immutable buffer on every attempt. Restart tests proved two damaged attempts produced no ready reply, identical restoration published once and persistent damage exhausted retries with no evidence. Local verification passed 56 Python tests, 205 Vitest tests and 40 Chrome journeys. No native model or Podman run. Keep intake-backed extraction disabled pending independent retest.
+
+## V2.1.5 · Unicode compatibility
+
+TypeScript accepted 513, 514 and 1,024 UTF-16 units while Python refused them. Shared mixed, ASCII and supplementary fixtures reproduced the overflow. Both validators now preserve valid text and reject oversized frames across all eleven fields. The generated schema carries the runtime unit annotation. All 17 paired probes agreed. Backend verification and full local verification passed with 205 Vitest, 56 Python and 40 browser tests.
