@@ -18,6 +18,7 @@
 
 <!-- For code changes cite affected symbols, one product guarantee and the test protecting it. Explain inapplicable checks. For prose-only changes replace this checklist with a brief scope note. -->
 
+- [ ] Readability and simplicity reviewed. Success and failure paths, safety checks and writes are easy to trace. Any extra complexity has a concrete reason.
 - [ ] Paths identify the domain and responsibility, tests mirror the feature and dependencies remain acyclic.
 - [ ] Every touched class has `@author Johnpaul Chukwu` and its original writing date as `@Date YYYY-MM-DD`.
 - [ ] Class and method TSDoc explains responsibility, technical behavior and product consequences.

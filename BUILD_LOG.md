@@ -348,3 +348,7 @@ Local npm run verify passed 28 Python cases, 145 Vitest checks and 40 Chrome jou
 ## Domain organization · 17 December 2026
 
 JP requested reviewable paths across projects. The live standard and PR checklist now cover domain ownership, role-specific filenames, native React and Python conventions, dependencies and matching tests. Existing projects adopt the rule incrementally. Documentation only on b6acdce. Verified formatting, documentation links and diff whitespace. No runtime or schema change.
+
+## Readability and simplicity · 17 December 2026
+
+JP made clarity and simplicity high-priority acceptance criteria across projects. The standard and review checklist require a success and failure walkthrough, explicit safety boundaries and removal of unnecessary indirection. Documentation only on 2190d5b. Formatting, link validation and whitespace checks passed.

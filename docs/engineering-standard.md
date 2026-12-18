@@ -38,6 +38,15 @@ Apply the same test-first, review, documentation, attribution and safety rules t
 
 Keep each application's tests with its source. Only integration checks may exercise multiple applications. Use shared TypeScript contracts and versioned schemas for compatibility. Run the affected workspace gate and the full gate. Unit coverage excludes browser journeys.
 
+### Readability and simplicity are acceptance criteria
+
+Treat readability and simplicity as high-priority requirements in every project, including tests, SQL, configuration and automation. A passing suite alone is insufficient. Before approval, another engineer should be able to follow a normal request and a failure from entry point to outcome, identify state changes and explain the safety checks without the author narrating the code.
+
+- Choose the simplest implementation that preserves correctness, security, performance requirements and recovery. Show the concrete constraint when complexity is necessary. Remove unused options, speculative abstractions, forwarding wrappers and clever shortcuts that obscure intent.
+- Name values in the language of the domain. Include units when ambiguity matters. Use clear intermediate values for compound conditions. Prefer direct control flow, early exits and short cohesive functions. Keep transaction boundaries, lock order, retries and side effects visible.
+- Use comments for the reason behind a decision, a non-obvious invariant or a failure mode. Keep required API documentation current. Avoid narrating syntax. Group code that changes for the same reason and avoid splitting a readable sequence merely to meet a line count.
+- During self-review, read the diff as a newcomer. Trace a success and a failure, remove unnecessary indirection and simplify confusing sections before committing. Treat unresolved ambiguity in consequential code as a review blocker.
+
 ### Organize by domain and name each responsibility
 
 Apply this rule across the backend, frontend, intelligence, shared packages and future projects. A reviewer scanning a diff should be able to identify the business capability, the role of each changed file and where to find its tests.
