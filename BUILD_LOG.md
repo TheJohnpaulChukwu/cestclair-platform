@@ -383,3 +383,11 @@ Final npm run verify passed 151 Vitest checks, 32 Python cases and 40 Chrome jou
 ## Database ownership standard · 17 December 2026
 
 JP requested explicit connection ownership and application configuration. The live cross-project standard covers lifecycle, bounded capacity, secret boundaries, transaction safety and failure tests. Documentation only on 6435f70. Formatting, links and whitespace checked locally.
+
+## Backend connection ownership · 17 December 2026
+
+Local chore/database-infrastructure on 3fee70a. Before extraction, the structure test reported connection lifecycle calls in Ledger and the new transaction test read a zero statement timeout. The [connection manager](backend/src/infrastructure/database/connection.manager.ts) owns bounded pool creation, checkout, abort, release and shutdown. Startup owns each pool. Ledger selects a separate [financial transaction policy](backend/src/infrastructure/database/ledger-transaction.manager.ts) to preserve admission, isolation, the single safe retry and uncertain commit handling. Uploads have a longer PostgreSQL 17 transaction budget because they stream. No new migrations or dependencies.
+
+The first standalone gate exposed missing coverage of failed commits in the standard manager. A deferred constraint now forces a real commit failure and verifies one attempt, no persistence, discarded client and subsequent pool usability. Repeated rollback, late checkout, shutdown and existing saturation and deadline tests passed. Local npm run verify --workspace backend passed 108 tests with 98.49% line coverage. Roll back code and fixture wiring together. The application still accepts an injected pool and does not shut down resources owned by its caller.
+
+A separate two-role saturation check held all four clients in each pool, rejected both fifth checkouts and confirmed correct role and timeout after release. Combined verification evidence follows the three application entries.

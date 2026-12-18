@@ -1,3 +1,4 @@
+import { appConfig } from "../config/app.config.js";
 import { Busboy, type BusboyFileStream } from "@fastify/busboy";
 import type { FastifyRequest } from "fastify";
 import { pipeline } from "node:stream/promises";
@@ -120,7 +121,7 @@ export async function receive(
       yield chunk;
     }
   }
-  const timer = setTimeout(() => req.raw.destroy(), 60000);
+  const timer = setTimeout(() => req.raw.destroy(), appConfig.uploadTimeoutMs);
   try {
     try {
       await pipeline(bounded(), parser);

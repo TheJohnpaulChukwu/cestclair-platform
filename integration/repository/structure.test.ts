@@ -41,3 +41,14 @@ test("local backend module dependencies stay acyclic", () => {
   }
   for (const file of files) visit(file, []);
 });
+
+test("backend connection lifecycle stays in database infrastructure", () => {
+  const violations = files.filter(
+    (file) =>
+      !file.replaceAll("\\", "/").startsWith("infrastructure/database/") &&
+      /\.(connect|release|end)\(|new pg\.Pool\(/.test(
+        readFileSync(join(root, file), "utf8"),
+      ),
+  );
+  expect(violations).toEqual([]);
+});

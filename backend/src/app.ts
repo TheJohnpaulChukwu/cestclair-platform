@@ -1,3 +1,4 @@
+import { appConfig } from "./config/app.config.js";
 import { localStorage } from "./infrastructure/storage/local-storage.adapter.js";
 import { registerIntake } from "./document-intake/batch.routes.js";
 import { Ledger } from "./ledger/ledger.service.js";
@@ -10,7 +11,7 @@ import { healthResponse } from "../../shared/contracts/health.js";
 
 /** Only an explicit private root enables synthetic intake. */
 export function createApp(ctx?: Access, intakeRoot?: string) {
-  const app = Fastify({ logger: false, bodyLimit: 16384 });
+  const app = Fastify({ logger: false, bodyLimit: appConfig.requestBodyBytes });
   app.get("/api/v1/health", () => healthResponse.parse({ status: "ok" }));
   if (ctx)
     app.register(async (api) => {

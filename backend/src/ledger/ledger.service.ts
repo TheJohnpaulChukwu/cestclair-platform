@@ -1,7 +1,11 @@
 import { claimOperation } from "../common/operation-key.repository.js";
 import { readOwnerState } from "../access/owner.repository.js";
 import { Refusal } from "../common/refusal.error.js";
-import { checkSchema } from "../infrastructure/database/schema.migrations.js";
+import {
+  ledgerTransaction,
+  type TransactionControls,
+} from "../infrastructure/database/ledger-transaction.manager.js";
+import { appConfig } from "../config/app.config.js";
 import type pg from "pg";
 import { savePlan } from "../plans/plans.service.js";
 import {
@@ -19,15 +23,11 @@ import {
   cancelOperation,
 } from "./ledger.repository.js";
 
-type Controls = {
-  now?: () => number;
+type Controls = TransactionControls & {
   signals?: Signals;
   locked?: () => Promise<void>;
   afterVersion?: () => Promise<void>;
-  beforeCommit?: () => Promise<void>;
-  afterCommit?: () => Promise<void>;
 };
-const admitted = new WeakMap<pg.Pool, number>();
 
 /**
  * Coordinates one owner’s ledger operations and recovery after a lost reply.
@@ -42,7 +42,6 @@ const admitted = new WeakMap<pg.Pool, number>();
  */
 export class Ledger {
   readonly signals: Signals;
-  private readonly now: () => number;
 
   /** Bind the trusted owner, connection pool and optional diagnostics for this instance. */
   constructor(
@@ -50,7 +49,6 @@ export class Ledger {
     private readonly owner: string,
     private readonly controls: Controls = {},
   ) {
-    this.now = controls.now ?? (() => performance.now());
     this.signals = controls.signals ?? new Signals();
   }
 
@@ -58,7 +56,7 @@ export class Ledger {
   async write(input: unknown): Promise<Receipt> {
     let data;
     try {
-      if (Buffer.byteLength(JSON.stringify(input)) > 16384)
+      if (Buffer.byteLength(JSON.stringify(input)) > appConfig.requestBodyBytes)
         throw new Refusal("size");
       data = command.parse(input);
     } catch (e) {
@@ -104,115 +102,18 @@ export class Ledger {
     );
   }
 
-  /** Bound pool admission and allow one known transient retry within five seconds. */
+  /** Report safe failures without changing a transaction's retry or commit decision. */
   private async run<T>(
     route: "read" | "write",
     work: (db: pg.PoolClient) => Promise<T>,
   ): Promise<T> {
-    const n = admitted.get(this.pool) ?? 0;
-    if (n >= 4) {
-      this.signals.record("busy", route);
-      throw new Refusal("busy");
-    }
-    admitted.set(this.pool, n + 1);
-    const end = this.now() + 5000;
     try {
-      try {
-        return await this.attempt(route, work, end);
-      } catch (e) {
-        if (
-          e instanceof Refusal &&
-          e.message === "retryable" &&
-          this.now() < end
-        )
-          return await this.attempt(route, work, end);
-        throw e;
-      }
-    } catch (e) {
-      const error = e instanceof Refusal ? e : new Refusal("unavailable");
-      this.signals.record(error.message, route);
-      throw error;
-    } finally {
-      admitted.set(this.pool, (admitted.get(this.pool) ?? 1) - 1);
-    }
-  }
-
-  /** Roll back pre-commit failures and report uncertain outcomes once commit is sent. */
-  private async attempt<T>(
-    route: "read" | "write",
-    work: (db: pg.PoolClient) => Promise<T>,
-    end: number,
-  ) {
-    let sent = false,
-      expired = false,
-      discard = false;
-    let client: pg.PoolClient | undefined;
-    let timer: ReturnType<typeof setTimeout>;
-    const deadline = () => new Refusal(sent ? "unknown" : "rolled-back");
-    const check = () => {
-      if (expired || this.now() >= end) throw deadline();
-    };
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => {
-          expired = true;
-          reject(deadline());
-        },
-        Math.max(0, end - this.now()),
-      );
-    });
-    const transaction = async () => {
-      const db = await this.pool.connect();
-      if (expired) {
-        db.release(true);
-        throw deadline();
-      }
-      client = db;
-      try {
-        check();
-        await db.query(
-          route === "read"
-            ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY"
-            : "BEGIN ISOLATION LEVEL READ COMMITTED",
-        );
-        await db.query(
-          "SET LOCAL lock_timeout='500ms'; SET LOCAL statement_timeout='2s'; SET LOCAL DateStyle='ISO, YMD'",
-        );
-        await checkSchema(db);
-        const value = await work(db);
-        await this.controls.beforeCommit?.();
-        check();
-        sent = true;
-        await db.query("COMMIT");
-        await this.controls.afterCommit?.();
-        check();
-        return value;
-      } catch (e) {
-        if (sent) {
-          discard = true;
-          throw deadline();
-        }
-        if (!expired) {
-          try {
-            await db.query("ROLLBACK");
-          } catch {
-            discard = true;
-          }
-        }
-        if (e instanceof Refusal) throw e;
-        const code = (e as { code?: string })?.code;
-        throw new Refusal(
-          code && ["55P03", "40001", "40P01"].includes(code)
-            ? "retryable"
-            : "rolled-back",
-        );
-      }
-    };
-    try {
-      return await Promise.race([transaction(), timeout]);
-    } finally {
-      clearTimeout(timer!);
-      client?.release(expired || discard);
+      return await ledgerTransaction(this.pool, route, work, this.controls);
+    } catch (cause) {
+      const failure =
+        cause instanceof Refusal ? cause : new Refusal("unavailable");
+      this.signals.record(failure.message, route);
+      throw failure;
     }
   }
 }

@@ -1,3 +1,4 @@
+import { closePool } from "../../backend/src/infrastructure/database/connection.manager.js";
 import { postgresResultQueue } from "../../backend/src/job-processing/postgres-result-queue.adapter.js";
 import { test, expect } from "vitest";
 import { spawnSync } from "node:child_process";
@@ -57,7 +58,7 @@ test(
         });
         expect(upload.statusCode).toBe(202);
         await app.close();
-        await pool.end();
+        await closePool(pool);
         const {
           rows: [{ host }],
         } = await admin.query(

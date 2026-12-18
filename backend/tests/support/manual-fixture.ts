@@ -1,4 +1,8 @@
-import pg from "pg";
+import type pg from "pg";
+import {
+  createPool,
+  closePool,
+} from "../../src/infrastructure/database/connection.manager.js";
 import { withCluster } from "../infrastructure/database/cluster.js";
 import { migrate } from "../../src/infrastructure/database/schema.migrations.js";
 export const principal = "fixture_diner_one";
@@ -15,14 +19,12 @@ export async function isolated(
     );
     const pools: pg.Pool[] = [];
     function connect(role = principal) {
-      const pool = new pg.Pool({
+      const pool = createPool({
         host,
         port: 5432,
         user: role,
         database: "cestclair_test",
         ssl: false,
-        max: 4,
-        connectionTimeoutMillis: 500,
       });
       pools.push(pool);
       return pool;
@@ -45,9 +47,7 @@ export async function isolated(
       }
       await run(admin, connect);
     } finally {
-      await Promise.all(
-        pools.filter((pool) => !pool.ended).map((pool) => pool.end()),
-      );
+      await Promise.all(pools.map(closePool));
     }
   });
 }

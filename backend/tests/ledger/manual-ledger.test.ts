@@ -1,3 +1,4 @@
+import { closePool } from "../../src/infrastructure/database/connection.manager.js";
 import { latch } from "../support/manual-fixture.js";
 import { test, expect } from "vitest";
 import { randomUUID } from "node:crypto";
@@ -134,7 +135,7 @@ test("DIN-1 resolves a lost reply after client restart and preserves correction 
       expect(display(current, before)).toEqual(current);
       expect(current.total).toBe(1800);
       await a.write(undo(recovered.id, fix.key));
-      await pool.end();
+      await closePool(pool);
       const fresh = await new Ledger(connect(), principal).read();
       expect(fresh).toMatchObject({
         l: 3,
