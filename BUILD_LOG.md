@@ -519,3 +519,7 @@ An equal-length synthetic substitution reached the recording child. Regression t
 ## V2.1.5 · Unicode compatibility
 
 TypeScript accepted 513, 514 and 1,024 UTF-16 units while Python refused them. Shared mixed, ASCII and supplementary fixtures reproduced the overflow. Both validators now preserve valid text and reject oversized frames across all eleven fields. The generated schema carries the runtime unit annotation. All 17 paired probes agreed. Backend verification and full local verification passed with 205 Vitest, 56 Python and 40 browser tests.
+
+## V2.1.5 · Input pipe interruption
+
+A local child closed stdin before receiving two million synthetic bytes, exited successfully and returned output. The new failing regression now rejects that output on the detected transport failure. Five process tests and the full local verification passed. A successful pipe write alone cannot attest to a child reading every byte. Require a reviewed native wrapper to consume and validate the full input before inference.

@@ -7,10 +7,11 @@ from intelligence.messaging.extraction_frame_codec import MAX_FRAME_BYTES
 
 
 async def _send(pipe: asyncio.StreamWriter, source: bytes) -> None:
-    """Allow an early decoder rejection without masking its exit status."""
-    with suppress(BrokenPipeError, ConnectionResetError):
+    """A broken input pipe invalidates even a successful process exit."""
+    try:
         pipe.write(source)
         await pipe.drain()
+    finally:
         pipe.close()
         await pipe.wait_closed()
 

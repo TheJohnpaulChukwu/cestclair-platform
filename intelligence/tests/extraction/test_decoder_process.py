@@ -57,3 +57,11 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
             await exchange_decoder_bytes([sys.executable, "-I", "-c", "print(1)"], b""),
             b"1\n",
         )
+
+    async def test_incomplete_input(self) -> None:
+        """A zero exit cannot rescue a reply after a detected broken input pipe."""
+        with self.assertRaises(OSError):
+            await exchange_decoder_bytes(
+                [sys.executable, "-I", "-c", "import os;os.close(0);print('result')"],
+                b"x" * 2000000,
+            )
