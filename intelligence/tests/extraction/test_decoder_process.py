@@ -4,7 +4,9 @@ import asyncio
 import sys
 import unittest
 
-from intelligence.extraction.infrastructure.decoder_process import exchange
+from intelligence.extraction.infrastructure.decoder_process import (
+    exchange_decoder_bytes,
+)
 
 
 class ProcessTests(unittest.IsolatedAsyncioTestCase):
@@ -23,15 +25,15 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
             "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())",
         ]
         data = b"x" * 1048576
-        self.assertEqual(await exchange(command, data), data)
+        self.assertEqual(await exchange_decoder_bytes(command, data), data)
         with self.assertRaises(ValueError):
-            await exchange(command, data + b"x")
+            await exchange_decoder_bytes(command, data + b"x")
 
     async def test_ignore_input(self) -> None:
         """An endless writer cannot block a full input pipe or leak diagnostics."""
         with self.assertRaises(ValueError):
             async with asyncio.timeout(3):
-                await exchange(
+                await exchange_decoder_bytes(
                     [sys.executable, "-I", "-c", "while True: print('x'*65536)"],
                     b"x" * 2000000,
                 )
@@ -39,7 +41,7 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
     async def test_failure(self) -> None:
         """Never accept a partial reply from a crashed child."""
         with self.assertRaisesRegex(OSError, "decoder failed"):
-            await exchange(
+            await exchange_decoder_bytes(
                 [sys.executable, "-I", "-c", "print('partial');exit(1)"], b""
             )
 
@@ -47,10 +49,11 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
         """Reap a process that never reads stdin and accept subsequent work."""
         with self.assertRaises(TimeoutError):
             async with asyncio.timeout(0.1):
-                await exchange(
+                await exchange_decoder_bytes(
                     [sys.executable, "-I", "-c", "import time;time.sleep(30)"],
                     b"x" * 2000000,
                 )
         self.assertEqual(
-            await exchange([sys.executable, "-I", "-c", "print(1)"], b""), b"1\n"
+            await exchange_decoder_bytes([sys.executable, "-I", "-c", "print(1)"], b""),
+            b"1\n",
         )

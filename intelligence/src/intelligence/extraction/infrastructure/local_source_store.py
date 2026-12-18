@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import BinaryIO
 
 from intelligence.config.app_config import APP_CONFIG
-from intelligence.messaging.claim import Claim
-from intelligence.messaging.frame_codec import parse_frame
+from intelligence.messaging.extraction_frame_codec import parse_frame
+from intelligence.messaging.job_claim import JobClaim
 
 
 class LocalSourceStore:
@@ -26,7 +26,7 @@ class LocalSourceStore:
         self._directory = directory
 
     @contextmanager
-    def open_source(self, claim: Claim) -> Iterator[BinaryIO]:
+    def open_source(self, claim: JobClaim) -> Iterator[BinaryIO]:
         """Pin the directory while opening the validated 32-hex key."""
         job = parse_frame(claim.frame, claim.identity, "job")
         root = os.open(self._directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)

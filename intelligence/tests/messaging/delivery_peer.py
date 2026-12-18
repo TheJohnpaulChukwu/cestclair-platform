@@ -11,13 +11,13 @@ import psycopg
 
 from intelligence.extraction.application.isolated_decoder import IsolatedDecoder
 from intelligence.extraction.infrastructure.local_source_store import LocalSourceStore
-from intelligence.messaging.claim import Claim
-from intelligence.messaging.frame_codec import encode_frame
+from intelligence.messaging.extraction_frame_codec import encode_frame
+from intelligence.messaging.job_claim import JobClaim
 from intelligence.messaging.postgres_worker import run_worker
 from tests.extraction.podman_rehearsal import probe
 
 
-async def dummy(claim: Claim) -> bytes:
+async def dummy(claim: JobClaim) -> bytes:
     """Use the container only for the explicit synthetic rehearsal."""
     # A real termination signal during decode must still allow durable finish.
     signal.raise_signal(signal.SIGTERM)

@@ -3,7 +3,7 @@
 from contextlib import AbstractContextManager
 from typing import BinaryIO, Protocol
 
-from intelligence.messaging.claim import Claim
+from intelligence.messaging.job_claim import JobClaim
 
 
 class SourceStore(Protocol):
@@ -13,6 +13,6 @@ class SourceStore(Protocol):
     @Date 2026-12-17
     """
 
-    def open_source(self, claim: Claim) -> AbstractContextManager[BinaryIO]:
+    def open_source(self, claim: JobClaim) -> AbstractContextManager[BinaryIO]:
         """Open the claimed source read-only."""
         ...

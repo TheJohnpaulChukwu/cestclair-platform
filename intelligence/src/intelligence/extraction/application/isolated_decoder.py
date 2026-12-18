@@ -5,8 +5,8 @@ from collections.abc import Awaitable, Callable
 
 from intelligence.config.app_config import APP_CONFIG
 from intelligence.extraction.ports.source_store import SourceStore
-from intelligence.messaging.claim import Claim
-from intelligence.messaging.frame_codec import bind_reply
+from intelligence.messaging.extraction_frame_codec import bind_reply
+from intelligence.messaging.job_claim import JobClaim
 
 
 class IsolatedDecoder:
@@ -24,7 +24,7 @@ class IsolatedDecoder:
         self._run = run
         self._slot = asyncio.Lock()
 
-    async def __call__(self, claim: Claim) -> bytes:
+    async def __call__(self, claim: JobClaim) -> bytes:
         """Send a bounded snapshot without a mount, key or claim token."""
         if self._slot.locked():
             raise OSError("decoder busy")

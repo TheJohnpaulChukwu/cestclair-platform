@@ -374,7 +374,7 @@ Local tree 8b092e8294423f81e92ffa05444a762b4601e0b4 before this entry, following
 
 ## Continuous worker lifecycle · 17 December 2026
 
-Local candidate e1da36e76cf157cdf75d5ea65436b08e8bb5896b before this log on 1ca8bae. The [worker tests](intelligence/tests/messaging/test_worker.py) began with a missing serve entry point. The loop reuses a healthy session, sleeps when idle and backs off after connection loss. The POSIX supervisor stops polling, drains active work and requests cooperative cancellation at 15 seconds. Unexpected process failures remain the deployment supervisor's responsibility. See [worker lifecycle](docs/extraction.md) for timing choices, limitations and rollback.
+Local candidate e1da36e76cf157cdf75d5ea65436b08e8bb5896b before this log on 1ca8bae. The [worker tests](intelligence/tests/messaging/test_worker_supervisor.py) began with a missing serve entry point. The loop reuses a healthy session, sleeps when idle and backs off after connection loss. The POSIX supervisor stops polling, drains active work and requests cooperative cancellation at 15 seconds. Unexpected process failures remain the deployment supervisor's responsibility. See [worker lifecycle](docs/extraction.md) for timing choices, limitations and rollback.
 
 The real synthetic peer received SIGTERM during decoding and committed before exit. Two additional disposable PostgreSQL checks delivered jobs across an idle gap with one attempt each, then forced a manager session disconnect and observed a new session and clean idle shutdown. No production service, real decoder, credentials or private data used. Hard termination of noncooperative decoders remains V2.1.5. Local backend verification passed 105 tests. No hosted CI or independent security assessment.
 
@@ -467,3 +467,7 @@ Renamed operations including confirmOrCancelOperation and removeUnregisteredStag
 ## Semantic naming · Workspace
 
 Named state setters, reset operations, financial form values and currency conversions. Preserved the compact revision keys when submitting reviewed changes. Formatting moved line coverage below the existing threshold. Added eight CAD characterization cases. The frontend gate passed 31 cases at 17.92% lines with unchanged thresholds. All 40 Chrome journeys passed.
+
+## Semantic naming · Intelligence
+
+Changed Python symbols and module paths while preserving SQL function names, frame contents and retry behavior. Locked Ruff, mypy and all 55 Python tests passed with 98% coverage. Three explicit rootless Podman trials and both cross-runtime checks passed, including isolated delivery. Returned the test machine to its stopped state.

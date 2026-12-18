@@ -1,6 +1,6 @@
 # Extraction messages v1
 
-[Synthetic intake](intake.md) can persist receipts and queued work when explicitly configured. The delivery test uses a deterministic dummy decoder. Real decoding and financial writes are disabled. [TypeScript boundary](../backend/src/extraction/extraction.codec.ts) · [Worker validation](../intelligence/src/intelligence/extraction/application/frame_validator.py) · [Wire codec](../intelligence/src/intelligence/messaging/frame_codec.py) · [Queue](../intelligence/src/intelligence/messaging/queue.py) · [OCR](../intelligence/src/intelligence/extraction/ports/ocr_engine.py) · [PDF](../intelligence/src/intelligence/extraction/ports/pdf_extractor.py) · [Source store](../intelligence/src/intelligence/extraction/ports/source_store.py) · [JSON Schema](../shared/schemas/extraction-v1.schema.json)
+[Synthetic intake](intake.md) can persist receipts and queued work when explicitly configured. The delivery test uses a deterministic dummy decoder. Real decoding and financial writes are disabled. [TypeScript boundary](../backend/src/extraction/extraction.codec.ts) · [Worker validation](../intelligence/src/intelligence/extraction/application/frame_validator.py) · [Wire codec](../intelligence/src/intelligence/messaging/extraction_frame_codec.py) · [Queue](../intelligence/src/intelligence/messaging/job_queue.py) · [OCR](../intelligence/src/intelligence/extraction/ports/ocr_engine.py) · [PDF](../intelligence/src/intelligence/extraction/ports/pdf_extractor.py) · [Source store](../intelligence/src/intelligence/extraction/ports/source_store.py) · [JSON Schema](../shared/schemas/extraction-v1.schema.json)
 
 ## Delivery
 
@@ -14,8 +14,8 @@
 
 [Migration 11](../backend/src/infrastructure/database/migrations/job-processing.migration.ts) extends each existing receipt in place. The worker role gets schema usage and execution of delivery.claim, delivery.renew, delivery.finish and the v12 delivery.heartbeat_ms getter only. The functions use a fixed search path. Public execution is revoked. The migration creates no login. Provisioning is limited to disposable test databases.
 
-1. The [PostgreSQL adapter](../intelligence/src/intelligence/messaging/postgres_queue.py) uses a dedicated autocommit connection. A claim skips locked rows, binds the job and slot to a fresh attempt UUID, and returns a storage key without an owner. A poll discards at most ten expired, exhausted or unsupported jobs. A null poll can mean there is more work. Text remains staging-only under wire v1.
-2. The [manager](../intelligence/src/intelligence/messaging/manager.py) runs one cooperative decoder. Trial settings allow a 30-second lease with a heartbeat every 10 seconds and a 120-second maximum per attempt, capped by the original expiry. Database time governs acceptance. Renewal and completion recheck authority after locking. No database transaction stays open during decoding.
+1. The [PostgreSQL adapter](../intelligence/src/intelligence/messaging/postgres_job_queue.py) uses a dedicated autocommit connection. A claim skips locked rows, binds the job and slot to a fresh attempt UUID, and returns a storage key without an owner. A poll discards at most ten expired, exhausted or unsupported jobs. A null poll can mean there is more work. Text remains staging-only under wire v1.
+2. The [manager](../intelligence/src/intelligence/messaging/job_manager.py) runs one cooperative decoder. Trial settings allow a 30-second lease with a heartbeat every 10 seconds and a 120-second maximum per attempt, capped by the original expiry. Database time governs acceptance. Renewal and completion recheck authority after locking. No database transaction stays open during decoding.
 3. A transient I/O error requests a retry after one second, then four seconds. A crashed worker loses the job at lease expiry. Both paths share three attempts total. Invalid frames yield a fixed terminal error. A lost finish acknowledgement must be resolved through durable state.
 4. A successful finish stores the bounded reply and marks it ready in one transaction. The [owner consumer](../backend/src/job-processing/result-consumer.service.ts) locks a ready row, checks the bound frame and expiry, and marks it published, quarantined or failed. Publication means a durable validated message, including a possible error. It creates no financial entry. Cancellation wins until publication commits. Terminal rows cannot be requeued by the application.
 
@@ -25,7 +25,7 @@ For rollback, stop polling and retain a schema-compatible reader. Older builds r
 
 ### Delivery policy
 
-[Migration 12](../backend/src/infrastructure/database/migrations/delivery-policy.migration.ts) preserves v11 functions and grants while moving settings to one administrator-controlled row in delivery.policy. Upgrade the database first and explicitly grant existing workers execution of delivery.heartbeat_ms before upgrading Python. Claim reads the heartbeat alongside the job. Database time still controls expiry and renewal. No worker receives policy table privileges.
+[Migration 12](../backend/src/infrastructure/database/migrations/delivery-policy.migration.ts) preserves v11 functions and grants while moving settings to one administrator-controlled row in delivery.policy. Upgrade the database first and explicitly grant existing workers execution of delivery.heartbeat_ms before upgrading Python. The job claim reads the heartbeat alongside the job. Database time still controls expiry and renewal. No worker receives policy table privileges.
 
 Drain workers before changing the singleton. Update the row in one transaction. All settings use milliseconds. Defaults are lease_ms 30000, heartbeat_ms 10000, attempt_ms 120000 and retry_ms [1000, 4000]. Each delay permits one more attempt. A heartbeat must fit at least twice per lease and the attempt budget must cover one lease. The database rejects invalid intervals. To roll back settings restore the previous values after draining. Keep a schema-compatible reader. Use disposable databases only.
 
@@ -37,11 +37,11 @@ The [consumer](../backend/src/job-processing/result-consumer.service.ts) depends
 
 [run_worker](../intelligence/src/intelligence/messaging/postgres_worker.py) takes a trusted connection configuration and an asynchronous decoder. It runs in the foreground on a POSIX main event loop. Only the synthetic integration peer wires a decoder today.
 
-- The [supervisor](../intelligence/src/intelligence/messaging/worker.py) reuses one connection and polls again immediately after accepted work. An idle poll waits one second. Connection errors close the failed session and back off exponentially from one to 30 seconds. A new session starts with a fresh claim. A lost finish acknowledgement never triggers a blind resend.
+- The [supervisor](../intelligence/src/intelligence/messaging/worker_supervisor.py) reuses one connection and polls again immediately after accepted work. An idle poll waits one second. Connection errors close the failed session and back off exponentially from one to 30 seconds. A new session starts with a fresh claim. A lost finish acknowledgement never triggers a blind resend.
 - SIGINT or SIGTERM stops new polling and interrupts idle waits. The current cycle gets 15 seconds to drain. Then the supervisor requests cooperative cancellation and closes the connection. A subsequent worker can reclaim an unfinished job after lease expiry. These process settings are separate from the database retry policy.
 - Unexpected programming errors propagate. A deployment supervisor must restart a dead process. Keep the isolated decoder disabled outside disposable tests.
 
-See the [lifecycle tests](../intelligence/tests/messaging/test_worker.py) for reconnect, idle shutdown, graceful drain and cancellation. Run `sh intelligence/verify.sh` and the offline delivery test above. To disable polling stop the foreground worker and leave durable jobs intact.
+See the [lifecycle tests](../intelligence/tests/messaging/test_worker_supervisor.py) for reconnect, idle shutdown, graceful drain and cancellation. Run `sh intelligence/verify.sh` and the offline delivery test above. To disable polling stop the foreground worker and leave durable jobs intact.
 
 ## Wire rules
 
@@ -69,7 +69,7 @@ The [shared suite](../integration/contracts/extraction.test.ts) invokes a [Pytho
 
 The messaging package owns claim metadata, the queue interface and canonical JSON encoding. The frame codec checks byte limits and channel direction and normalizes failures to a safe error. The extraction application validator checks job identity, fields, page coordinates and gaps. It performs no I/O. Call the codec for untrusted bytes.
 
-The extraction domain owns Region. The OCR and PDF ports return this same evidence type. The source store requires a Claim. Each class lives in its own module. Tests mirror these boundaries under intelligence/tests. Run `sh intelligence/verify.sh` for worker checks and `npm run test:integration` for cross-runtime compatibility.
+The extraction domain owns ExtractedTextRegion. The OCR and PDF ports return this same evidence type. The source store requires a JobClaim. Each class lives in its own module. Tests mirror these boundaries under intelligence/tests. Run `sh intelligence/verify.sh` for worker checks and `npm run test:integration` for cross-runtime compatibility.
 
 See the [synthetic answer key](synthetic-fixtures.md) for offline evaluation and its limitations.
 

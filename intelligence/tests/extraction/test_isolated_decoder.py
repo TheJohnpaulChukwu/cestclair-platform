@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, patch
 from intelligence.extraction.application.isolated_decoder import IsolatedDecoder
 from intelligence.extraction.infrastructure.local_source_store import LocalSourceStore
 from intelligence.extraction.infrastructure.podman_decoder import PodmanDecoder
-from intelligence.messaging.frame_codec import parse_frame
+from intelligence.messaging.extraction_frame_codec import parse_frame
 from tests.extraction.test_source_store import IDS, JOB, KEY
 
 PAYLOAD = b'{"type":"error","code":"encrypted"}'
@@ -30,7 +30,7 @@ class IsolationTests(unittest.IsolatedAsyncioTestCase):
         root = Path(directory.name).resolve()
         (root / KEY).write_bytes(b"only this file")
         self.cli = AsyncMock(return_value=PAYLOAD)
-        target = "intelligence.extraction.infrastructure.podman_decoder.exchange"
+        target = "intelligence.extraction.infrastructure.podman_decoder.exchange_decoder_bytes"
         self.enterContext(patch(target, self.cli))
         self.decode = IsolatedDecoder(LocalSourceStore(root), PodmanDecoder(IMAGE))
 

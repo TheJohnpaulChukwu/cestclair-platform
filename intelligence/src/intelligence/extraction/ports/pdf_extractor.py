@@ -4,10 +4,10 @@ from collections.abc import Iterable
 from contextlib import AbstractContextManager
 from typing import BinaryIO, Protocol
 
-from intelligence.extraction.domain.region import Region
+from intelligence.extraction.domain.extracted_text_region import ExtractedTextRegion
 
 
-class PDF(Protocol):
+class PDFExtractor(Protocol):
     """Read one-based pages or render them within the approved pixel budget.
 
     @author Johnpaul Chukwu
@@ -18,7 +18,7 @@ class PDF(Protocol):
         """Count pages before processing."""
         ...
 
-    def regions(self, source: BinaryIO, page: int) -> Iterable[Region]:
+    def regions(self, source: BinaryIO, page: int) -> Iterable[ExtractedTextRegion]:
         """Read embedded text and coordinates."""
         ...
 

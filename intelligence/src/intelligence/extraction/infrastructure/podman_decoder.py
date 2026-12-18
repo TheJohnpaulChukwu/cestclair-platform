@@ -5,7 +5,9 @@ import re
 from uuid import uuid4
 
 from intelligence.config.app_config import APP_CONFIG
-from intelligence.extraction.infrastructure.decoder_process import exchange
+from intelligence.extraction.infrastructure.decoder_process import (
+    exchange_decoder_bytes,
+)
 
 
 class PodmanDecoder:
@@ -58,7 +60,7 @@ class PodmanDecoder:
         ]
         try:
             async with asyncio.timeout(APP_CONFIG.decoder_seconds):
-                return await exchange(command, source)
+                return await exchange_decoder_bytes(command, source)
         except (asyncio.CancelledError, OSError, ValueError):
             # Reaping the CLI alone does not stop a container in the Linux VM.
             await self._remove(name)
@@ -69,6 +71,8 @@ class PodmanDecoder:
         """Stop this worker instead of retrying while isolation is uncertain."""
         try:
             async with asyncio.timeout(APP_CONFIG.cleanup_seconds):
-                await exchange(["podman", "rm", "--force", "--ignore", name], b"")
+                await exchange_decoder_bytes(
+                    ["podman", "rm", "--force", "--ignore", name], b""
+                )
         except (OSError, ValueError):
             raise RuntimeError("decoder cleanup uncertain") from None

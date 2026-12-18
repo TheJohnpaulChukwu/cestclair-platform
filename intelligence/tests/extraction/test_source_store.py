@@ -6,15 +6,15 @@ from pathlib import Path
 import pytest
 
 from intelligence.extraction.infrastructure.local_source_store import LocalSourceStore
-from intelligence.messaging.claim import Claim
-from intelligence.messaging.frame_codec import encode_frame
+from intelligence.messaging.extraction_frame_codec import encode_frame
+from intelligence.messaging.job_claim import JobClaim
 
 IDS = {"job": "a" * 32, "source": "b" * 32, "attempt": "c" * 32}
 KEY = "d" * 32
 FRAME = encode_frame(
     {"version": 1, **IDS, "type": "job", "storageKey": KEY, "format": "png"}, IDS, "job"
 )
-JOB = Claim(IDS, FRAME, 4102444800000, 100)
+JOB = JobClaim(IDS, FRAME, 4102444800000, 100)
 
 
 def test_read_only_and_bounded(tmp_path: Path) -> None:

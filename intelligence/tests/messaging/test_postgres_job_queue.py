@@ -6,11 +6,11 @@ from uuid import uuid4
 
 from psycopg import AsyncConnection
 
-from intelligence.messaging.frame_codec import parse_frame
-from intelligence.messaging.postgres_queue import PostgresQueue
+from intelligence.messaging.extraction_frame_codec import parse_frame
+from intelligence.messaging.postgres_job_queue import PostgresJobQueue
 
 
-class PostgresQueueTests(unittest.IsolatedAsyncioTestCase):
+class PostgresJobQueueTests(unittest.IsolatedAsyncioTestCase):
     """Check connection lifetime, binding and failure handling.
 
     @author Johnpaul Chukwu
@@ -22,7 +22,7 @@ class PostgresQueueTests(unittest.IsolatedAsyncioTestCase):
         self.db = Mock(spec=AsyncConnection, autocommit=True)
         self.cursor = AsyncMock()
         self.db.execute.return_value = self.cursor
-        self.queue = PostgresQueue(self.db)
+        self.queue = PostgresJobQueue(self.db)
 
     async def test_claim(self) -> None:
         """Preserve UUIDs, refuse invalid metadata and handle an empty poll."""
@@ -49,9 +49,9 @@ class PostgresQueueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(parse_frame(claim.frame, ids, "job")["format"], "png")
         self.assertEqual(claim.deadline_ms, 123)
         self.assertEqual(claim.heartbeat_ms, 5000)
-        self.assertTrue(await self.queue.renew(claim))
+        self.assertTrue(await self.queue.renew_lease(claim))
         self.assertEqual(self.db.execute.await_args.args[1], (job.hex, attempt.hex))
-        self.assertFalse(await self.queue.finish(claim, None))
+        self.assertFalse(await self.queue.settle_attempt(claim, None))
         self.assertEqual(
             self.db.execute.await_args.args[1], (job.hex, attempt.hex, None)
         )
@@ -60,4 +60,4 @@ class PostgresQueueTests(unittest.IsolatedAsyncioTestCase):
         """Never hold an implicit transaction across decoding."""
         self.db.autocommit = False
         with self.assertRaisesRegex(ValueError, "autocommit required"):
-            PostgresQueue(self.db)
+            PostgresJobQueue(self.db)

@@ -4,8 +4,8 @@ import json
 import sys
 
 from intelligence.config.app_config import APP_CONFIG
-from intelligence.messaging.claim import Claim
-from intelligence.messaging.frame_codec import encode_frame, parse_frame
+from intelligence.messaging.extraction_frame_codec import encode_frame, parse_frame
+from intelligence.messaging.job_claim import JobClaim
 
 
 def main() -> None:
@@ -42,7 +42,7 @@ def main() -> None:
         dict(base, type="result", pages=1, engine="fixture-1", rows=[row], gaps=[]),
         dict(base, type="error", code="unreadable"),
     ]
-    old_job = Claim(ids, cases["ok"][0].encode(), 100, 10)
+    old_job = JobClaim(ids, cases["ok"][0].encode(), 100, 10)
     try:
         parse_frame(old_job.frame, ids, "reply")
     except ValueError:

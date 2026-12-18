@@ -3,7 +3,7 @@
 from typing import NamedTuple
 
 
-class Region(NamedTuple):
+class ExtractedTextRegion(NamedTuple):
     """Printed evidence in top-left page units, scaled to 10,000.
 
     @author Johnpaul Chukwu

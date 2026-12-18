@@ -2,11 +2,11 @@
 
 from psycopg import AsyncConnection
 
-from intelligence.messaging.claim import Claim
-from intelligence.messaging.frame_codec import encode_frame
+from intelligence.messaging.extraction_frame_codec import encode_frame
+from intelligence.messaging.job_claim import JobClaim
 
 
-class PostgresQueue:
+class PostgresJobQueue:
     """Lease and settle jobs through restricted database functions.
 
     Each operation commits independently before returning control to the manager.
@@ -22,7 +22,7 @@ class PostgresQueue:
             raise ValueError("autocommit required")
         self._db = connection
 
-    async def claim(self) -> Claim | None:
+    async def claim(self) -> JobClaim | None:
         """Bind a fresh v1 frame to the identifiers returned by PostgreSQL."""
         cursor = await self._db.execute(
             "select c.*,delivery.heartbeat_ms() from delivery.claim() c"
@@ -52,9 +52,9 @@ class PostgresQueue:
             identity,
             "job",
         )
-        return Claim(identity, frame, deadline, heartbeat)
+        return JobClaim(identity, frame, deadline, heartbeat)
 
-    async def renew(self, claim: Claim) -> bool:
+    async def renew_lease(self, claim: JobClaim) -> bool:
         """Extend a current attempt without moving its absolute deadline."""
         cursor = await self._db.execute(
             "select delivery.renew(%s,%s)",
@@ -62,7 +62,7 @@ class PostgresQueue:
         )
         return await cursor.fetchone() == (True,)
 
-    async def finish(self, claim: Claim, reply: bytes | None) -> bool:
+    async def settle_attempt(self, claim: JobClaim, reply: bytes | None) -> bool:
         """Accept bytes or schedule a retry only while the lease is current."""
         cursor = await self._db.execute(
             "select delivery.finish(%s,%s,%s)",

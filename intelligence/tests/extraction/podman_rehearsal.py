@@ -9,10 +9,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 from intelligence.extraction.application.isolated_decoder import IsolatedDecoder
-from intelligence.extraction.infrastructure.decoder_process import exchange
+from intelligence.extraction.infrastructure.decoder_process import (
+    exchange_decoder_bytes,
+)
 from intelligence.extraction.infrastructure.local_source_store import LocalSourceStore
 from intelligence.extraction.infrastructure.podman_decoder import PodmanDecoder
-from intelligence.messaging.frame_codec import parse_frame
+from intelligence.messaging.extraction_frame_codec import parse_frame
 from tests.extraction.test_source_store import IDS, JOB, KEY
 
 IMAGE = "ad4f11f7c85f87c0a6d6c0fe492ad53f9cdcff6e8c88b881360c70eff701c67b"
@@ -84,7 +86,7 @@ printf '%s' '{"type":"error","code":"no_rows"}'"""),
         """Verify actual timeout, overflow, cleanup and subsequent work."""
 
         async def containers() -> bytes:
-            return await exchange(
+            return await exchange_decoder_bytes(
                 [
                     "podman",
                     "ps",

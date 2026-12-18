@@ -2,7 +2,7 @@
 
 import unittest
 
-from intelligence.messaging.frame_codec import encode_frame, parse_frame
+from intelligence.messaging.extraction_frame_codec import encode_frame, parse_frame
 
 IDS = {"job": "a" * 32, "source": "b" * 32, "attempt": "c" * 32}
 ROW = {
@@ -23,7 +23,7 @@ RESULT = {
 }
 
 
-class FrameTests(unittest.TestCase):
+class ExtractionFrameCodecTests(unittest.TestCase):
     """Check trusted delivery identity and untrusted evidence.
 
     @author Johnpaul Chukwu
@@ -75,14 +75,14 @@ class FrameTests(unittest.TestCase):
 
 def test_claim_identity() -> None:
     """Deliver the same job bytes and identity to a queue consumer."""
-    from intelligence.messaging.claim import Claim
+    from intelligence.messaging.job_claim import JobClaim
 
     raw = encode_frame(
         {**IDS, "version": 1, "type": "job", "storageKey": "d" * 32, "format": "pdf"},
         IDS,
         "job",
     )
-    claim = Claim(IDS, raw, 100, 10)
+    claim = JobClaim(IDS, raw, 100, 10)
     if parse_frame(claim.frame, claim.identity, "job")["job"] != IDS["job"]:
         raise AssertionError("claim changed job identity")
 

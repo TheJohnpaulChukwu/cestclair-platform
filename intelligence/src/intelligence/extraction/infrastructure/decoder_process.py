@@ -3,7 +3,7 @@
 import asyncio
 from contextlib import suppress
 
-from intelligence.messaging.frame_codec import MAX_FRAME_BYTES
+from intelligence.messaging.extraction_frame_codec import MAX_FRAME_BYTES
 
 
 async def _send(pipe: asyncio.StreamWriter, source: bytes) -> None:
@@ -15,7 +15,7 @@ async def _send(pipe: asyncio.StreamWriter, source: bytes) -> None:
         await pipe.wait_closed()
 
 
-async def exchange(command: list[str], source: bytes) -> bytes:
+async def exchange_decoder_bytes(command: list[str], source: bytes) -> bytes:
     """Read concurrently so a child writing before it reads cannot deadlock us."""
     process = await asyncio.create_subprocess_exec(
         *command,

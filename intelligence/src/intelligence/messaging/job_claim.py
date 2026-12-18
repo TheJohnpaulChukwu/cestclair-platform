@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from typing import NamedTuple
 
 
-class Claim(NamedTuple):
+class JobClaim(NamedTuple):
     """Trusted delivery metadata and a bounded untrusted job frame.
 
     @author Johnpaul Chukwu

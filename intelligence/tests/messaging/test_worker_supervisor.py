@@ -4,11 +4,11 @@ import asyncio
 import unittest
 from unittest.mock import AsyncMock
 
-from intelligence.messaging.manager import Manager
-from intelligence.messaging.worker import OpenManager, serve
+from intelligence.messaging.job_manager import JobManager
+from intelligence.messaging.worker_supervisor import OpenJobManager, poll_for_jobs
 
 
-class WorkerTests(unittest.IsolatedAsyncioTestCase):
+class WorkerSupervisorTests(unittest.IsolatedAsyncioTestCase):
     """Prove bounded recovery and orderly shutdown between claims.
 
     @author Johnpaul Chukwu
@@ -18,7 +18,7 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
     async def test_reconnect(self) -> None:
         """Recover from an outage, wait when idle and stop after active work."""
         stop = asyncio.Event()
-        manager = AsyncMock(spec=Manager)
+        manager = AsyncMock(spec=JobManager)
         calls = 0
 
         async def cycle() -> bool:
@@ -31,32 +31,34 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
             stop.set()
             return True
 
-        manager.run_once.side_effect = cycle
+        manager.process_next_job.side_effect = cycle
         session = AsyncMock()
         session.__aenter__.return_value = manager
-        await asyncio.wait_for(serve(lambda: session, stop, idle=0.001), 1)
+        await asyncio.wait_for(
+            poll_for_jobs(lambda: session, stop, idle_seconds=0.001), 1
+        )
         self.assertEqual(calls, 3)
         self.assertEqual(session.__aexit__.await_count, 2)
 
     async def test_shutdown(self) -> None:
         """Interrupt a long idle wait without another claim."""
         stop = asyncio.Event()
-        manager = AsyncMock(spec=Manager)
-        manager.run_once.return_value = False
+        manager = AsyncMock(spec=JobManager)
+        manager.process_next_job.return_value = False
         session = AsyncMock()
         session.__aenter__.return_value = manager
         asyncio.get_running_loop().call_later(0.01, stop.set)
-        await asyncio.wait_for(serve(lambda: session, stop, idle=60), 1)
-        manager.run_once.assert_awaited_once()
+        await asyncio.wait_for(poll_for_jobs(lambda: session, stop, idle_seconds=60), 1)
+        manager.process_next_job.assert_awaited_once()
 
     async def test_grace_expiry(self) -> None:
         """Cancel a stalled worker after the grace period and close its session."""
         from unittest.mock import patch
 
-        from intelligence.messaging.worker import supervise
+        from intelligence.messaging.worker_supervisor import supervise_worker
 
         loop = asyncio.get_running_loop()
-        manager = AsyncMock(spec=Manager)
+        manager = AsyncMock(spec=JobManager)
         session = AsyncMock()
         session.__aenter__.return_value = manager
 
@@ -67,13 +69,15 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.Event().wait()
             return True
 
-        manager.run_once.side_effect = stalled
+        manager.process_next_job.side_effect = stalled
         with (
             patch.object(loop, "add_signal_handler") as install,
             patch.object(loop, "remove_signal_handler") as remove,
             self.assertRaises(asyncio.CancelledError),
         ):
-            await asyncio.wait_for(supervise(lambda: session, grace=0.005), 1)
+            await asyncio.wait_for(
+                supervise_worker(lambda: session, grace_seconds=0.005), 1
+            )
         session.__aexit__.assert_awaited_once()
         self.assertEqual(remove.call_count, 2)
 
@@ -94,12 +98,12 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
             stop.set()
             raise psycopg.OperationalError("sensitive connection detail")
 
-        async def run(open_manager: OpenManager) -> None:
-            await serve(open_manager, stop)
+        async def run(open_manager: OpenJobManager) -> None:
+            await poll_for_jobs(open_manager, stop)
 
         with (
             patch.object(psycopg.AsyncConnection, "connect", side_effect=disconnected),
-            patch.object(postgres_worker, "supervise", side_effect=run),
+            patch.object(postgres_worker, "supervise_worker", side_effect=run),
             self.assertLogs(level="WARNING") as logs,
         ):
             await postgres_worker.run_worker("", decoder)
