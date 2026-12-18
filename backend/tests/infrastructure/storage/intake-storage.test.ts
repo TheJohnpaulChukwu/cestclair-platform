@@ -11,17 +11,14 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { localStorage } from "../../../src/infrastructure/storage/local-storage.adapter.js";
-import { principal } from "../../support/manual-fixture.js";
+import { ownerId } from "../../support/ledger-test-environment.js";
 import { createHash } from "node:crypto";
 test("private writes are exclusive, bounded and removable even after interruption", async () => {
   const root = await mkdtemp(join(tmpdir(), "cc-private-"));
   try {
-    const dir = join(
-      root,
-      createHash("sha256").update(principal).digest("hex"),
-    );
+    const dir = join(root, createHash("sha256").update(ownerId).digest("hex"));
     const key = "a".repeat(32);
-    const store = await localStorage(root, principal);
+    const store = await localStorage(root, ownerId);
     async function* parts() {
       yield Buffer.from("abc");
       yield Buffer.from("def");
@@ -39,12 +36,12 @@ test("private writes are exclusive, bounded and removable even after interruptio
     expect(await store.keys()).toEqual([key]);
     await store.remove(key);
     await expect(store.remove("../escape")).rejects.toThrow("invalid");
-    await expect(localStorage("relative", principal)).rejects.toThrow();
+    await expect(localStorage("relative", ownerId)).rejects.toThrow();
     const alias = join(root, "alias");
     await symlink(dir, alias);
-    await expect(localStorage(alias, principal)).rejects.toThrow();
+    await expect(localStorage(alias, ownerId)).rejects.toThrow();
     await chmod(dir, 0o755);
-    await expect(localStorage(root, principal)).rejects.toThrow();
+    await expect(localStorage(root, ownerId)).rejects.toThrow();
   } finally {
     await rm(root, { recursive: true, force: true });
   }

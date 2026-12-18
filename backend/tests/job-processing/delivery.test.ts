@@ -4,10 +4,14 @@ import { consumeNext } from "../../src/job-processing/result-consumer.service.js
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { test, expect } from "vitest";
-import { isolated, principal, other } from "../support/manual-fixture.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+  otherOwnerId,
+} from "../support/ledger-test-environment.js";
 import { LedgerService } from "../../src/ledger/ledger.service.js";
 import { manualTransactionCommandSchema } from "../../../shared/contracts/manual-transactions.js";
-import { result } from "../extraction/frames.js";
+import { result } from "../extraction/extraction-frame.fixtures.js";
 import { migrate } from "../../src/infrastructure/database/schema.migrations.js";
 
 async function seed(admin: pg.Client) {
@@ -18,12 +22,12 @@ async function seed(admin: pg.Client) {
     now = Date.now();
   await admin.query(
     "insert into ledger.operations(owner,operation,route) values($1,$2,'batch'),($1,$3,'document')",
-    [principal, op, slot],
+    [ownerId, op, slot],
   );
   await admin.query(
     "insert into ledger.import_batches values($1,$2,$3,1,$4,$5,$6)",
     [
-      principal,
+      ownerId,
       batch,
       op,
       { slots: [{ key: slot, format: "pdf", size: 1 }] },
@@ -34,7 +38,7 @@ async function seed(admin: pg.Client) {
   await admin.query(
     "insert into ledger.import_jobs(owner,batch,slot,job,storage_key,fingerprint,bytes,received) values($1,$2,$3,$4,$5,$6,1,$7)",
     [
-      principal,
+      ownerId,
       batch,
       slot,
       job,
@@ -65,10 +69,10 @@ const finish = async (
 test(
   "v10 receipt survives upgrade, only the live lease can finish and worker outage leaves manual entry usable",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       await migrate(admin, 10);
       await admin.query("insert into ledger.owners(owner) values($1)", [
-        principal,
+        ownerId,
       ]);
       const job = await seed(admin);
       await migrate(admin);
@@ -97,7 +101,7 @@ test(
           ])
         ).rows[0].ok;
       expect(await renew()).toBe(true);
-      const ledger = new LedgerService(web, principal);
+      const ledger = new LedgerService(web, ownerId);
       await ledger.submitTransactionCommand(
         manualTransactionCommandSchema.parse({
           action: "add",
@@ -139,11 +143,11 @@ test(
 test(
   "cancellation and publication serialize, while invalid or expired replies cannot publish",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       await admin.query(grant);
       const worker = connect("manager"),
         owner = connect(),
-        stranger = connect(other);
+        stranger = connect(otherOwnerId);
       const start = async () => {
         const job = await seed(admin);
         const [lease] = await claim(worker);
@@ -226,7 +230,7 @@ test(
 test(
   "a malformed manifest cannot block the next job or cause endless retries",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       await admin.query(grant);
       const worker = connect("manager");
       const malformed = await seed(admin);
@@ -260,7 +264,7 @@ test(
 test(
   "competing cancellation and finish observe the first writer's commit in either order",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       await admin.query(grant);
       const worker = connect("manager"),
         owner = connect();
@@ -285,7 +289,7 @@ test(
                   (
                     await admin.query(
                       "select count(*) n from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and usename in ('manager',$1)",
-                      [principal],
+                      [ownerId],
                     )
                   ).rows[0].n,
                 );
@@ -313,7 +317,7 @@ test(
 test(
   "a restricted policy controls deadlines, heartbeat and retry exhaustion",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       await admin.query(grant);
       const worker = connect("manager");
       await expect(

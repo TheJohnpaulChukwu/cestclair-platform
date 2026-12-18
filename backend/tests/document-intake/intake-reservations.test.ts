@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import {
-  isolated,
-  principal,
-  other,
+  withIsolatedLedger,
+  ownerId,
+  otherOwnerId,
   latch,
-} from "../support/manual-fixture.js";
+} from "../support/ledger-test-environment.js";
 import {
   calculateReservationBytes,
   uploadManifestSchema,
@@ -55,10 +55,10 @@ test("exact reservation ceilings and duplicate operation keys", () => {
 test(
   "parallel reservations cannot overbook, cross owners or extend the deadline",
   () =>
-    isolated(async (_admin, connect) => {
+    withIsolatedLedger(async (_admin, connect) => {
       let now = 1000;
       const ctx = {
-        owner: principal,
+        owner: ownerId,
         pool: connect(),
         origin,
         clock: () => now,
@@ -74,7 +74,11 @@ test(
         outcomes.find((o) => o.status === "rejected")?.reason.message,
       ).toBe("size");
       expect(await reserveUploadBatch(ctx, first)).toEqual(batch);
-      const stranger = { ...ctx, pool: connect(other), owner: other };
+      const stranger = {
+        ...ctx,
+        pool: connect(otherOwnerId),
+        owner: otherOwnerId,
+      };
       await expect(getUploadBatch(stranger, batch.id)).rejects.toThrow(
         "missing",
       );
@@ -87,7 +91,7 @@ test(
       await expect(
         ctx.pool.query(
           "insert into ledger.import_batches(owner,operation,manifest,reserved,created,expires) values($1,$2,'{}',1,0,604800000)",
-          [other, randomUUID()],
+          [otherOwnerId, randomUUID()],
         ),
       ).rejects.toMatchObject({ code: "42501" });
       now = batch.expires;
@@ -101,12 +105,12 @@ test(
 test(
   "the third transfer cannot start and expired work cannot finish",
   () =>
-    isolated(async (_admin, connect) => {
+    withIsolatedLedger(async (_admin, connect) => {
       const root = await mkdtemp(join(tmpdir(), "cc-lane-"));
-      const store = await localStorage(root, principal);
+      const store = await localStorage(root, ownerId);
       let now = 100;
       const ctx = {
-        owner: principal,
+        owner: ownerId,
         pool: connect(),
         origin,
         clock: () => now,
@@ -154,10 +158,10 @@ test(
 test(
   "failed upgrade rolls back before v9 receipt replay on v10",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       await migrate(admin, 9);
       await admin.query("insert into ledger.owners(owner) values($1)", [
-        principal,
+        ownerId,
       ]);
       const pool = connect(),
         db = await pool.connect();
@@ -173,7 +177,7 @@ test(
       const old = await (async () => {
         try {
           await db.query("begin");
-          const value = await postTransaction(db, principal, input);
+          const value = await postTransaction(db, ownerId, input);
           await db.query("commit");
           return value;
         } finally {
@@ -193,11 +197,11 @@ test(
       await admin.query("drop table ledger.import_jobs");
       await migrate(admin);
       await migrate(admin);
-      const ledger = new LedgerService(pool, principal);
+      const ledger = new LedgerService(pool, ownerId);
       expect(await ledger.submitTransactionCommand(input)).toEqual(old);
       await expect(
         reserveUploadBatch(
-          { origin, owner: principal, pool },
+          { origin, owner: ownerId, pool },
           { ...selection(1), key: input.key },
         ),
       ).rejects.toThrow("conflict");

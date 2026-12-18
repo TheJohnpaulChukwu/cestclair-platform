@@ -1,7 +1,10 @@
 import { test, expect } from "vitest";
 import { LedgerService } from "../../src/ledger/ledger.service.js";
-import { isolated, principal } from "../support/manual-fixture.js";
-import { seed } from "../support/seed.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+} from "../support/ledger-test-environment.js";
+import { seedFinancialWorkspace } from "../support/financial-workspace.seed.js";
 import {
   calculateFinancialForecast,
   resolveMonthlyPlan,
@@ -9,14 +12,11 @@ import {
 test(
   "rehearsal persists December and matches hand totals after replacing the client pool",
   () =>
-    isolated(async (_, connect) => {
+    withIsolatedLedger(async (_, connect) => {
       const first = connect();
-      await seed(new LedgerService(first, principal));
+      await seedFinancialWorkspace(new LedgerService(first, ownerId));
       await first.end();
-      const v = await new LedgerService(
-        connect(),
-        principal,
-      ).getLedgerSnapshot();
+      const v = await new LedgerService(connect(), ownerId).getLedgerSnapshot();
       expect(v.rows.length).toBe(11);
       expect(
         calculateFinancialForecast(

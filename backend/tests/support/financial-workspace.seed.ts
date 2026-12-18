@@ -1,10 +1,10 @@
 import { randomUUID as id } from "node:crypto";
 import type { LedgerService } from "../../src/ledger/ledger.service.js";
-export async function seed(l: LedgerService) {
+export async function seedFinancialWorkspace(ledger: LedgerService) {
   const month = "2026-12";
   let rev = 0;
   const plan = (data: object) =>
-    l.applyFinancialPlanChange({ month, key: id(), rev: rev++, ...data });
+    ledger.applyFinancialPlanChange({ month, key: id(), rev: rev++, ...data });
   for (const kind of ["budget", "income"]) {
     const figures: Record<string, number> =
       kind === "budget"
@@ -47,7 +47,7 @@ export async function seed(l: LedgerService) {
       archived: false,
     },
   });
-  const lines = (await l.getLedgerSnapshot()).plans!.months[month]!.budget
+  const lines = (await ledger.getLedgerSnapshot()).plans!.months[month]!.budget
     .lines;
   for (const [day, merchant, kind, category, dollars] of [
     ["01", "Cedar Studio", "income", "Salary", 2400],
@@ -62,7 +62,7 @@ export async function seed(l: LedgerService) {
     ["16", "House fund", "contribution", "Savings", 750],
     ["17", "Northern Light", "purchase", "Utilities", 110],
   ] as const) {
-    const t = await l.submitTransactionCommand({
+    const t = await ledger.submitTransactionCommand({
       key: id(),
       date: month + "-" + day,
       merchant,

@@ -7,29 +7,29 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  isolated,
-  principal,
-} from "../../backend/tests/support/manual-fixture.js";
+  withIsolatedLedger,
+  ownerId,
+} from "../../backend/tests/support/ledger-test-environment.js";
 import { createApp } from "../../backend/src/app.js";
 import { consumeNext } from "../../backend/src/job-processing/result-consumer.service.js";
 
 test(
   "Python completes a received PDF while the API is stopped, then two polls publish once",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       const root = await mkdtemp(join(tmpdir(), "delivery-")),
         pool = connect();
       const origin = "https://localhost",
         token = "b".repeat(64),
         headers = { origin, cookie: "__Host-cc=" + token };
-      const ctx = { origin, pool, owner: principal };
+      const ctx = { origin, pool, owner: ownerId };
       let app = createApp(ctx, root);
       try {
         await admin.query(
           "create role manager login; grant usage on schema delivery to manager; grant execute on all functions in schema delivery to manager",
         );
         await admin.query("insert into ledger.sessions values($1,$2,$3,$3)", [
-          principal,
+          ownerId,
           createHash("sha256").update(token).digest("hex"),
           Date.now(),
         ]);
@@ -67,7 +67,7 @@ test(
         const isolatedDecoder = process.env.CC_TEST_PODMAN === "1";
         const directory = join(
           root,
-          createHash("sha256").update(principal).digest("hex"),
+          createHash("sha256").update(ownerId).digest("hex"),
         );
         const child = spawnSync(
           "uv",

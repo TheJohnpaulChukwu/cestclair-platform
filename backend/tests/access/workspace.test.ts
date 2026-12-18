@@ -1,19 +1,22 @@
 import { expect, test } from "vitest";
 import { randomUUID } from "node:crypto";
-import { isolated, principal } from "../support/manual-fixture.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+} from "../support/ledger-test-environment.js";
 import { createApp } from "../../src/app.js";
 import { passwordHash } from "../../src/access/password.service.js";
 test(
   "two sessions share saved state, refuse stale edits, and recover history",
   async () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       const origin = "https://localhost",
         password = "a synthetic example only";
       await admin.query("insert into ledger.login values($1,$2)", [
-        principal,
+        ownerId,
         await passwordHash(password),
       ]);
-      const app = createApp({ pool: connect(), owner: principal, origin });
+      const app = createApp({ pool: connect(), owner: ownerId, origin });
       const url = "/api/v1/transactions";
       expect((await app.inject({ url })).statusCode).toBe(401);
       async function login() {

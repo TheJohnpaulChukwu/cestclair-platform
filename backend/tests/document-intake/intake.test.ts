@@ -4,7 +4,11 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../../src/app.js";
-import { isolated, principal, other } from "../support/manual-fixture.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+  otherOwnerId,
+} from "../support/ledger-test-environment.js";
 
 const origin = "https://localhost",
   url = "/api/v1/imports";
@@ -25,16 +29,16 @@ function form(bytes: Buffer, type = "text/plain") {
 test(
   "six receipts survive interruption, whole-set replay and selective recovery",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       const root = await mkdtemp(join(tmpdir(), "cc-intake-"));
       const pool = connect();
       let now = Date.now();
       await admin.query("insert into ledger.sessions values($1,$2,$3,$3)", [
-        principal,
+        ownerId,
         createHash("sha256").update(token).digest("hex"),
         now,
       ]);
-      const ctx = { pool, origin, owner: principal, clock: () => now };
+      const ctx = { pool, origin, owner: ownerId, clock: () => now };
       const app = createApp(ctx, root);
       const manifest = {
         key: randomUUID(),
@@ -81,9 +85,9 @@ test(
         expect(
           (await upload(0, Buffer.alloc(text.length + 1, 65))).statusCode,
         ).toBe(413);
-        expect((await post({ ...manifest, owner: other })).statusCode).toBe(
-          422,
-        );
+        expect(
+          (await post({ ...manifest, owner: otherOwnerId })).statusCode,
+        ).toBe(422);
         expect(
           (await post({ ...manifest, slots: manifest.slots.slice(1) }))
             .statusCode,
@@ -95,8 +99,11 @@ test(
           (await pool.query("select * from ledger.import_jobs")).rowCount,
         ).toBe(10);
         expect(
-          (await connect(other).query("select * from ledger.import_jobs"))
-            .rowCount,
+          (
+            await connect(otherOwnerId).query(
+              "select * from ledger.import_jobs",
+            )
+          ).rowCount,
         ).toBe(0);
         expect((await pool.query("select * from ledger.events")).rowCount).toBe(
           0,
@@ -121,16 +128,16 @@ test(
 test(
   "only one matching complete multipart file may reach a job",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       const root = await mkdtemp(join(tmpdir(), "cc-types-"));
       const pool = connect();
       const now = Date.now();
       await admin.query("insert into ledger.sessions values($1,$2,$3,$3)", [
-        principal,
+        ownerId,
         createHash("sha256").update(token).digest("hex"),
         now,
       ]);
-      const ctx = { pool, origin, owner: principal };
+      const ctx = { pool, origin, owner: ownerId };
       const app = createApp(ctx, root);
       const plain = createApp(ctx);
       const slots = ["pdf", "jpeg", "png", "text"].map((format) => ({
@@ -267,15 +274,15 @@ test(
 test(
   "logout while a transfer is paused blocks the final receipt",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       const root = await mkdtemp(join(tmpdir(), "cc-logout-"));
       const pool = connect();
       await admin.query("insert into ledger.sessions values($1,$2,$3,$3)", [
-        principal,
+        ownerId,
         createHash("sha256").update(token).digest("hex"),
         Date.now(),
       ]);
-      const app = createApp({ pool, origin, owner: principal }, root);
+      const app = createApp({ pool, origin, owner: ownerId }, root);
       const key = randomUUID();
       try {
         const batch = (
@@ -294,7 +301,7 @@ test(
         async function* interrupted() {
           yield body.subarray(0, -15);
           await admin.query("delete from ledger.sessions where owner=$1", [
-            principal,
+            ownerId,
           ]);
           yield body.subarray(-15);
         }
@@ -325,15 +332,15 @@ test(
 test(
   "the full PDF byte limit is accepted and one extra streamed byte cannot replace it",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       const root = await mkdtemp(join(tmpdir(), "cc-maximum-"));
       const pool = connect();
       await admin.query("insert into ledger.sessions values($1,$2,$3,$3)", [
-        principal,
+        ownerId,
         createHash("sha256").update(token).digest("hex"),
         Date.now(),
       ]);
-      const app = createApp({ pool, origin, owner: principal }, root);
+      const app = createApp({ pool, origin, owner: ownerId }, root);
       const key = randomUUID(),
         size = 12 * 1024 * 1024;
       try {

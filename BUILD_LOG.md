@@ -471,3 +471,7 @@ Named state setters, reset operations, financial form values and currency conver
 ## Semantic naming · Intelligence
 
 Changed Python symbols and module paths while preserving SQL function names, frame contents and retry behavior. Locked Ruff, mypy and all 55 Python tests passed with 98% coverage. Three explicit rootless Podman trials and both cross-runtime checks passed, including isolated delivery. Returned the test machine to its stopped state.
+
+## Semantic naming · Test scenarios
+
+Renamed ledger fixtures, approval and safety suites, extraction cases and the browser runner. Fill and submit are separate actions. Preserved test registration, shards and Python fixture keys. All 165 Vitest cases and 40 Chrome journeys passed with no skips. Types, lint and documentation checks passed.

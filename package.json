@@ -19,7 +19,7 @@
     "verify:python": "cd intelligence && sh verify.sh",
     "verify:integration": "npm run format:check && npm run lint && npm run types && npm run docs && npm run test:integration",
     "verify": "npm run verify:python && npm run format:check && npm run lint && npm run types && npm run test:coverage && npm run docs && npm run build && npm run test:browser",
-    "test:browser": "tsc -p tsconfig.rehearsal.json && node --test integration/e2e/browser.mjs",
+    "test:browser": "tsc -p tsconfig.rehearsal.json && node --test integration/e2e/workspace-journeys.mjs",
     "test:coverage": "vitest run --coverage",
     "rehearse": "npm run build && tsc -p tsconfig.rehearsal.json && node dist/rehearsal/integration/e2e/rehearsal.js",
     "test:integration": "vitest run integration"

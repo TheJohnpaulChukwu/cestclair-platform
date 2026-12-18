@@ -1,20 +1,23 @@
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import { createApp } from "../../src/app.js";
-import { isolated, principal } from "../support/manual-fixture.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+} from "../support/ledger-test-environment.js";
 
 test(
   "plan requests require a session and replay the saved revision without a second write",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       const origin = "https://localhost";
       const token = "c".repeat(64);
       await admin.query("insert into ledger.sessions values($1,$2,$3,$3)", [
-        principal,
+        ownerId,
         createHash("sha256").update(token).digest("hex"),
         Date.now(),
       ]);
-      const app = createApp({ pool: connect(), owner: principal, origin });
+      const app = createApp({ pool: connect(), owner: ownerId, origin });
       const url = "/api/v1/plans";
       const payload = {
         action: "save",

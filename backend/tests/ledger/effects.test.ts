@@ -1,14 +1,17 @@
 import { test, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { LedgerService } from "../../src/ledger/ledger.service.js";
-import { isolated, principal } from "../support/manual-fixture.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+} from "../support/ledger-test-environment.js";
 test(
   "spending, debt, income and goal funding stay independent",
   () =>
-    isolated(async (_, connect) => {
-      const l = new LedgerService(connect(), principal);
+    withIsolatedLedger(async (_, connect) => {
+      const ledger = new LedgerService(connect(), ownerId);
       const add = (kind: string, cents: number, account: string, extra = {}) =>
-        l.submitTransactionCommand({
+        ledger.submitTransactionCommand({
           action: "add",
           key: randomUUID(),
           currency: "CAD",
@@ -28,7 +31,7 @@ test(
       await add("repayment", 5000, "chequing", { payment: "independent" });
       await add("contribution", 20000, "chequing");
       await add("transfer", 3000, "savings");
-      expect(await l.getLedgerSnapshot()).toMatchObject({
+      expect(await ledger.getLedgerSnapshot()).toMatchObject({
         total: 8500,
         debtChange: 3500,
         savings: 20000,
@@ -36,7 +39,7 @@ test(
       await add("withdrawal", 3000, "savings");
       await add("income", 500000, "chequing");
       await add("purchase", 1200, "unknown");
-      expect(await l.getLedgerSnapshot()).toMatchObject({
+      expect(await ledger.getLedgerSnapshot()).toMatchObject({
         total: 9700,
         debtChange: 3500,
         savings: 17000,
@@ -49,7 +52,7 @@ test(
         add("refund", 100, "card", { related: randomUUID(), relatedRev: 1 }),
       ).rejects.toThrow();
       const p = await add("purchase", 8000, "card", { pending: true });
-      const edit = await l.submitTransactionCommand({
+      const edit = await ledger.submitTransactionCommand({
         action: "edit",
         reason: "Statement",
         id: p.id,
@@ -59,14 +62,14 @@ test(
         posted: "2027-01-02",
       });
       expect(
-        (await l.getLedgerSnapshot()).rows.find((r) => r.id === p.id),
+        (await ledger.getLedgerSnapshot()).rows.find((r) => r.id === p.id),
       ).toMatchObject({
         date: "2026-12-31",
         posted: "2027-01-02",
         pending: false,
         cents: 8200,
       });
-      await l.submitTransactionCommand({
+      await ledger.submitTransactionCommand({
         action: "undo",
         id: p.id,
         key: randomUUID(),
@@ -75,7 +78,7 @@ test(
         reason: "Wrong match",
       });
       expect(
-        (await l.getLedgerSnapshot()).rows.find((r) => r.id === p.id),
+        (await ledger.getLedgerSnapshot()).rows.find((r) => r.id === p.id),
       ).toMatchObject({
         pending: true,
         cents: 8000,
@@ -87,10 +90,10 @@ test(
 test(
   "a confirmed second leg cannot repay the debt twice or invent utilization",
   () =>
-    isolated(async (_, connect) => {
-      const l = new LedgerService(connect(), principal);
+    withIsolatedLedger(async (_, connect) => {
+      const ledger = new LedgerService(connect(), ownerId);
       const payment = (account: string, related?: string, cents = 5000) =>
-        l.submitTransactionCommand({
+        ledger.submitTransactionCommand({
           action: "add",
           key: randomUUID(),
           currency: "CAD",
@@ -111,7 +114,7 @@ test(
       await payment("card", t.id);
       await expect(payment("card", t.id)).rejects.toThrow();
       await expect(
-        l.submitTransactionCommand({
+        ledger.submitTransactionCommand({
           action: "edit",
           key: randomUUID(),
           id: t.id,
@@ -120,20 +123,20 @@ test(
           reason: "Change",
         }),
       ).rejects.toThrow();
-      const v = await l.getLedgerSnapshot();
-      expect(v.debtChange).toBe(-5000);
-      expect(v.total).toBe(0);
-      expect(v).not.toHaveProperty("utilization");
+      const snapshot = await ledger.getLedgerSnapshot();
+      expect(snapshot.debtChange).toBe(-5000);
+      expect(snapshot.total).toBe(0);
+      expect(snapshot).not.toHaveProperty("utilization");
     }),
   30000,
 );
 test.each(["card", "chequing"])(
   "protect both amounts with %s first",
   (first) =>
-    isolated(async (_, connect) => {
-      const l = new LedgerService(connect(), principal);
+    withIsolatedLedger(async (_, connect) => {
+      const ledger = new LedgerService(connect(), ownerId);
       const add = (account: string, related?: string) =>
-        l.submitTransactionCommand({
+        ledger.submitTransactionCommand({
           key: randomUUID(),
           kind: "repayment",
           merchant: "Example",
@@ -152,7 +155,7 @@ test.each(["card", "chequing"])(
         b = await add(first === "card" ? "chequing" : "card", a.id);
       for (const t of [a, b])
         await expect(
-          l.submitTransactionCommand({
+          ledger.submitTransactionCommand({
             key: randomUUID(),
             action: "edit",
             id: t.id,
@@ -161,9 +164,11 @@ test.each(["card", "chequing"])(
             cents: 19900,
           }),
         ).rejects.toThrow("paired");
-      const v = await l.getLedgerSnapshot();
-      expect(v.debtChange).toBe(-20000);
-      expect(v.rows.map((x) => [x.cents, x.rev, x.history.length])).toEqual([
+      const snapshot = await ledger.getLedgerSnapshot();
+      expect(snapshot.debtChange).toBe(-20000);
+      expect(
+        snapshot.rows.map((x) => [x.cents, x.rev, x.history.length]),
+      ).toEqual([
         [20000, 1, 1],
         [20000, 1, 1],
       ]);

@@ -8,10 +8,10 @@ import { createApp } from "../../backend/src/app.js";
 import { passwordHash } from "../../backend/src/access/password.service.js";
 import { LedgerService } from "../../backend/src/ledger/ledger.service.js";
 import {
-  isolated,
-  principal,
-} from "../../backend/tests/support/manual-fixture.js";
-import { seed } from "../../backend/tests/support/seed.js";
+  withIsolatedLedger,
+  ownerId,
+} from "../../backend/tests/support/ledger-test-environment.js";
+import { seedFinancialWorkspace } from "../../backend/tests/support/financial-workspace.seed.js";
 function tls() {
   const dir = mkdtempSync("/tmp/cc-local-");
   try {
@@ -41,14 +41,14 @@ function tls() {
     rmSync(dir, { recursive: true });
   }
 }
-await isolated(async (admin, connect) => {
+await withIsolatedLedger(async (admin, connect) => {
   const pool = connect(),
     password = randomBytes(18).toString("base64url");
   await admin.query("insert into ledger.login values($1,$2)", [
-    principal,
+    ownerId,
     await passwordHash(password),
   ]);
-  await seed(new LedgerService(pool, principal));
+  await seedFinancialWorkspace(new LedgerService(pool, ownerId));
   const server = createServer(tls());
   server.listen(0, "127.0.0.1");
   try {
@@ -57,7 +57,7 @@ await isolated(async (admin, connect) => {
     if (!addr || typeof addr === "string") throw Error("No local address");
     const host = "127.0.0.1:" + addr.port,
       origin = "https://" + host;
-    const app = createApp({ pool, origin, owner: principal });
+    const app = createApp({ pool, origin, owner: ownerId });
     await app.ready();
     const mime: Record<string, string> = {
       ".css": "text/css",

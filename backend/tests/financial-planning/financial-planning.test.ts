@@ -1,13 +1,16 @@
 import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
 import { LedgerService } from "../../src/ledger/ledger.service.js";
-import { isolated, principal } from "../support/manual-fixture.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+} from "../support/ledger-test-environment.js";
 import { calculateFinancialForecast } from "../../../shared/contracts/financial-planning.js";
 test(
   "profile changes preserve snapshots, serialize concurrent adjustments and replay safely",
   () =>
-    isolated(async (_, connect) => {
-      const l = new LedgerService(connect(), principal),
+    withIsolatedLedger(async (_, connect) => {
+      const ledger = new LedgerService(connect(), ownerId),
         month = "2026-12",
         key = id(),
         lines = [
@@ -16,20 +19,26 @@ test(
         ],
         profile = { id: id(), name: "Normal", kind: "budget" as const, lines };
       const first = { key, rev: 0, month, action: "save", profile };
-      await l.applyFinancialPlanChange(first);
-      await l.applyFinancialPlanChange(first);
+      await ledger.applyFinancialPlanChange(first);
+      await ledger.applyFinancialPlanChange(first);
       await expect(
-        l.applyFinancialPlanChange({ ...first, month: "2027-01" }),
+        ledger.applyFinancialPlanChange({ ...first, month: "2027-01" }),
       ).rejects.toThrow("conflict");
       const op = (rev: number, action: string, data = {}) =>
-        l.applyFinancialPlanChange({ key: id(), month, rev, action, ...data });
+        ledger.applyFinancialPlanChange({
+          key: id(),
+          month,
+          rev,
+          action,
+          ...data,
+        });
       await op(1, "open");
       await op(2, "save", {
         profile: { ...profile, lines: [] },
         month: "2027-01",
       });
       await op(3, "open", { month: "2027-01" });
-      const p = (await l.getLedgerSnapshot()).plans!;
+      const p = (await ledger.getLedgerSnapshot()).plans!;
       expect(p.months[month]?.budget.lines).toEqual(lines);
       expect(p.months["2027-01"]?.budget.lines).toEqual([]);
       const next = {
@@ -56,7 +65,9 @@ test(
       await op(5, "save", { profile: other });
       await op(6, "default", { id: other.id, month: "2027-02" });
       await op(7, "retire", { id: profile.id });
-      expect((await l.getLedgerSnapshot()).plans?.months[month]).toEqual(next);
+      expect((await ledger.getLedgerSnapshot()).plans?.months[month]).toEqual(
+        next,
+      );
       const rows = [
         { kind: "income" as const, category: "Pay", cents: 100000 },
         { kind: "purchase" as const, category: "Dining", cents: 55000 },

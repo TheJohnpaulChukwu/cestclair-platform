@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { isolated, principal, other } from "../../support/manual-fixture.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+  otherOwnerId,
+} from "../../support/ledger-test-environment.js";
 import {
   migrate,
   checkSchema,
@@ -7,21 +11,21 @@ import {
 import { LedgerService } from "../../../src/ledger/ledger.service.js";
 import { randomUUID } from "node:crypto";
 test("upgrade preserves legacy purchase and recovers receipts only for the same owner", async () => {
-  await isolated(async (admin, connect) => {
+  await withIsolatedLedger(async (admin, connect) => {
     await migrate(admin, 1);
     await admin.query("insert into ledger.owners(owner) values($1),($2)", [
-      principal,
-      other,
+      ownerId,
+      otherOwnerId,
     ]);
     await admin.query(
       "insert into ledger.events(owner,id,effective,merchant,category,cents,rev) values($1,$2,'2026-12-31','Cafe','Dining',2000,1)",
-      [principal, randomUUID()],
+      [ownerId, randomUUID()],
     );
     await expect(checkSchema(admin)).rejects.toThrow();
     await migrate(admin);
     await admin.query("reset role");
     const pool = connect(),
-      ledger = new LedgerService(pool, principal);
+      ledger = new LedgerService(pool, ownerId);
     expect((await ledger.getLedgerSnapshot()).total).toBe(2000);
     const key = randomUUID();
     const receipt = await ledger.submitTransactionCommand({
@@ -34,10 +38,13 @@ test("upgrade preserves legacy purchase and recovers receipts only for the same 
       cents: 123,
     });
     expect(
-      await new LedgerService(connect(), principal).getOperationReceipt(key),
+      await new LedgerService(connect(), ownerId).getOperationReceipt(key),
     ).toEqual(receipt);
     expect(
-      await new LedgerService(connect(other), other).getOperationReceipt(key),
+      await new LedgerService(
+        connect(otherOwnerId),
+        otherOwnerId,
+      ).getOperationReceipt(key),
     ).toBeNull();
     await expect(ledger.getOperationReceipt("bad")).rejects.toThrow("invalid");
   }, false);
@@ -45,22 +52,22 @@ test("upgrade preserves legacy purchase and recovers receipts only for the same 
 test.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
   "seeded schema %i reaches the current revision and reapplies cleanly",
   (start) =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       await migrate(admin, start);
       await admin.query("insert into ledger.owners(owner) values($1)", [
-        principal,
+        ownerId,
       ]);
       const id = randomUUID();
       await admin.query(
         "insert into ledger.events(owner,id,effective,merchant,category,cents,rev) values($1,$2,'2024-02-29','Example','Trip',2301,1)",
-        [principal, id],
+        [ownerId, id],
       );
       await migrate(admin);
       await migrate(admin);
       await checkSchema(admin);
       await admin.query("reset role");
-      const l = new LedgerService(connect(), principal);
-      const edit = await l.submitTransactionCommand({
+      const ledger = new LedgerService(connect(), ownerId);
+      const edit = await ledger.submitTransactionCommand({
         action: "edit",
         key: randomUUID(),
         id,
@@ -68,7 +75,7 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
         rev: 1,
         cents: 2100,
       });
-      await l.submitTransactionCommand({
+      await ledger.submitTransactionCommand({
         action: "undo",
         key: randomUUID(),
         id,
@@ -76,7 +83,7 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
         rev: 2,
         operation: edit.key,
       });
-      expect((await l.getLedgerSnapshot()).rows[0]).toMatchObject({
+      expect((await ledger.getLedgerSnapshot()).rows[0]).toMatchObject({
         id,
         date: "2024-02-29",
         rev: 3,

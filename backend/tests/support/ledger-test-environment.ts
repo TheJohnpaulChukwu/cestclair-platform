@@ -5,9 +5,9 @@ import {
 } from "../../src/infrastructure/database/connection.manager.js";
 import { withCluster } from "../infrastructure/database/cluster.js";
 import { migrate } from "../../src/infrastructure/database/schema.migrations.js";
-export const principal = "fixture_diner_one";
-export const other = "fixture_diner_two";
-export async function isolated(
+export const ownerId = "fixture_diner_one";
+export const otherOwnerId = "fixture_diner_two";
+export async function withIsolatedLedger(
   run: (admin: pg.Client, connect: (role?: string) => pg.Pool) => Promise<void>,
   install = true,
 ) {
@@ -18,7 +18,7 @@ export async function isolated(
       "select current_setting('unix_socket_directories') as host",
     );
     const pools: pg.Pool[] = [];
-    function connect(role = principal) {
+    function connect(role = ownerId) {
       const pool = createPool({
         host,
         port: 5432,
@@ -40,8 +40,8 @@ export async function isolated(
       if (install) {
         await migrate(admin);
         await admin.query("insert into ledger.owners(owner) values ($1),($2)", [
-          principal,
-          other,
+          ownerId,
+          otherOwnerId,
         ]);
         await admin.query("reset role");
       }

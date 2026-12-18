@@ -3,7 +3,7 @@ import process from "node:process";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 const pending = join(process.argv[2], "pending.json");
-function next(request) {
+function handlePendingIntent(request) {
   if (existsSync(pending)) {
     const intent = JSON.parse(readFileSync(pending, "utf8"));
     if (request.resume) return intent;
@@ -22,8 +22,10 @@ function next(request) {
   return { blocked: true };
 }
 if (process.send)
-  process.on("message", (request) => process.send(next(request)));
+  process.on("message", (request) =>
+    process.send(handlePendingIntent(request)),
+  );
 else
   process.stdout.write(
-    JSON.stringify(next(JSON.parse(readFileSync(0, "utf8")))),
+    JSON.stringify(handlePendingIntent(JSON.parse(readFileSync(0, "utf8")))),
   );

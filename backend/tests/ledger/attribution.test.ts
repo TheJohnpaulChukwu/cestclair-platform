@@ -1,8 +1,11 @@
 import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
 import { LedgerService } from "../../src/ledger/ledger.service.js";
-import { isolated, principal } from "../support/manual-fixture.js";
-import { seed } from "../support/seed.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+} from "../support/ledger-test-environment.js";
+import { seedFinancialWorkspace } from "../support/financial-workspace.seed.js";
 import {
   resolveMonthlyPlan,
   calculateFinancialForecast,
@@ -12,46 +15,46 @@ const month = "2026-12";
 test(
   "renames and reusing a label preserve refund and purchase identity through edit and undo",
   () =>
-    isolated(async (_, connect) => {
-      const l = new LedgerService(connect(), principal);
-      await seed(l);
-      const v = await l.getLedgerSnapshot(),
-        pair = resolveMonthlyPlan(v.plans!, month);
+    withIsolatedLedger(async (_, connect) => {
+      const ledger = new LedgerService(connect(), ownerId);
+      await seedFinancialWorkspace(ledger);
+      const snapshot = await ledger.getLedgerSnapshot(),
+        pair = resolveMonthlyPlan(snapshot.plans!, month);
       const groceries = pair.budget.lines.find((x) => x.name === "Groceries")!;
       groceries.name = "Market";
       pair.budget.lines.push({ id: id(), name: "Groceries", cents: 0 });
       expect(
-        calculateFinancialForecast(pair, v.rows).lines.find(
+        calculateFinancialForecast(pair, snapshot.rows).lines.find(
           (x) => x.name === "Market",
         )?.spent,
       ).toBe(38000);
-      await l.applyFinancialPlanChange({
+      await ledger.applyFinancialPlanChange({
         key: id(),
         action: "apply",
         month,
-        rev: v.plans!.rev,
-        basis: { l: v.l, r: v.r },
+        rev: snapshot.plans!.rev,
+        basis: { l: snapshot.l, r: snapshot.r },
         next: pair,
       });
       const total = async () =>
         calculateFinancialForecast(
           pair,
-          (await l.getLedgerSnapshot()).rows,
+          (await ledger.getLedgerSnapshot()).rows,
         ).lines.find((x) => x.name === "Market")?.spent;
       expect(await total()).toBe(38000);
-      const old = v.rows.find((x) => x.kind === "refund")!;
-      const t = await l.submitTransactionCommand({
+      const old = snapshot.rows.find((x) => x.kind === "refund")!;
+      const t = await ledger.submitTransactionCommand({
         key: id(),
         id: old.id,
         action: "edit",
         rev: 1,
         category: "Groceries",
         planMonth: month,
-        planRev: v.plans!.rev + 1,
+        planRev: snapshot.plans!.rev + 1,
         categoryId: pair.budget.lines.at(-1)!.id,
       });
       expect(await total()).toBe(42000);
-      await l.submitTransactionCommand({
+      await ledger.submitTransactionCommand({
         key: id(),
         id: old.id,
         action: "undo",
@@ -61,7 +64,7 @@ test(
       });
       expect(await total()).toBe(38000);
       const jan = resolveMonthlyPlan(
-        (await l.getLedgerSnapshot()).plans!,
+        (await ledger.getLedgerSnapshot()).plans!,
         "2027-01",
       );
       expect(jan.budget.lines.find((x) => x.id === groceries.id)?.name).toBe(
@@ -73,7 +76,7 @@ test(
       expect(
         calculateFinancialForecast(
           pair,
-          (await l.getLedgerSnapshot()).rows,
+          (await ledger.getLedgerSnapshot()).rows,
         ).lines.find((x) => !x.planned)?.spent,
       ).toBe(38000);
     }),
@@ -82,10 +85,10 @@ test(
 test(
   "upgrade resolves only unambiguous names and preserves old owner decisions",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       await migrate(admin, 7);
       await admin.query("insert into ledger.owners(owner) values($1)", [
-        principal,
+        ownerId,
       ]);
       const home = id(),
         key = id();
@@ -97,7 +100,7 @@ test(
         await admin.query(
           "insert into ledger.plans values($1,$2,$3,'legacy',$4)",
           [
-            principal,
+            ownerId,
             i,
             i === 1 ? key : id(),
             {
@@ -112,16 +115,22 @@ test(
       for (const name of ["Home", "Food"])
         await admin.query(
           "insert into ledger.events(owner,id,effective,merchant,category,cents,rev) values($1,$2,'2026-12-01','A',$3,100,1)",
-          [principal, id(), name],
+          [ownerId, id(), name],
         );
       await migrate(admin);
       await migrate(admin);
       await admin.query("reset role");
-      const l = new LedgerService(connect(), principal),
-        v = await l.getLedgerSnapshot();
-      await expect(l.confirmOrCancelOperation(key)).rejects.toThrow("conflict");
-      expect(v.rows.find((x) => x.category === "Home")?.categoryId).toBe(home);
-      expect(v.rows.find((x) => x.category === "Food")?.categoryId).toBeNull();
+      const ledger = new LedgerService(connect(), ownerId),
+        snapshot = await ledger.getLedgerSnapshot();
+      await expect(ledger.confirmOrCancelOperation(key)).rejects.toThrow(
+        "conflict",
+      );
+      expect(snapshot.rows.find((x) => x.category === "Home")?.categoryId).toBe(
+        home,
+      );
+      expect(
+        snapshot.rows.find((x) => x.category === "Food")?.categoryId,
+      ).toBeNull();
     }, false),
   30000,
 );

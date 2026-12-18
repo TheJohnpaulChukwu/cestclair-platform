@@ -1,17 +1,21 @@
 import { expect, test } from "vitest";
-import { isolated, principal, other } from "../../support/manual-fixture.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+  otherOwnerId,
+} from "../../support/ledger-test-environment.js";
 import {
   checkSchema,
   migrate,
   digest,
 } from "../../../src/infrastructure/database/schema.migrations.js";
 test("migration is explicit, pinned and refuses altered or incompatible history", async () => {
-  await isolated(async (admin) => {
+  await withIsolatedLedger(async (admin) => {
     await expect(checkSchema(admin)).rejects.toThrow();
     await migrate(admin);
     await admin.query("insert into ledger.owners(owner) values ($1),($2)", [
-      principal,
-      other,
+      ownerId,
+      otherOwnerId,
     ]);
     await migrate(admin);
     expect((await admin.query("select l,r from ledger.owners")).rows).toEqual([
@@ -37,7 +41,7 @@ test("migration is explicit, pinned and refuses altered or incompatible history"
   }, false);
 }, 30000);
 test("runtime roles have isolated reads and cannot migrate or rewrite history", async () => {
-  await isolated(async (admin, connect) => {
+  await withIsolatedLedger(async (admin, connect) => {
     const identity = (
       await admin.query(
         "select current_setting('server_version_num') as version, inet_server_addr() is null as socket, current_database() as db, md5(system_identifier::text) as cluster from pg_control_system()",
@@ -52,7 +56,7 @@ test("runtime roles have isolated reads and cannot migrate or rewrite history", 
     const pool = connect();
     await checkSchema(pool);
     expect((await pool.query("select owner from ledger.owners")).rows).toEqual([
-      { owner: principal },
+      { owner: ownerId },
     ]);
     for (const sql of [
       "create table ledger.extra(id int)",
@@ -70,7 +74,7 @@ test("runtime roles have isolated reads and cannot migrate or rewrite history", 
     expect(
       (
         await pool.query("update ledger.owners set l=42 where owner=$1", [
-          other,
+          otherOwnerId,
         ])
       ).rowCount,
     ).toBe(0);

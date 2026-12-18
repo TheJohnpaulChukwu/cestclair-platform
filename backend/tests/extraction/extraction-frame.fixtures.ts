@@ -22,7 +22,7 @@ const result = {
 };
 const error = { ...base, type: "error", code: "unreadable" };
 const encode = (x: unknown) => JSON.stringify(x);
-const ok = [
+const validExtractionFrames = [
   job,
   { ...job, format: "pdf" },
   { ...job, format: "jpeg" },
@@ -56,7 +56,7 @@ const ok = [
   { ...result, pages: 3, gaps: [2] },
   { ...result, rows: [row, row] },
 ].map(encode);
-const bad = [
+const invalidExtractionFrames = [
   { ...job, version: 2 },
   { ...job, version: 0 },
   { ...result, layout: "x".repeat(65) },
@@ -102,4 +102,12 @@ const bad = [
     encode(job) + " ".repeat(1048576),
   ]);
 
-export { ids, job, result, error, encode, ok, bad };
+export {
+  ids,
+  job,
+  result,
+  error,
+  encode,
+  validExtractionFrames,
+  invalidExtractionFrames,
+};

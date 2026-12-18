@@ -1,22 +1,25 @@
 import { test, expect } from "vitest";
-import { isolated, principal } from "../support/manual-fixture.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+} from "../support/ledger-test-environment.js";
 import { createApp } from "../../src/app.js";
 import { passwordHash } from "../../src/access/password.service.js";
 test(
   "sessions are independent, scoped, expire and revoke",
   async () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       const origin = "https://localhost",
         password = "a made up synthetic phrase";
       const pool = connect();
       await admin.query("insert into ledger.login(owner,hash) values($1,$2)", [
-        principal,
+        ownerId,
         await passwordHash(password),
       ]);
       let now = Date.now();
       const app = createApp({
         pool,
-        owner: principal,
+        owner: ownerId,
         origin,
         clock: () => now,
       });

@@ -1,5 +1,11 @@
 import { readFileSync } from "node:fs";
-import { ids, job, error, ok, bad } from "./frames.js";
+import {
+  ids,
+  job,
+  error,
+  validExtractionFrames,
+  invalidExtractionFrames,
+} from "./extraction-frame.fixtures.js";
 import { expect, test } from "vitest";
 import {
   parseFrame,
@@ -16,7 +22,7 @@ test("shared wire schema is the checked-in contract", () => {
   );
 });
 test("TypeScript rejects malformed, oversized and misdirected frames", () => {
-  for (const s of ok)
+  for (const s of validExtractionFrames)
     expect(
       parseFrame(
         Buffer.from(s),
@@ -24,7 +30,7 @@ test("TypeScript rejects malformed, oversized and misdirected frames", () => {
         s.includes('"type":"job"') ? "job" : "reply",
       ),
     ).toEqual(JSON.parse(s));
-  for (const s of bad)
+  for (const s of invalidExtractionFrames)
     expect(
       () =>
         parseFrame(

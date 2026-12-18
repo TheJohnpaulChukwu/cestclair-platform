@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { consumeNext } from "../../src/job-processing/result-consumer.service.js";
-import { ids, result } from "../extraction/frames.js";
+import { ids, result } from "../extraction/extraction-frame.fixtures.js";
 test("consume validated replies without a database driver", async () => {
   const frame = new TextEncoder().encode(JSON.stringify(result));
   for (const attempt of [ids.attempt, "f".repeat(32)]) {

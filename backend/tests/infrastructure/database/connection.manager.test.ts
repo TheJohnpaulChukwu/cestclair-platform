@@ -3,12 +3,12 @@ import {
   withConnection,
 } from "../../../src/infrastructure/database/connection.manager.js";
 import { test, expect, vi } from "vitest";
-import { isolated } from "../../support/manual-fixture.js";
+import { withIsolatedLedger } from "../../support/ledger-test-environment.js";
 import { transaction } from "../../../src/infrastructure/database/transaction.manager.js";
 test(
   "every transaction bounds statements and returns its client after rollback",
   () =>
-    isolated(async (_, connect) => {
+    withIsolatedLedger(async (_, connect) => {
       const pool = connect();
       for (let i = 0; i < 6; i++) {
         await expect(
@@ -29,7 +29,7 @@ test(
 test(
   "late checkout is discarded and shutdown drains borrowed clients",
   () =>
-    isolated(async (_, connect) => {
+    withIsolatedLedger(async (_, connect) => {
       const pool = connect();
       const controller = new AbortController();
       const work = vi.fn();
@@ -52,7 +52,7 @@ test(
 test(
   "a deferred failure at commit discards the client and never replays the operation",
   () =>
-    isolated(async (admin, connect) => {
+    withIsolatedLedger(async (admin, connect) => {
       await admin.query(
         "create table ledger.commit_probe (id int unique deferrable initially deferred); grant insert on ledger.commit_probe to ledger_writer",
       );

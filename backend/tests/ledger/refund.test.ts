@@ -1,8 +1,12 @@
 import { test, expect } from "vitest";
 import { randomUUID as id } from "node:crypto";
 import { LedgerService } from "../../src/ledger/ledger.service.js";
-import { isolated, principal, other } from "../support/manual-fixture.js";
-import { seed } from "../support/seed.js";
+import {
+  withIsolatedLedger,
+  ownerId,
+  otherOwnerId,
+} from "../support/ledger-test-environment.js";
+import { seedFinancialWorkspace } from "../support/financial-workspace.seed.js";
 
 const refund = (categoryId: string | null) => ({
   action: "add",
@@ -21,11 +25,11 @@ const refund = (categoryId: string | null) => ({
 test.each([12500, 14999])(
   "linked refund refuses stale purchase at %i cents without durable changes",
   (cents) =>
-    isolated(async (admin, connect) => {
-      const a = new LedgerService(connect(), principal),
-        b = new LedgerService(connect(), principal);
-      await seed(a);
-      const row = (await a.getLedgerSnapshot()).rows.find(
+    withIsolatedLedger(async (admin, connect) => {
+      const primaryLedger = new LedgerService(connect(), ownerId),
+        secondLedger = new LedgerService(connect(), ownerId);
+      await seedFinancialWorkspace(primaryLedger);
+      const row = (await primaryLedger.getLedgerSnapshot()).rows.find(
         (r) => r.merchant === "Juniper Table",
       )!;
       const command = {
@@ -33,7 +37,7 @@ test.each([12500, 14999])(
         related: row.id,
         relatedRev: row.rev,
       };
-      await b.submitTransactionCommand({
+      await secondLedger.submitTransactionCommand({
         action: "edit",
         id: row.id,
         rev: row.rev,
@@ -64,51 +68,54 @@ test.each([12500, 14999])(
         return tables;
       }
       const before = await durable(),
-        v = await b.getLedgerSnapshot();
-      expect(v).toMatchObject({
+        snapshot = await secondLedger.getLedgerSnapshot();
+      expect(snapshot).toMatchObject({
         l: 12,
         r: 17,
         total: 221000 + cents,
         debtChange: 18000 + cents,
       });
-      await expect(a.submitTransactionCommand(command)).rejects.toThrow(
-        "conflict",
-      );
       await expect(
-        a.submitTransactionCommand({
+        primaryLedger.submitTransactionCommand(command),
+      ).rejects.toThrow("conflict");
+      await expect(
+        primaryLedger.submitTransactionCommand({
           ...refund(row.categoryId),
           related: row.id,
         }),
       ).rejects.toThrow("invalid");
       await expect(
-        a.submitTransactionCommand({
+        primaryLedger.submitTransactionCommand({
           ...refund(row.categoryId),
           relatedRev: 1,
         }),
       ).rejects.toThrow("invalid");
       await expect(
-        a.submitTransactionCommand({
+        primaryLedger.submitTransactionCommand({
           ...command,
-          related: v.rows.find((r) => r.kind === "income")!.id,
+          related: snapshot.rows.find((r) => r.kind === "income")!.id,
         }),
       ).rejects.toThrow();
       await expect(
-        new LedgerService(connect(other), other).submitTransactionCommand({
+        new LedgerService(
+          connect(otherOwnerId),
+          otherOwnerId,
+        ).submitTransactionCommand({
           ...command,
           relatedRev: 2,
         }),
       ).rejects.toThrow();
       expect(await durable()).toEqual(before);
-      expect(await a.getLedgerSnapshot()).toEqual(v);
+      expect(await primaryLedger.getLedgerSnapshot()).toEqual(snapshot);
       const accepted = { ...command, key: id(), relatedRev: 2 };
-      const receipt = await a.submitTransactionCommand(accepted);
-      expect(await b.getLedgerSnapshot()).toMatchObject({
+      const receipt = await primaryLedger.submitTransactionCommand(accepted);
+      expect(await secondLedger.getLedgerSnapshot()).toMatchObject({
         l: 13,
         r: 18,
-        total: v.total - 15000,
-        debtChange: v.debtChange - 15000,
+        total: snapshot.total - 15000,
+        debtChange: snapshot.debtChange - 15000,
       });
-      await b.submitTransactionCommand({
+      await secondLedger.submitTransactionCommand({
         action: "edit",
         id: row.id,
         rev: 2,
@@ -119,17 +126,22 @@ test.each([12500, 14999])(
         categoryId: null,
       });
       const saved = await durable();
-      expect(await b.submitTransactionCommand(accepted)).toEqual(receipt);
+      expect(await secondLedger.submitTransactionCommand(accepted)).toEqual(
+        receipt,
+      );
       await expect(
-        a.submitTransactionCommand({ ...accepted, relatedRev: 3 }),
+        primaryLedger.submitTransactionCommand({ ...accepted, relatedRev: 3 }),
       ).rejects.toThrow("conflict");
       expect(await durable()).toEqual(saved);
       const standalone = refund(row.categoryId);
-      const posted = await a.submitTransactionCommand(standalone);
-      expect(await b.submitTransactionCommand(standalone)).toEqual(posted);
+      const posted = await primaryLedger.submitTransactionCommand(standalone);
+      expect(await secondLedger.submitTransactionCommand(standalone)).toEqual(
+        posted,
+      );
       expect(
-        (await b.getLedgerSnapshot()).rows.find((r) => r.id === posted.id)
-          ?.related,
+        (await secondLedger.getLedgerSnapshot()).rows.find(
+          (r) => r.id === posted.id,
+        )?.related,
       ).toBeNull();
     }),
   30000,
@@ -138,9 +150,9 @@ test.each([12500, 14999])(
 test.each([true, false])(
   "serialize purchase correction and refund, correction first %s",
   (correctionFirst) =>
-    isolated(async (_, connect) => {
-      const normal = new LedgerService(connect(), principal);
-      await seed(normal);
+    withIsolatedLedger(async (_, connect) => {
+      const normal = new LedgerService(connect(), ownerId);
+      await seedFinancialWorkspace(normal);
       const row = (await normal.getLedgerSnapshot()).rows.find(
         (r) => r.merchant === "Juniper Table",
       )!;
@@ -161,7 +173,7 @@ test.each([true, false])(
       };
       const entered = latch(),
         release = latch();
-      const first = new LedgerService(connect(), principal, {
+      const first = new LedgerService(connect(), ownerId, {
         locked: async () => {
           entered.resolve();
           await release.promise;
@@ -199,9 +211,9 @@ function latch() {
 test(
   "interrupted linked refund rolls back, lost acknowledgement replays once",
   () =>
-    isolated(async (_, connect) => {
-      const ledger = new LedgerService(connect(), principal);
-      await seed(ledger);
+    withIsolatedLedger(async (_, connect) => {
+      const ledger = new LedgerService(connect(), ownerId);
+      await seedFinancialWorkspace(ledger);
       const before = await ledger.getLedgerSnapshot(),
         row = before.rows.find((r) => r.merchant === "Juniper Table")!;
       const c = {
@@ -213,14 +225,14 @@ test(
         throw Error("interrupted");
       }
       await expect(
-        new LedgerService(connect(), principal, {
+        new LedgerService(connect(), ownerId, {
           beforeCommit: interrupt,
         }).submitTransactionCommand(c),
       ).rejects.toThrow("rolled-back");
       expect(await ledger.getLedgerSnapshot()).toEqual(before);
       expect(await ledger.getOperationReceipt(c.key)).toBeNull();
       await expect(
-        new LedgerService(connect(), principal, {
+        new LedgerService(connect(), ownerId, {
           afterCommit: interrupt,
         }).submitTransactionCommand(c),
       ).rejects.toThrow();
