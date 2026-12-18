@@ -96,3 +96,9 @@ class IsolationTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.CancelledError):
                 await pending
         await self.decode(JOB)
+
+    async def test_failed_cleanup(self) -> None:
+        """Do not accept a second job when removal of the first is uncertain."""
+        self.cli.side_effect = [TimeoutError(), OSError("private diagnostics")]
+        with self.assertRaisesRegex(RuntimeError, "decoder cleanup uncertain"):
+            await self.decode(JOB)

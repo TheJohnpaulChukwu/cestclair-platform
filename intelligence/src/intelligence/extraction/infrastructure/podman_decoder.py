@@ -61,6 +61,14 @@ class PodmanDecoder:
                 return await exchange(command, source)
         except (asyncio.CancelledError, OSError, ValueError):
             # Reaping the CLI alone does not stop a container in the Linux VM.
+            await self._remove(name)
+            raise
+
+    @staticmethod
+    async def _remove(name: str) -> None:
+        """Stop this worker instead of retrying while isolation is uncertain."""
+        try:
             async with asyncio.timeout(APP_CONFIG.cleanup_seconds):
                 await exchange(["podman", "rm", "--force", "--ignore", name], b"")
-            raise
+        except (OSError, ValueError):
+            raise RuntimeError("decoder cleanup uncertain") from None

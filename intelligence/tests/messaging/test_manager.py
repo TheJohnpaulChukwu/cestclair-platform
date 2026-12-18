@@ -85,3 +85,19 @@ class ManagerTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.manager.run_once())
         self.decode.assert_not_called()
         self.queue.finish.assert_not_called()
+
+    async def test_cleanup_failure_on_lease_loss(self) -> None:
+        """A rejected renewal must not suppress an uncertain decoder shutdown."""
+
+        async def slow(claim: Claim) -> bytes:
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                raise RuntimeError("decoder cleanup uncertain") from None
+            return REPLY
+
+        self.decode.side_effect = slow
+        self.queue.renew.return_value = False
+        with self.assertRaisesRegex(RuntimeError, "cleanup uncertain"):
+            await asyncio.wait_for(self.manager.run_once(), 1)
+        self.queue.finish.assert_not_called()

@@ -57,7 +57,10 @@ class Manager:
             return await self._queue.finish(claim, reply)
         finally:
             task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            # Lease loss discards a reply, but a failed teardown must stop polling.
+            (outcome,) = await asyncio.gather(task, return_exceptions=True)
+            if isinstance(outcome, RuntimeError):
+                raise outcome
 
     async def _reject(self, claim: Claim) -> bool:
         """Return only a fixed code, never a diagnostic or invalid payload."""
