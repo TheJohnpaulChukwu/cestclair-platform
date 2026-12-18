@@ -47,6 +47,8 @@ CI is configured for pull requests and main pushes with read-only permissions. I
 
 Use one installation for initdb, postgres, pg_ctl and createdb. For Homebrew check that the directories reported by pg_config --sharedir and pg_config --pkglibdir resolve after upgrades. Do not create a default cluster for tests. A failed shutdown reports the retained temporary path for investigation.
 
+Run `npm run test:coverage --workspace frontend` for frontend unit coverage. The [frontend thresholds](frontend/vitest.config.ts) protect the production application separately and include the synthetic prototype in the combined result. The root coverage report measures backend and shared contracts. Chrome journeys run separately.
+
 See the [verification requirements](docs/engineering-standard.md) and [executable coverage configuration](vitest.config.ts). The verification command builds the workspace, then launches synthetic browser regressions using the pinned Playwright Core dev dependency and an existing stable Google Chrome installation. Chrome and OpenSSL must be available on the runner. The tests use disposable browser contexts and isolated loopback HTTPS servers. No browser download runs during setup. Use `npm run test:browser` after a fresh build to repeat this step. Manual device rehearsal is separate. Schema coverage includes a seeded predecessor migration. Physical devices and independent acceptance remain separate checks.
 
 ## Synthetic overview study

@@ -505,3 +505,9 @@ Separated mounting from the existing component so tests can own its lifetime. Ve
 ## Frontend unit coverage · Synthetic prototype
 
 Separated the prototype mount and verified unchanged component bodies. Initial assertions exposed two incorrect assumptions about the fixture. Undo keeps the reason in history and the sample batch holds five of forty rows. Tests now verify those decisions and the separate approval receipt. Both browser entries built from a clean frontend install. All 68 frontend tests, 203 repository Vitest tests, 55 Python tests and 40 Chrome journeys passed.
+
+## Frontend unit coverage · Regression checks
+
+A combined percentage can hide a production regression when prototype tests improve. Keep all source in the combined result and check production independently. With 68 passing tests, a temporary 100% production line floor rejected 426 of 473 lines (90.06%). The final 90% floor passed. Combined coverage reached 865 of 1,064 lines (81.29%) from 18.23%. Both scopes also enforce statement, function and branch floors.
+
+Clean frontend workspace verification passed. Final local verification passed 203 Vitest tests, 55 Python tests and 40 Chrome journeys. Browser journeys are separate from unit coverage. No hosted run or publication.
