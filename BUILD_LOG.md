@@ -531,3 +531,7 @@ An ignored synthetic checkout returned success with zero lint targets. The revis
 ## V2.1.6 · Comparison preparation only
 
 Added isolated measurement checks after the delivery and validation fixes. A changed answer key initially escaped detection. The scoring helper now verifies its bytes against the pinned manifest and preserves conflicting readings. Six tests cover the engineering partition, substitution, signed multiplicity, timing statistics, altered answers and sign disagreements. Native PaddleOCR and ONNX CPU execution are blocked on approved offline dependencies and model provenance. No model was installed, tuned or measured. No winner. Full local verification passed 63 Python, 206 Vitest and 40 browser tests. Frontend, backend and integration checks passed separately.
+
+## V2.1.6 · Dependency assessment
+
+V2.1.5 accepted on 9410feb after independent retesting. Recorded the measurement and native input requirements in the [benchmark protocol](docs/synthetic-fixtures.md). Proposed publisher-supplied native and ONNX graphs with separate offline CPU environments. Package metadata and model repository identifiers are preliminary. No downloads of packages or models, dependency changes, execution, provisioning or runtime selection. Keep intake-backed OCR disabled.
