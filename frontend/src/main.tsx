@@ -14,7 +14,7 @@ import night from "./study/Wordmark-dark.svg";
 import lake from "./study/lake.png";
 import "./workspace.css";
 
-import { money, amount } from "./amount";
+import { formatCadFromCents, parseCadToCents } from "./currency";
 import { FinancialPlanningSettings } from "./FinancialPlanningSettings";
 
 /**
@@ -27,7 +27,7 @@ import { FinancialPlanningSettings } from "./FinancialPlanningSettings";
  * @author Johnpaul Chukwu
  * @Date 2026-12-16
  */
-class Failure extends Error {
+class ApiRequestError extends Error {
   constructor(
     public status: number,
     public paired = false,
@@ -35,7 +35,7 @@ class Failure extends Error {
     super(String(status));
   }
 }
-export async function api<T>(
+export async function sendApiRequest<T>(
   path: string,
   body?: object,
   method = body ? "POST" : "GET",
@@ -53,7 +53,7 @@ export async function api<T>(
   });
   if (!response.ok) {
     const error: unknown = await response.json().catch(() => null);
-    throw new Failure(
+    throw new ApiRequestError(
       response.status,
       !!error &&
         typeof error === "object" &&
@@ -64,14 +64,14 @@ export async function api<T>(
   return response.status === 204 ? (undefined as T) : response.json();
 }
 const logoutKey = "cc.signout";
-const blocked = () => localStorage.getItem(logoutKey) !== null;
-const keyName = "cc.operation";
+const isLogoutPending = () => localStorage.getItem(logoutKey) !== null;
+const pendingOperationStorageKey = "cc.operation";
 function Workspace() {
-  const [revoking, revoke] = useState(
+  const [isSigningOut, setIsSigningOut] = useState(
     () => localStorage.getItem(logoutKey) === "pending",
   );
-  const [editing, hold] = useState<LedgerSnapshot>();
-  const [page, go] = useState("Overview");
+  const [editingSnapshot, setEditingSnapshot] = useState<LedgerSnapshot>();
+  const [currentPage, setCurrentPage] = useState("Overview");
   const [entries, setEntries] = useState<Record<string, EntryDraft>>({});
   const [edits, setEdits] = useState<
     Record<
@@ -86,66 +86,70 @@ function Workspace() {
     >
   >({});
   const [investigation, inspect] = useState(0);
-  const intent = useRef<{ key: string; done: () => void } | null>(null);
+  const pendingIntent = useRef<{ key: string; done: () => void } | null>(null);
 
-  const [dark, theme] = useState(false),
+  const [isDarkMode, setDarkMode] = useState(false),
     [view, setView] = useState<LedgerSnapshot>(),
-    [msg, note] = useState(""),
-    [busy, lock] = useState(false),
-    [search, find] = useState(""),
-    [month, period] = useState("2026-12"),
-    [active, select] = useState(""),
-    [pending, setPending] = useState(localStorage.getItem(keyName));
+    [statusMessage, setStatusMessage] = useState(""),
+    [isBusy, setIsBusy] = useState(false),
+    [searchQuery, setSearchQuery] = useState(""),
+    [month, setSelectedMonth] = useState("2026-12"),
+    [selectedTransactionId, setSelectedTransactionId] = useState(""),
+    [pendingOperationKey, setPendingOperationKey] = useState(
+      localStorage.getItem(pendingOperationStorageKey),
+    );
   const draft = entries[month] ?? blankEntry(month);
-  function discard(id: string) {
+  function discardTransactionEdit(id: string) {
     setEdits((previous) => {
       const next = { ...previous };
       delete next[id];
       return next;
     });
   }
-  function clearEntry() {
+  function clearEntryDraft() {
     setEntries((previous) => {
       const next = { ...previous };
       delete next[month];
       return next;
     });
   }
-  const writing = useRef(false);
-  const generation = useRef(0),
+  const isSubmittingTransaction = useRef(false);
+  const workspaceGeneration = useRef(0),
     dialog = useRef<HTMLDialogElement>(null);
-  function clear() {
-    generation.current++;
+  function resetWorkspaceState() {
+    workspaceGeneration.current++;
     setView(undefined);
-    hold(undefined);
+    setEditingSnapshot(undefined);
     setEntries({});
     setEdits({});
-    intent.current = null;
-    find("");
-    select("");
+    pendingIntent.current = null;
+    setSearchQuery("");
+    setSelectedTransactionId("");
     dialog.current?.close();
   }
-  function fail(e: unknown) {
-    if (e instanceof Failure) {
+  function handleRequestFailure(e: unknown) {
+    if (e instanceof ApiRequestError) {
       if (e.status === 401) {
-        clear();
-        note("Please sign in.");
+        resetWorkspaceState();
+        setStatusMessage("Please sign in.");
       } else if (e.paired)
-        note(
+        setStatusMessage(
           "Matched repayment amounts are locked together. Neither entry changed. Check both records. Paired correction is unavailable in this version.",
         );
       else if (e.status === 409)
-        note("This entry changed. Check the latest version before editing.");
+        setStatusMessage(
+          "This entry changed. Check the latest version before editing.",
+        );
       else if (e.status === 429)
-        note("Please wait a minute before trying again.");
+        setStatusMessage("Please wait a minute before trying again.");
       else
-        note(
+        setStatusMessage(
           e.status === 422
             ? "Check the date, amount and required fields."
             : "Request declined. Refresh and try again.",
         );
     } else
-      note(
+      setStatusMessage(
         e instanceof TypeError || e instanceof DOMException
           ? "Connection unavailable. Check your saved entries."
           : "Check the amount and try again.",
@@ -155,93 +159,112 @@ function Workspace() {
     await navigator.locks.request(logoutKey, async () => {
       if (localStorage.getItem(logoutKey) !== "pending") return;
       try {
-        await api("session", undefined, "DELETE");
+        await sendApiRequest("session", undefined, "DELETE");
       } catch (e) {
-        if (!(e instanceof Failure && e.status === 401)) return;
+        if (!(e instanceof ApiRequestError && e.status === 401)) return;
       }
       localStorage.setItem(logoutKey, "signed-out");
-      revoke(false);
-      note("Signed out");
+      setIsSigningOut(false);
+      setStatusMessage("Signed out");
     });
   }
   function signOut() {
-    clear();
-    note("");
-    revoke(true);
+    resetWorkspaceState();
+    setStatusMessage("");
+    setIsSigningOut(true);
     localStorage.setItem(logoutKey, "pending");
     void finishLogout();
   }
-  async function refresh() {
-    if (blocked()) return;
-    const g = generation.current;
+  async function refreshWorkspace() {
+    if (isLogoutPending()) return;
+    const requestGeneration = workspaceGeneration.current;
     try {
-      const data = await api<LedgerSnapshot>("transactions");
-      if (g !== generation.current || blocked()) return;
-      setView((old) => (old ? selectLatestSnapshot(old, data) : data));
-      const k = intent.current?.key ?? localStorage.getItem(keyName);
-      if (k && !writing.current) {
+      const snapshot = await sendApiRequest<LedgerSnapshot>("transactions");
+      if (
+        requestGeneration !== workspaceGeneration.current ||
+        isLogoutPending()
+      )
+        return;
+      setView((old) => (old ? selectLatestSnapshot(old, snapshot) : snapshot));
+      const operationKey =
+        pendingIntent.current?.key ??
+        localStorage.getItem(pendingOperationStorageKey);
+      if (operationKey && !isSubmittingTransaction.current) {
         try {
-          await navigator.locks.request(keyName, async () => {
-            if (
-              g !== generation.current ||
-              blocked() ||
-              (intent.current?.key !== k && localStorage.getItem(keyName) !== k)
-            )
-              return;
-            const result = await api<{ committed: boolean }>(
-              "operations/" + encodeURIComponent(k) + "/resolve",
-              {},
-            );
-            if (g !== generation.current || blocked()) return;
-            if (intent.current?.key === k) {
-              if (result.committed) intent.current.done();
-              intent.current = null;
-            }
-            if (localStorage.getItem(keyName) === k)
-              localStorage.removeItem(keyName);
-            setPending(null);
-            note(
-              result.committed
-                ? "Saved entry recovered."
-                : "The entry was not saved. You can submit again.",
-            );
-            void refresh();
-          });
+          await navigator.locks.request(
+            pendingOperationStorageKey,
+            async () => {
+              if (
+                requestGeneration !== workspaceGeneration.current ||
+                isLogoutPending() ||
+                (pendingIntent.current?.key !== operationKey &&
+                  localStorage.getItem(pendingOperationStorageKey) !==
+                    operationKey)
+              )
+                return;
+              const result = await sendApiRequest<{ committed: boolean }>(
+                "operations/" + encodeURIComponent(operationKey) + "/resolve",
+                {},
+              );
+              if (
+                requestGeneration !== workspaceGeneration.current ||
+                isLogoutPending()
+              )
+                return;
+              if (pendingIntent.current?.key === operationKey) {
+                if (result.committed) pendingIntent.current.done();
+                pendingIntent.current = null;
+              }
+              if (
+                localStorage.getItem(pendingOperationStorageKey) ===
+                operationKey
+              )
+                localStorage.removeItem(pendingOperationStorageKey);
+              setPendingOperationKey(null);
+              setStatusMessage(
+                result.committed
+                  ? "Saved entry recovered."
+                  : "The entry was not saved. You can submit again.",
+              );
+              void refreshWorkspace();
+            },
+          );
         } catch {
-          if (g === generation.current)
-            note("Save unconfirmed. Refresh to check the receipt.");
+          if (requestGeneration === workspaceGeneration.current)
+            setStatusMessage("Save unconfirmed. Refresh to check the receipt.");
         }
       }
     } catch (e) {
-      if (g === generation.current) fail(e);
+      if (requestGeneration === workspaceGeneration.current)
+        handleRequestFailure(e);
     }
   }
   useEffect(() => {
     const sync = () => {
-      if (blocked()) {
-        clear();
-        note("");
+      if (isLogoutPending()) {
+        resetWorkspaceState();
+        setStatusMessage("");
         const pending = localStorage.getItem(logoutKey) === "pending";
-        revoke(pending);
+        setIsSigningOut(pending);
         if (pending) void finishLogout();
-      } else void refresh();
+      } else void refreshWorkspace();
     };
     function changed(e: StorageEvent) {
       if (e.key === logoutKey && e.newValue !== null) {
-        clear();
-        note("");
-        revoke(e.newValue === "pending");
+        resetWorkspaceState();
+        setStatusMessage("");
+        setIsSigningOut(e.newValue === "pending");
       }
     }
     sync();
     window.addEventListener("storage", changed);
     window.addEventListener("online", sync);
     window.addEventListener("focus", sync);
-    window.addEventListener("pagehide", clear);
+    window.addEventListener("pagehide", resetWorkspaceState);
     window.addEventListener("pageshow", sync);
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible" && view && !blocked())
-        void api("session").catch(fail);
+      if (document.visibilityState === "visible" && view && !isLogoutPending())
+        void sendApiRequest("session").catch(handleRequestFailure);
     }, appConfig.sessionPollMs);
     return () => {
       clearInterval(timer);
@@ -249,87 +272,106 @@ function Workspace() {
       window.removeEventListener("online", sync);
       window.removeEventListener("focus", sync);
       window.removeEventListener("pageshow", sync);
-      window.removeEventListener("pagehide", clear);
+      window.removeEventListener("pagehide", resetWorkspaceState);
     };
   }, [!!view]);
-  async function save(
-    data: object,
+  async function submitTransaction(
+    transactionCommand: object,
     done: () => void = () => dialog.current?.close(),
   ) {
-    if (busy || writing.current || pending || blocked()) return;
-    const g = generation.current;
-    writing.current = true;
-    lock(true);
-    note("Saving…");
+    if (
+      isBusy ||
+      isSubmittingTransaction.current ||
+      pendingOperationKey ||
+      isLogoutPending()
+    )
+      return;
+    const requestGeneration = workspaceGeneration.current;
+    isSubmittingTransaction.current = true;
+    setIsBusy(true);
+    setStatusMessage("Saving…");
     try {
-      await navigator.locks.request(keyName, async () => {
-        if (g !== generation.current || blocked()) return;
-        if (localStorage.getItem(keyName)) {
-          note("Check the previous receipt before submitting again.");
+      await navigator.locks.request(pendingOperationStorageKey, async () => {
+        if (
+          requestGeneration !== workspaceGeneration.current ||
+          isLogoutPending()
+        )
+          return;
+        if (localStorage.getItem(pendingOperationStorageKey)) {
+          setStatusMessage(
+            "Check the previous receipt before submitting again.",
+          );
           return;
         }
         const key = crypto.randomUUID();
-        intent.current = { key, done };
-        localStorage.setItem(keyName, key);
-        setPending(key);
+        pendingIntent.current = { key, done };
+        localStorage.setItem(pendingOperationStorageKey, key);
+        setPendingOperationKey(key);
         try {
-          await api("transactions", { ...data, key });
-          if (g === generation.current && !blocked()) {
+          await sendApiRequest("transactions", { ...transactionCommand, key });
+          if (
+            requestGeneration === workspaceGeneration.current &&
+            !isLogoutPending()
+          ) {
             done();
-            note("Saved");
+            setStatusMessage("Saved");
           }
         } catch (e) {
-          if (!(e instanceof Failure) || e.status >= 500) {
-            if (g === generation.current) note("Checking the save receipt…");
+          if (!(e instanceof ApiRequestError) || e.status >= 500) {
+            if (requestGeneration === workspaceGeneration.current)
+              setStatusMessage("Checking the save receipt…");
             return;
           }
-          if (g === generation.current) fail(e);
+          if (requestGeneration === workspaceGeneration.current)
+            handleRequestFailure(e);
         }
-        intent.current = null;
-        localStorage.removeItem(keyName);
-        setPending(null);
+        pendingIntent.current = null;
+        localStorage.removeItem(pendingOperationStorageKey);
+        setPendingOperationKey(null);
       });
     } finally {
-      writing.current = false;
-      if (g === generation.current) await refresh();
-      lock(false);
+      isSubmittingTransaction.current = false;
+      if (requestGeneration === workspaceGeneration.current)
+        await refreshWorkspace();
+      setIsBusy(false);
     }
   }
   const plans = view?.plans;
   const draftConflict =
-    !!editing &&
-    (editing.plans?.rev !== plans?.rev ||
-      (page === "Goals" && editing.r !== view?.r));
-  const editorPlans = draftConflict ? editing?.plans : plans;
-  async function configure(data: object) {
-    if (!plans || busy || draftConflict || blocked()) return;
-    const g = generation.current;
-    lock(true);
+    !!editingSnapshot &&
+    (editingSnapshot.plans?.rev !== plans?.rev ||
+      (currentPage === "Goals" && editingSnapshot.r !== view?.r));
+  const editorPlans = draftConflict ? editingSnapshot?.plans : plans;
+  async function submitFinancialPlanChange(planCommand: object) {
+    if (!plans || isBusy || draftConflict || isLogoutPending()) return;
+    const requestGeneration = workspaceGeneration.current;
+    setIsBusy(true);
     try {
-      await api("plans", {
+      await sendApiRequest("plans", {
         key: crypto.randomUUID(),
         month,
         rev: plans.rev,
-        ...("action" in data && data.action === "assign" && view
+        ...("action" in planCommand && planCommand.action === "assign" && view
           ? { basis: { l: view.l, r: view.r } }
           : {}),
-        ...data,
+        ...planCommand,
       });
-      if (g === generation.current) {
-        hold(undefined);
-        note("Saved.");
+      if (requestGeneration === workspaceGeneration.current) {
+        setEditingSnapshot(undefined);
+        setStatusMessage("Saved.");
       }
     } catch (e) {
-      if (g === generation.current) {
-        if (e instanceof Failure && e.status === 409)
-          note(
+      if (requestGeneration === workspaceGeneration.current) {
+        if (e instanceof ApiRequestError && e.status === 409)
+          setStatusMessage(
             "Financial inputs changed. Check the latest plan before approving.",
           );
-        else fail(e);
+        else handleRequestFailure(e);
       }
     } finally {
-      lock(false);
-      if (g === generation.current) await refresh();
+      setIsBusy(false);
+      if (requestGeneration === workspaceGeneration.current)
+        await refreshWorkspace();
     }
   }
   // Retry on explicit refresh, navigation or a new plan revision. Avoid an
@@ -347,43 +389,50 @@ function Workspace() {
       return;
     }
     const target = [month, plans.rev, retry].join(":");
-    if (busy || draftConflict || attempted.current === target) return;
+    if (isBusy || draftConflict || attempted.current === target) return;
     attempted.current = target;
-    void configure({ action: "open" });
-  }, [month, plans?.rev, busy, draftConflict, retry]);
-  const pair = plans ? resolveMonthlyPlan(plans, month) : undefined;
-  const budget = pair?.budget.lines ?? [];
+    void submitFinancialPlanChange({ action: "open" });
+  }, [month, plans?.rev, isBusy, draftConflict, retry]);
+  const monthlyPlan = plans ? resolveMonthlyPlan(plans, month) : undefined;
+  const budget = monthlyPlan?.budget.lines ?? [];
   const selectedCategory = (name: string) =>
-    pair ? findAllowanceId(pair, name) : null;
-  const label = (r: LedgerSnapshot["rows"][number]) =>
-    budget.find((line) => line.id === r.categoryId)?.name ?? r.category;
+    monthlyPlan ? findAllowanceId(monthlyPlan, name) : null;
+  const label = (transaction: LedgerSnapshot["rows"][number]) =>
+    budget.find((line) => line.id === transaction.categoryId)?.name ??
+    transaction.category;
   function investigate(id: string) {
-    const target = view?.rows.find((r) => r.id === id);
+    const target = view?.rows.find((transaction) => transaction.id === id);
     if (!target) return;
     inspect(target.rev);
-    select(id);
+    setSelectedTransactionId(id);
     dialog.current?.showModal();
   }
-  const monthly = view?.rows.filter((r) => r.date.startsWith(month)) ?? [];
+  const monthly =
+    view?.rows.filter((transaction) => transaction.date.startsWith(month)) ??
+    [];
   const rows =
     view?.rows.filter(
-      (r) =>
-        r.date.startsWith(month) &&
-        (r.merchant + " " + label(r))
+      (transaction) =>
+        transaction.date.startsWith(month) &&
+        (transaction.merchant + " " + label(transaction))
           .toLowerCase()
-          .includes(search.toLowerCase()),
+          .includes(searchQuery.toLowerCase()),
     ) ?? [];
-  const row = view?.rows.find((r) => r.id === active);
+  const row = view?.rows.find(
+    (transaction) => transaction.id === selectedTransactionId,
+  );
   return (
-    <div className={dark ? "workspace dusk" : "workspace"}>
+    <div className={isDarkMode ? "workspace dusk" : "workspace"}>
       <header>
-        <img src={dark ? night : mark} alt="C’est Clair" />
-        <button onClick={() => theme(!dark)}>{dark ? "Light" : "Dark"}</button>
+        <img src={isDarkMode ? night : mark} alt="C’est Clair" />
+        <button onClick={() => setDarkMode(!isDarkMode)}>
+          {isDarkMode ? "Light" : "Dark"}
+        </button>
         {view && <button onClick={signOut}>Sign out</button>}
       </header>
       <main>
-        <p role="status">{msg}</p>
-        {revoking ? (
+        <p role="status">{statusMessage}</p>
+        {isSigningOut ? (
           <section className="login">
             <h1>Sign-out pending</h1>
             <p>Your workspace is locked. Reconnect to finish signing out.</p>
@@ -396,32 +445,36 @@ function Workspace() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                lock(true);
+                setIsBusy(true);
                 try {
-                  const g = generation.current;
+                  const requestGeneration = workspaceGeneration.current;
                   const password = new FormData(e.currentTarget).get(
                     "password",
                   );
                   await navigator.locks.request(logoutKey, async () => {
                     if (
-                      g !== generation.current ||
+                      requestGeneration !== workspaceGeneration.current ||
                       localStorage.getItem(logoutKey) === "pending"
                     )
                       return;
-                    await api("session", { password });
+                    await sendApiRequest("session", { password });
                     if (
-                      g === generation.current &&
+                      requestGeneration === workspaceGeneration.current &&
                       localStorage.getItem(logoutKey) !== "pending"
                     )
                       localStorage.removeItem(logoutKey);
                   });
-                  if (g !== generation.current || blocked()) return;
-                  note("");
-                  await refresh();
+                  if (
+                    requestGeneration !== workspaceGeneration.current ||
+                    isLogoutPending()
+                  )
+                    return;
+                  setStatusMessage("");
+                  await refreshWorkspace();
                 } catch (err) {
-                  fail(err);
+                  handleRequestFailure(err);
                 } finally {
-                  lock(false);
+                  setIsBusy(false);
                 }
               }}
             >
@@ -434,7 +487,7 @@ function Workspace() {
                   autoComplete="current-password"
                 />
               </label>
-              <button disabled={busy} className="primary">
+              <button disabled={isBusy} className="primary">
                 Sign in
               </button>
             </form>
@@ -442,41 +495,43 @@ function Workspace() {
         ) : (
           <>
             <div className="line">
-              <h1>{page}</h1>
+              <h1>{currentPage}</h1>
               <input
                 aria-label="Month"
                 type="month"
                 value={month}
                 onChange={(e) => {
                   if (e.target.value && month !== e.target.value) {
-                    hold(undefined);
-                    period(e.target.value);
+                    setEditingSnapshot(undefined);
+                    setSelectedMonth(e.target.value);
                   }
                 }}
               />
               <button
                 onClick={() => {
-                  void refresh().then(() => retryOpen((n) => n + 1));
+                  void refreshWorkspace().then(() => retryOpen((n) => n + 1));
                 }}
               >
                 Refresh
               </button>
             </div>
             <nav>
-              {["Overview", "Transactions", "Budget", "Goals"].map((n) => (
-                <button
-                  key={n}
-                  aria-current={page === n ? "page" : undefined}
-                  onClick={() => {
-                    if (n !== page) {
-                      hold(undefined);
-                      go(n);
-                    }
-                  }}
-                >
-                  {n}
-                </button>
-              ))}
+              {["Overview", "Transactions", "Budget", "Goals"].map(
+                (pageName) => (
+                  <button
+                    key={pageName}
+                    aria-current={currentPage === pageName ? "page" : undefined}
+                    onClick={() => {
+                      if (pageName !== currentPage) {
+                        setEditingSnapshot(undefined);
+                        setCurrentPage(pageName);
+                      }
+                    }}
+                  >
+                    {pageName}
+                  </button>
+                ),
+              )}
             </nav>
             {draftConflict && (
               <div role="alert">
@@ -484,64 +539,70 @@ function Workspace() {
                 elsewhere. Copy your edits before loading the latest version.{" "}
                 <button
                   onClick={() => {
-                    hold(undefined);
-                    note("");
+                    setEditingSnapshot(undefined);
+                    setStatusMessage("");
                   }}
                 >
                   Discard draft and reload
                 </button>
               </div>
             )}
-            {plans && page === "Overview" ? (
+            {plans && currentPage === "Overview" ? (
               <Overview
-                p={plans}
+                financialPlans={plans}
                 month={month}
                 rows={monthly}
-                submit={configure}
+                submit={submitFinancialPlanChange}
                 inspect={investigate}
               />
-            ) : editorPlans && page === "Goals" ? (
+            ) : editorPlans && currentPage === "Goals" ? (
               <fieldset
-                disabled={busy || draftConflict}
-                onChangeCapture={() => hold(view)}
+                disabled={isBusy || draftConflict}
+                onChangeCapture={() => setEditingSnapshot(view)}
               >
                 <Goals
-                  key={month + ":" + (draftConflict ? editing!.r : view.r)}
-                  p={editorPlans}
+                  key={
+                    month + ":" + (draftConflict ? editingSnapshot!.r : view.r)
+                  }
+                  financialPlans={editorPlans}
                   month={month}
                   rows={
                     draftConflict
-                      ? editing!.rows.filter((r) => r.date.startsWith(month))
+                      ? editingSnapshot!.rows.filter((transaction) =>
+                          transaction.date.startsWith(month),
+                        )
                       : monthly
                   }
-                  submit={configure}
+                  submit={submitFinancialPlanChange}
                 />
               </fieldset>
-            ) : editorPlans && page === "Budget" ? (
+            ) : editorPlans && currentPage === "Budget" ? (
               <fieldset
-                disabled={busy || draftConflict}
-                onChangeCapture={() => hold(view)}
+                disabled={isBusy || draftConflict}
+                onChangeCapture={() => setEditingSnapshot(view)}
               >
                 <FinancialPlanningSettings
-                  basis={{ l: view.l, r: view.r }}
+                  basis={{ ledgerRevision: view.l, workspaceRevision: view.r }}
                   key={month + editorPlans.rev}
-                  p={editorPlans}
+                  financialPlans={editorPlans}
                   month={month}
                   rows={
                     draftConflict
-                      ? editing!.rows.filter((r) => r.date.startsWith(month))
+                      ? editingSnapshot!.rows.filter((transaction) =>
+                          transaction.date.startsWith(month),
+                        )
                       : monthly
                   }
-                  submit={configure}
+                  submit={submitFinancialPlanChange}
                 />
               </fieldset>
             ) : (
               <>
-                <fieldset disabled={busy || !!pending}>
+                <fieldset disabled={isBusy || !!pendingOperationKey}>
                   <EntryForm
                     draft={draft}
                     view={view}
-                    fail={fail}
+                    fail={handleRequestFailure}
                     update={(fields) => {
                       setEntries((previous) => ({
                         ...previous,
@@ -550,94 +611,104 @@ function Workspace() {
                           ...fields,
                         },
                       }));
-                      note("");
+                      setStatusMessage("");
                     }}
-                    submit={(command) => save(command, clearEntry)}
+                    submit={(command) =>
+                      submitTransaction(command, clearEntryDraft)
+                    }
                   />
                 </fieldset>
                 <input
                   aria-label="Search"
                   placeholder="Search merchant or category"
-                  value={search}
-                  onChange={(e) => find(e.target.value)}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                 />
                 <datalist id="allowances">
-                  {budget.map((l) => (
-                    <option value={l.name} key={l.id} />
+                  {budget.map((budgetLine) => (
+                    <option value={budgetLine.name} key={budgetLine.id} />
                   ))}
                 </datalist>
                 {!rows.length && <p>No matching entries for this month.</p>}
-                {rows.map((r) => {
-                  const edit = edits[r.id],
+                {rows.map((transaction) => {
+                  const edit = edits[transaction.id],
                     plan = plans?.rev ?? 0;
-                  const destination = selectedCategory(label(r));
+                  const destination = selectedCategory(label(transaction));
                   const ambiguous =
-                    destination !== null && destination !== r.categoryId;
+                    destination !== null &&
+                    destination !== transaction.categoryId;
                   const conflict =
-                    edit && (edit.rev !== r.rev || edit.plan !== plan);
+                    edit &&
+                    (edit.rev !== transaction.rev || edit.plan !== plan);
                   const unchanged =
                     !edit ||
                     (!edit.confirmed &&
                       edit.label.trim().toLowerCase() ===
-                        label(r).trim().toLowerCase());
+                        label(transaction).trim().toLowerCase());
                   const revise = (value: string, confirmed = false) => {
                     setEdits((all) => ({
                       ...all,
-                      [r.id]: {
+                      [transaction.id]: {
                         label: value,
-                        rev: r.rev,
+                        rev: transaction.rev,
                         plan,
                         categoryId: selectedCategory(value),
                         confirmed,
                       },
                     }));
-                    note("");
+                    setStatusMessage("");
                   };
                   return (
-                    <article key={r.id}>
+                    <article key={transaction.id}>
                       <button
                         className="detail"
-                        onClick={() => investigate(r.id)}
+                        onClick={() => investigate(transaction.id)}
                       >
-                        {r.merchant}
+                        {transaction.merchant}
                         <small>
-                          {r.date} · {r.kind}
-                          {r.kind === "repayment" && r.related
+                          {transaction.date} · {transaction.kind}
+                          {transaction.kind === "repayment" &&
+                          transaction.related
                             ? " · matched counterpart"
                             : ""}
-                          {r.pending ? " · pending" : ""} · Details
+                          {transaction.pending ? " · pending" : ""} · Details
                         </small>
                       </button>
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
                           if (edit && !unchanged && !conflict)
-                            void save(
+                            void submitTransaction(
                               {
                                 action: "edit",
-                                id: r.id,
-                                rev: r.rev,
+                                id: transaction.id,
+                                rev: transaction.rev,
                                 category: edit.label,
                                 categoryId: edit.categoryId,
-                                planMonth: r.date.slice(0, 7),
+                                planMonth: transaction.date.slice(0, 7),
                                 planRev: plan,
                               },
-                              () => discard(r.id),
+                              () => discardTransactionEdit(transaction.id),
                             );
                         }}
                       >
                         <input
-                          aria-label={"Category for " + r.merchant}
+                          aria-label={"Category for " + transaction.merchant}
                           name="category"
                           required
                           list="allowances"
-                          disabled={busy || !!pending || !!conflict}
-                          value={edit?.label ?? label(r)}
+                          disabled={
+                            isBusy || !!pendingOperationKey || !!conflict
+                          }
+                          value={edit?.label ?? label(transaction)}
                           onChange={(e) => revise(e.target.value)}
                         />
                         <button
                           disabled={
-                            unchanged || busy || !!pending || !!conflict
+                            unchanged ||
+                            isBusy ||
+                            !!pendingOperationKey ||
+                            !!conflict
                           }
                         >
                           Save
@@ -645,18 +716,19 @@ function Workspace() {
                       </form>
                       {unchanged && ambiguous && !conflict && (
                         <div>
-                          Unbudgeted · {label(r)}{" "}
+                          Unbudgeted · {label(transaction)}{" "}
                           <button
-                            disabled={busy || !!pending}
-                            onClick={() => revise(label(r), true)}
+                            disabled={isBusy || !!pendingOperationKey}
+                            onClick={() => revise(label(transaction), true)}
                           >
-                            Assign to {label(r)} · {month}
+                            Assign to {label(transaction)} · {month}
                           </button>
                         </div>
                       )}
                       {conflict && (
                         <div role="alert">
-                          Server · {label(r)} · {money(r.cents)}. Your draft ·{" "}
+                          Server · {label(transaction)} ·{" "}
+                          {formatCadFromCents(transaction.cents)}. Your draft ·{" "}
                           {edit.label}
                           <button onClick={() => revise(edit.label, true)}>
                             {edit.categoryId === selectedCategory(edit.label)
@@ -667,15 +739,15 @@ function Workspace() {
                           </button>
                           <button
                             onClick={() => {
-                              discard(r.id);
-                              note("");
+                              discardTransactionEdit(transaction.id);
+                              setStatusMessage("");
                             }}
                           >
                             Use server value
                           </button>
                         </div>
                       )}
-                      <strong>{money(r.cents)}</strong>
+                      <strong>{formatCadFromCents(transaction.cents)}</strong>
                     </article>
                   );
                 })}
@@ -688,34 +760,36 @@ function Workspace() {
                   <h2>{row.merchant}</h2>
                   <p>
                     {row.account} · {row.posted ?? row.date} · {label(row)} ·{" "}
-                    {money(row.cents)}
+                    {formatCadFromCents(row.cents)}
                   </p>
                   <form
                     key={row.id + ":" + investigation}
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (row.rev !== investigation) return;
-                      const d = new FormData(e.currentTarget);
+                      const formData = new FormData(e.currentTarget);
                       try {
-                        void save({
+                        void submitTransaction({
                           id: row.id,
                           rev: row.rev,
-                          reason: d.get("reason"),
-                          ...(d.get("mode") === "undo"
+                          reason: formData.get("reason"),
+                          ...(formData.get("mode") === "undo"
                             ? {
                                 action: "undo",
                                 operation: row.history[0]?.operation,
                               }
                             : {
                                 action: "edit",
-                                ...(d.get("posted")
-                                  ? { posted: d.get("posted") }
+                                ...(formData.get("posted")
+                                  ? { posted: formData.get("posted") }
                                   : {}),
-                                cents: amount(String(d.get("amount"))),
+                                cents: parseCadToCents(
+                                  String(formData.get("amount")),
+                                ),
                               }),
                         });
                       } catch (err) {
-                        fail(err);
+                        handleRequestFailure(err);
                       }
                     }}
                   >
@@ -753,17 +827,22 @@ function Workspace() {
                       </p>
                     )}
                     <button
-                      disabled={busy || !!pending || row.rev !== investigation}
+                      disabled={
+                        isBusy ||
+                        !!pendingOperationKey ||
+                        row.rev !== investigation
+                      }
                       className="primary"
                     >
                       Confirm
                     </button>
                   </form>
-                  <p role="status">{msg}</p>
+                  <p role="status">{statusMessage}</p>
                   <h3>History</h3>
                   {row.history.map((h) => (
                     <p key={h.operation}>
-                      {h.action} · {h.category} · {money(h.cents)} {h.reason}
+                      {h.action} · {h.category} · {formatCadFromCents(h.cents)}{" "}
+                      {h.reason}
                     </p>
                   ))}
                 </>

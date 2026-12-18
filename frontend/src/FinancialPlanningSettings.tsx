@@ -7,71 +7,75 @@ import {
   type FinancialPlans,
   type ForecastEntry,
 } from "../../shared/contracts/financial-planning";
-import { amount, money } from "./amount";
-export type Props = {
-  p: FinancialPlans;
+import { parseCadToCents, formatCadFromCents } from "./currency";
+export type FinancialPlanningProps = {
+  financialPlans: FinancialPlans;
   month: string;
   rows: ForecastEntry[];
   submit: (data: object) => Promise<void>;
 };
 export function FinancialPlanningSettings({
-  p,
+  financialPlans,
   month,
   rows,
   submit,
   basis,
-}: Props & { basis: { l: number; r: number } }) {
-  const plan = resolveMonthlyPlan(p, month),
-    defaults = resolveMonthlyPlan({ ...p, months: {} }, month);
-  const [draft, set] = useState<FinancialProfile>(),
-    [once, mode] = useState(false),
-    [preview, setPreview] = useState<MonthlyFinancialPlan>(),
-    [seen, acknowledge] = useState(basis),
-    [error, warn] = useState("");
-  function show(pair?: MonthlyFinancialPlan) {
-    setPreview(pair);
-    acknowledge(basis);
+}: FinancialPlanningProps & {
+  basis: { ledgerRevision: number; workspaceRevision: number };
+}) {
+  const plan = resolveMonthlyPlan(financialPlans, month),
+    defaults = resolveMonthlyPlan({ ...financialPlans, months: {} }, month);
+  const [draftProfile, setDraftProfile] = useState<FinancialProfile>(),
+    [isMonthlyOverride, setIsMonthlyOverride] = useState(false),
+    [planPreview, setPlanPreview] = useState<MonthlyFinancialPlan>(),
+    [reviewedRevisions, setReviewedRevisions] = useState(basis),
+    [validationError, setValidationError] = useState("");
+  function updatePlanPreview(pair?: MonthlyFinancialPlan) {
+    setPlanPreview(pair);
+    setReviewedRevisions(basis);
   }
-  const stale = seen.l !== basis.l || seen.r !== basis.r;
-  function edit(t: FinancialProfile, monthly = false) {
-    set(t);
-    mode(monthly);
-    show(undefined);
-    warn("");
+  const isPreviewStale =
+    reviewedRevisions.ledgerRevision !== basis.ledgerRevision ||
+    reviewedRevisions.workspaceRevision !== basis.workspaceRevision;
+  function editProfile(profile: FinancialProfile, monthly = false) {
+    setDraftProfile(profile);
+    setIsMonthlyOverride(monthly);
+    updatePlanPreview(undefined);
+    setValidationError("");
   }
-  function impact(a: MonthlyFinancialPlan) {
-    const f = calculateFinancialForecast(a, rows);
+  function formatPlanImpact(proposedPlan: MonthlyFinancialPlan) {
+    const forecast = calculateFinancialForecast(proposedPlan, rows);
     return (
-      money(f.budget) +
+      formatCadFromCents(forecast.budget) +
       " budget · " +
-      money(f.expected) +
+      formatCadFromCents(forecast.expected) +
       " expected · " +
-      money(f.projected) +
+      formatCadFromCents(forecast.projected) +
       " projected surplus"
     );
   }
-  if (preview)
+  if (planPreview)
     return (
       <section>
         <h2>Review {month}</h2>
-        <p>Before · {impact(plan)}</p>
-        <p>After · {impact(preview)}</p>
-        {[preview.budget, preview.income].map((t) => (
-          <div key={t.kind}>
-            <h3>{t.name}</h3>
-            {t.lines.map((l) => (
-              <p key={l.id}>
-                {l.name} · {money(l.cents)}
+        <p>Before · {formatPlanImpact(plan)}</p>
+        <p>After · {formatPlanImpact(planPreview)}</p>
+        {[planPreview.budget, planPreview.income].map((profile) => (
+          <div key={profile.kind}>
+            <h3>{profile.name}</h3>
+            {profile.lines.map((line) => (
+              <p key={line.id}>
+                {line.name} · {formatCadFromCents(line.cents)}
               </p>
             ))}
           </div>
         ))}
-        {stale ? (
+        {isPreviewStale ? (
           <>
             <p role="alert">
               The figures changed. Check the new comparison before approving.
             </p>
-            <button onClick={() => acknowledge(basis)}>
+            <button onClick={() => setReviewedRevisions(basis)}>
               Review updated preview
             </button>
           </>
@@ -79,67 +83,77 @@ export function FinancialPlanningSettings({
           <button
             className="primary"
             onClick={() =>
-              void submit({ action: "apply", basis: seen, next: preview })
+              void submit({
+                action: "apply",
+                basis: {
+                  l: reviewedRevisions.ledgerRevision,
+                  r: reviewedRevisions.workspaceRevision,
+                },
+                next: planPreview,
+              })
             }
           >
             Approve this month only
           </button>
         )}{" "}
-        <button onClick={() => show(undefined)}>Cancel</button>
+        <button onClick={() => updatePlanPreview(undefined)}>Cancel</button>
       </section>
     );
-  if (draft)
+  if (draftProfile)
     return (
       <form
         className="editor"
         onSubmit={(e) => {
           e.preventDefault();
-          const f = new FormData(e.currentTarget);
+          const formData = new FormData(e.currentTarget);
           try {
-            const t = {
-              ...draft,
-              name: String(f.get("title")),
-              lines: draft.lines.map((l) => ({
-                ...l,
-                name: String(f.get(l.id)),
-                cents: amount(String(f.get(l.id + "value"))),
+            const profile = {
+              ...draftProfile,
+              name: String(formData.get("title")),
+              lines: draftProfile.lines.map((line) => ({
+                ...line,
+                name: String(formData.get(line.id)),
+                cents: parseCadToCents(String(formData.get(line.id + "value"))),
               })),
             };
-            if (once) show({ ...plan, [t.kind]: t });
-            else void submit({ action: "save", profile: t });
+            if (isMonthlyOverride)
+              updatePlanPreview({ ...plan, [profile.kind]: profile });
+            else void submit({ action: "save", profile: profile });
           } catch {
-            warn("Use positive amounts or zero, with up to two decimals.");
+            setValidationError(
+              "Use positive amounts or zero, with up to two decimals.",
+            );
           }
         }}
       >
         <h2>
-          {once ? month : "Template"} · {draft.kind}
+          {isMonthlyOverride ? month : "Template"} · {draftProfile.kind}
         </h2>
         <label>
           Name
-          <input name="title" required defaultValue={draft.name} />
+          <input name="title" required defaultValue={draftProfile.name} />
         </label>
-        {draft.lines.map((l) => (
-          <div className="line" key={l.id}>
+        {draftProfile.lines.map((line) => (
+          <div className="line" key={line.id}>
             <label>
-              {draft.kind === "budget" ? "Category" : "Source"}
-              <input name={l.id} defaultValue={l.name} required />
+              {draftProfile.kind === "budget" ? "Category" : "Source"}
+              <input name={line.id} defaultValue={line.name} required />
             </label>
             <label>
               Monthly CAD
               <input
                 inputMode="decimal"
-                name={l.id + "value"}
+                name={line.id + "value"}
                 required
-                defaultValue={(l.cents / 100).toFixed(2)}
+                defaultValue={(line.cents / 100).toFixed(2)}
               />
             </label>
             <button
               type="button"
               onClick={() =>
-                set({
-                  ...draft,
-                  lines: draft.lines.filter((a) => a.id !== l.id),
+                setDraftProfile({
+                  ...draftProfile,
+                  lines: draftProfile.lines.filter((a) => a.id !== line.id),
                 })
               }
             >
@@ -150,10 +164,10 @@ export function FinancialPlanningSettings({
         <button
           type="button"
           onClick={() =>
-            set({
-              ...draft,
+            setDraftProfile({
+              ...draftProfile,
               lines: [
-                ...draft.lines,
+                ...draftProfile.lines,
                 { id: crypto.randomUUID(), name: "", cents: 0 },
               ],
             })
@@ -161,12 +175,12 @@ export function FinancialPlanningSettings({
         >
           Add line
         </button>
-        <p role="alert">{error}</p>
+        <p role="alert">{validationError}</p>
         <div className="line">
           <button className="primary">
-            {once ? "Preview adjustments" : "Save template"}
+            {isMonthlyOverride ? "Preview adjustments" : "Save template"}
           </button>
-          <button type="button" onClick={() => set(undefined)}>
+          <button type="button" onClick={() => setDraftProfile(undefined)}>
             Cancel
           </button>
         </div>
@@ -174,19 +188,20 @@ export function FinancialPlanningSettings({
     );
   return (
     <>
-      {[plan.budget, plan.income].map((t) => (
-        <section key={t.kind}>
+      {[plan.budget, plan.income].map((profile) => (
+        <section key={profile.kind}>
           <h2>
-            {t.kind === "budget" ? "Allowances" : "Expected income"} · {t.name}
+            {profile.kind === "budget" ? "Allowances" : "Expected income"} ·{" "}
+            {profile.name}
           </h2>
-          {t.lines.map((l) => (
-            <article key={l.id}>
-              <strong>{l.name}</strong>
-              {money(l.cents)}
+          {profile.lines.map((line) => (
+            <article key={line.id}>
+              <strong>{line.name}</strong>
+              {formatCadFromCents(line.cents)}
             </article>
           ))}
-          <button onClick={() => edit(t, true)}>
-            Adjust {t.kind} this month
+          <button onClick={() => editProfile(profile, true)}>
+            Adjust {profile.kind} this month
           </button>
         </section>
       ))}
@@ -195,37 +210,46 @@ export function FinancialPlanningSettings({
         Defaults from {month} apply to unopened months. Preview to replace this
         month’s amounts. Choose another default before retiring one.
       </p>
-      {p.profiles.map((t) => (
-        <article key={t.id}>
+      {financialPlans.profiles.map((profile) => (
+        <article key={profile.id}>
           <strong>
-            {t.name} · {t.kind}
+            {profile.name} · {profile.kind}
           </strong>
-          {defaults[t.kind].id === t.id ? (
+          {defaults[profile.kind].id === profile.id ? (
             "Default"
           ) : (
             <button
-              onClick={() => void submit({ action: "default", id: t.id })}
+              onClick={() => void submit({ action: "default", id: profile.id })}
             >
               Make default
             </button>
           )}
-          <button onClick={() => edit(t)}>Edit</button>
+          <button onClick={() => editProfile(profile)}>Edit</button>
           <button
             onClick={() =>
-              edit({ ...t, id: crypto.randomUUID(), name: t.name + " copy" })
+              editProfile({
+                ...profile,
+                id: crypto.randomUUID(),
+                name: profile.name + " copy",
+              })
             }
           >
             Duplicate
           </button>
-          <button onClick={() => show({ ...plan, [t.kind]: t })}>
+          <button
+            onClick={() =>
+              updatePlanPreview({ ...plan, [profile.kind]: profile })
+            }
+          >
             Preview
           </button>
           <button
             disabled={
-              resolveMonthlyPlan({ ...p, months: {} }, "9999-12")[t.kind].id ===
-              t.id
+              resolveMonthlyPlan({ ...financialPlans, months: {} }, "9999-12")[
+                profile.kind
+              ].id === profile.id
             }
-            onClick={() => void submit({ action: "retire", id: t.id })}
+            onClick={() => void submit({ action: "retire", id: profile.id })}
           >
             Retire
           </button>
@@ -236,7 +260,12 @@ export function FinancialPlanningSettings({
           <button
             key={kind}
             onClick={() =>
-              edit({ kind, id: crypto.randomUUID(), name: "", lines: [] })
+              editProfile({
+                kind,
+                id: crypto.randomUUID(),
+                name: "",
+                lines: [],
+              })
             }
           >
             New {kind} profile

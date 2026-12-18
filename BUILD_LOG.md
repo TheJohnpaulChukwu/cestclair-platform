@@ -463,3 +463,7 @@ Local refactor/semantic-naming stacks on 0fbf2f4. Renamed internal types, helper
 ## Semantic naming · Backend
 
 Renamed operations including confirmOrCancelOperation and removeUnregisteredStagedFiles. Owner revisions now have descriptive names internally. Retained l and r in PostgreSQL and serialized snapshots. Type checking caught the route's literal Pick key during the move. Backend verification passed 109 cases with existing thresholds and integration checks passed.
+
+## Semantic naming · Workspace
+
+Named state setters, reset operations, financial form values and currency conversions. Preserved the compact revision keys when submitting reviewed changes. Formatting moved line coverage below the existing threshold. Added eight CAD characterization cases. The frontend gate passed 31 cases at 17.92% lines with unchanged thresholds. All 40 Chrome journeys passed.
