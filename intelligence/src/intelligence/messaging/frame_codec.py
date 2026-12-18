@@ -5,6 +5,8 @@ from collections.abc import Mapping
 
 from intelligence.extraction.application.frame_validator import validate_frame
 
+MAX_FRAME_BYTES = 1048576
+
 
 def _compact(value: object) -> bytes:
     """Serialize canonical wire bytes."""
@@ -16,7 +18,7 @@ def parse_frame(
 ) -> dict[str, object]:
     """Validate bounded bytes against trusted job metadata. Never echo raw data."""
     try:
-        if len(raw) > 1048576:
+        if len(raw) > MAX_FRAME_BYTES:
             raise ValueError
         message: object = json.loads(raw.decode("utf-8"))
         if _compact(message) != raw:

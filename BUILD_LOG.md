@@ -413,3 +413,7 @@ Local feature/v2-1-5-decoder-containment stacks on 04ff883. The source test firs
 ## V2.1.5 · Raster allocation policy
 
 The new budget import failed before implementation. Locked Python verification passed 45 tests after adding page, cumulative pixel and padded RGBA byte checks. These provisional limits are synthetic guardrails. A future decoder must call reserve before native allocation. No parser is enabled.
+
+## V2.1.5 · Bounded decoder pipes
+
+The process test failed on the missing exchange function. Concurrent input and output prevent blocked producers. Read at most the frame cap plus one byte before rejecting. On cancellation kill the local client and drain its pipe. Real Python subprocesses covered exact and excess output, infinite writes, failure after partial output, timeout and recovery. Python verification passed 49 tests. Killing a CLI alone does not prove container cleanup.

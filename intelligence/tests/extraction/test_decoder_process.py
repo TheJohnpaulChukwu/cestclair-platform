@@ -1,0 +1,56 @@
+"""Run a real local pipe with harmless Python stand-ins for the runtime CLI."""
+
+import asyncio
+import sys
+import unittest
+
+from intelligence.extraction.infrastructure.decoder_process import exchange
+
+
+class ProcessTests(unittest.IsolatedAsyncioTestCase):
+    """Bound both directions even when the other end stops cooperating.
+
+    @author Johnpaul Chukwu
+    @Date 2026-12-17
+    """
+
+    async def test_boundary(self) -> None:
+        """Send the exact limit and reject the next output byte."""
+        command = [
+            sys.executable,
+            "-I",
+            "-c",
+            "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())",
+        ]
+        data = b"x" * 1048576
+        self.assertEqual(await exchange(command, data), data)
+        with self.assertRaises(ValueError):
+            await exchange(command, data + b"x")
+
+    async def test_ignore_input(self) -> None:
+        """An endless writer cannot block a full input pipe or leak diagnostics."""
+        with self.assertRaises(ValueError):
+            async with asyncio.timeout(3):
+                await exchange(
+                    [sys.executable, "-I", "-c", "while True: print('x'*65536)"],
+                    b"x" * 2000000,
+                )
+
+    async def test_failure(self) -> None:
+        """Never accept a partial reply from a crashed child."""
+        with self.assertRaisesRegex(OSError, "decoder failed"):
+            await exchange(
+                [sys.executable, "-I", "-c", "print('partial');exit(1)"], b""
+            )
+
+    async def test_timeout(self) -> None:
+        """Reap a process that never reads stdin and accept subsequent work."""
+        with self.assertRaises(TimeoutError):
+            async with asyncio.timeout(0.1):
+                await exchange(
+                    [sys.executable, "-I", "-c", "import time;time.sleep(30)"],
+                    b"x" * 2000000,
+                )
+        self.assertEqual(
+            await exchange([sys.executable, "-I", "-c", "print(1)"], b""), b"1\n"
+        )
