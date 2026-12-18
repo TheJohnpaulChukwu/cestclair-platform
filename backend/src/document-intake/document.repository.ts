@@ -1,3 +1,4 @@
+import { appConfig } from "../config/app.config.js";
 import type pg from "pg";
 import { z } from "zod";
 import { Refusal } from "../common/refusal.error.js";
@@ -28,13 +29,13 @@ export async function registeredKeys(db: pg.PoolClient, owner: string) {
   );
 }
 
-/** Pin at most two transfers per owner without locking any financial rows during I/O. */
+/** Reserve an owner transfer lane without locking any financial rows during I/O. */
 export async function acquireTransferLane(db: pg.PoolClient, owner: string) {
   await db.query(
     "select pg_advisory_xact_lock_shared(hashtextextended($1,0))",
     [owner],
   );
-  for (const n of [1, 2]) {
+  for (let n = 1; n <= appConfig.upload.maxTransfersPerOwner; n++) {
     const lock = await db.query(
       "select pg_try_advisory_xact_lock(hashtextextended($1,$2)) as acquired",
       [owner, n],

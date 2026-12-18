@@ -437,3 +437,7 @@ All three explicit Linux trials passed. A 64,000,000-byte allocation succeeded. 
 ## V2.1.5 · Fail closed on uncertain removal
 
 Review exposed two regressions in the failure path. A simulated removal error first surfaced raw OSError, eligible for retry. A failed cleanup after lease loss was swallowed by gather. The adapter now reports a fixed fatal error and the manager propagates it without completing the lost job. Python verification passed 55 cases and the three explicit rootless checks passed. The runtime backstop still applies if the client disappears.
+
+## V2.1.5 · Upload configuration
+
+The restricted configuration test first accepted a disabled PNG. The cross-runtime check initially lacked maxFileBytes. Backend appConfig.upload now owns format selection and intake limits. Signature validation and one-file multipart semantics stay in the parser. No change to approved values, PostgreSQL schema or retention. Nine intake cases, TypeScript checks, the cross-runtime contract and isolated delivery passed.

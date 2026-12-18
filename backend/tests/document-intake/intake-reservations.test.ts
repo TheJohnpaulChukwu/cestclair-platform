@@ -7,7 +7,6 @@ import {
   latch,
 } from "../support/manual-fixture.js";
 import {
-  MiB,
   reservation,
   manifest,
 } from "../../src/document-intake/batch.contract.js";
@@ -25,6 +24,7 @@ import { post } from "../../src/ledger/posting.service.js";
 import { command } from "../../../shared/contracts/manual.js";
 import { Ledger } from "../../src/ledger/ledger.service.js";
 
+const MiB = 1024 * 1024;
 const origin = "https://localhost";
 function selection(...sizes: number[]) {
   return manifest.parse({

@@ -17,6 +17,8 @@ Persist the manifest before the first request. If file seven stalls, poll for th
 
 ## Trial limits and failure handling
 
+[Backend appConfig.upload](../backend/src/config/app.config.ts) owns enabled formats, upload limits, per-owner capacity and multipart settings. The parser owns MIME and signature validation. One file per request is a protocol invariant. Adding a format requires validator and downstream support. Text is staging-only. Keep the binary ceiling within the [worker source limit](../intelligence/src/intelligence/config/app_config.py). The cross-runtime test checks this. Drain outstanding reservations before tightening policy. Keep transfer lanes below the database connection budget.
+
 - Reserve up to ten files and 60 MiB in total. Each binary file is at most 12 MiB and pasted text at most 64 KiB. Allow 8 KiB extra for multipart framing. Manual requests retain their 16 KiB limit.
 - Two transfers per owner can hold a database connection each for the duration of a stream. A 60-second timer bounds reading. PostgreSQL advisory locks coordinate transfers and exclusive restart recovery. No financial row lock spans upload. A third simultaneous transfer returns 429.
 - Two unexpired reservations per owner permit up to 120 MiB of declared content. Capacity is reserved at creation even for an interrupted batch. Without the later cancellation and worker lifecycle, reservations remain active for seven days. This is not a total disk usage guarantee.

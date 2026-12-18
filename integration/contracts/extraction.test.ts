@@ -1,3 +1,4 @@
+import { appConfig } from "../../backend/src/config/app.config.js";
 import { spawnSync } from "node:child_process";
 import { expect, test } from "vitest";
 import { parseFrame } from "../../backend/src/extraction/extraction.codec.js";
@@ -26,7 +27,12 @@ test("Python consumes TypeScript frames and produces replies for TypeScript", ()
     ],
     {
       env: { ...process.env, PYTHONPATH: "src" },
-      input: encode({ ids, ok, bad }),
+      input: encode({
+        ids,
+        ok,
+        bad,
+        maxFileBytes: appConfig.upload.maxFileBytes,
+      }),
       encoding: "utf8",
       timeout: 10000,
     },

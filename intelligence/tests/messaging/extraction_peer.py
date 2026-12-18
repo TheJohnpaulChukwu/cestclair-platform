@@ -3,6 +3,7 @@
 import json
 import sys
 
+from intelligence.config.app_config import APP_CONFIG
 from intelligence.messaging.claim import Claim
 from intelligence.messaging.frame_codec import encode_frame, parse_frame
 
@@ -11,6 +12,8 @@ def main() -> None:
     """Check shared cases and emit independent worker frames."""
     cases = json.load(sys.stdin)
     ids = cases["ids"]
+    if cases["maxFileBytes"] > APP_CONFIG.source_bytes:
+        raise AssertionError("upload limit exceeds worker source limit")
     for frame in cases["ok"]:
         if parse_frame(
             frame.encode(),

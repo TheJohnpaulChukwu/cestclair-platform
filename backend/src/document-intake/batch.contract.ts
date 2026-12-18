@@ -1,10 +1,11 @@
+import { appConfig } from "../config/app.config.js";
 import { z } from "zod";
 import { Refusal } from "../common/refusal.error.js";
 
-export const MiB = 1024 * 1024;
+const { upload } = appConfig;
 export const slot = z.strictObject({
   key: z.uuid().toLowerCase(),
-  format: z.enum(["text", "png", "jpeg", "pdf"]),
+  format: z.enum(upload.formats),
   size: z.int().positive(),
   hint: z.enum(["card", "chequing", "savings", "unknown"]).optional(),
 });
@@ -23,9 +24,16 @@ export function reservation(input: Manifest) {
     if (keys.has(item.key)) throw new Refusal("conflict");
     keys.add(item.key);
     total += item.size;
-    if (item.size > (item.format === "text" ? 64 * 1024 : 12 * MiB))
+    if (
+      item.size >
+      (item.format === "text" ? upload.maxTextBytes : upload.maxFileBytes)
+    )
       throw new Refusal("size");
   }
-  if (input.slots.length > 10 || total > 60 * MiB) throw new Refusal("size");
+  if (
+    input.slots.length > upload.maxFilesPerBatch ||
+    total > upload.maxBatchBytes
+  )
+    throw new Refusal("size");
   return total;
 }

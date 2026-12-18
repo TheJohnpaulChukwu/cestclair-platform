@@ -7,6 +7,7 @@ import { Refusal } from "../common/refusal.error.js";
 import type { DocumentStorage } from "./document-storage.port.js";
 import type { Slot } from "./batch.contract.js";
 
+const { upload } = appConfig;
 const kinds = {
   pdf: ["application/pdf", "255044462d"],
   jpeg: ["image/jpeg", "ffd8ff"],
@@ -54,7 +55,7 @@ export async function receive(
   const type = req.headers["content-type"];
   if (!type?.toLowerCase().startsWith("multipart/form-data;"))
     throw new Refusal("invalid");
-  const ceiling = slot.size + 8192;
+  const ceiling = slot.size + upload.multipartOverheadBytes;
   if (Number(req.headers["content-length"]) > ceiling)
     throw new Refusal("size");
   let parser;
@@ -66,8 +67,8 @@ export async function receive(
         files: 1,
         fields: 0,
         fileSize: slot.size,
-        headerSize: 4096,
-        headerPairs: 16,
+        headerSize: upload.maxHeaderBytes,
+        headerPairs: upload.maxHeaderPairs,
       },
     });
   } catch {
@@ -121,7 +122,7 @@ export async function receive(
       yield chunk;
     }
   }
-  const timer = setTimeout(() => req.raw.destroy(), appConfig.uploadTimeoutMs);
+  const timer = setTimeout(() => req.raw.destroy(), upload.timeoutMs);
   try {
     try {
       await pipeline(bounded(), parser);
