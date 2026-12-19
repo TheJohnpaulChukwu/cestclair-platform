@@ -46,6 +46,8 @@ class IsolationTests(unittest.IsolatedAsyncioTestCase):
         for option in (
             "--pull=never",
             "--network=none",
+            "--memory=536870912",
+            "--memory-swap=536870912",
             "--read-only",
             "--log-driver=none",
             "--cap-drop=all",

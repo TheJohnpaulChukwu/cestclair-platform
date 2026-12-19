@@ -53,7 +53,7 @@ class PodmanTests(unittest.IsolatedAsyncioTestCase):
                 "routes": '[ "$(wc -l </proc/net/route)" -eq 1 ]',
                 "capabilities": "grep -q '^CapEff:.*0000000000000000' /proc/self/status",
                 "privileges": "grep -q '^NoNewPrivs:.*1' /proc/self/status",
-                "memory": '[ "$(cat /sys/fs/cgroup/memory.max)" = 134217728 ]',
+                "memory": '[ "$(cat /sys/fs/cgroup/memory.max)" = 536870912 ]',
                 "swap": '[ "$(cat /sys/fs/cgroup/memory.swap.max)" = 0 ]',
                 "cpu": '[ "$(cat /sys/fs/cgroup/cpu.max)" = "100000 100000" ]',
                 "processes": '[ "$(cat /sys/fs/cgroup/pids.max)" = 8 ]',
@@ -75,8 +75,10 @@ printf '%s' '{"type":"error","code":"no_rows"}'"""),
         """The cgroup charges process overhead as well as the requested allocation."""
         for size, expected in (
             (64_000_000, b"ok"),
-            (134_217_728, b"137"),
-            (134_217_729, b"137"),
+            (134_217_728, b"ok"),
+            (134_217_729, b"ok"),
+            (536_870_912, b"137"),
+            (536_870_913, b"137"),
         ):
             script = f'dd if=/dev/zero of=/dev/null bs={size} count=1 && printf ok || printf "%s" "$?"'
             self.assertEqual(await probe(script)(b""), expected)

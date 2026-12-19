@@ -547,3 +547,9 @@ Local verification using existing dependencies passed 65 Python tests, 206 Vites
 A regression first failed on the missing CTC decoder. The test-only helper collapses adjacent labels before removing blanks, preserving repeated digits separated by blanks. Negative and out-of-range classes fail the entire reading. The focused receipt and decoding tests passed. The first lint run caught a bare assertion, replaced with explicit test failure. Application dependencies, ingestion and production processing remain unchanged.
 
 Local verification passed 68 Python tests (98% coverage), 206 Vitest tests (97.54% statements), and all 40 Chrome journeys. On three frozen rasters both graph loaders produced equal text and boxes on the final cold pass, retaining all nine signed amounts. Two earlier native statement attempts timed out, including one combined cold and warm run. Both exceeded 128 MiB observed Mac RSS. No Linux qualification or runtime selection.
+
+## V2.1.6 · Decoder memory ceiling
+
+JP approved 512 MiB per synthetic decoder. The launcher regression first observed 134217728 instead of 536870912 bytes. Changed the worker configuration only, retaining equal memory and memory-plus-swap limits, serial admission and the eight-second deadline. Revert the setting and paired expectations to restore the historical 128 MiB trial.
+
+Local npm run verify passed 68 Python tests, 206 Vitest tests and 40 journeys. The existing rootless Linux ARM64 BusyBox rehearsal admitted both former boundary sizes, killed allocations at 512 MiB and one byte over, and recovered. The VM went offline during the first recovery check. The cause remains unconfirmed. After restart all three probes and both delivery tests passed. Restored the stopped VM. This tests enforcement separately from model feasibility on Linux AMD64.
