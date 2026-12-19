@@ -569,3 +569,11 @@ The original-only control failed four of five initial checks, losing suspect reg
 Nine final ONNX processes on Apple Silicon matched the frozen pilot coordinates and transforms after full original recognition. Across the three synthetic originals, three of 85 regions were retried. One signed amount stayed below the provisional confidence threshold and two dashes remained ambiguous. No corrections or conflicts occurred. Conflict handling was exercised with a simulated sign reversal. Keep this experimental until separate accuracy and Linux qualification evidence exists.
 
 Local checks passed 11 offline tests in each OCR environment, Ruff, strict mypy, 68 application Python tests (98% coverage), 206 Vitest tests (97.54% statements), 40 browser journeys and the separate 68-test frontend verification.
+
+## V2.1.6 · Synthetic amount stress benchmark
+
+Tests first failed on the absent generator and scorer. The pilot's faded sign region also altered the first digit. A pixel-level regression demonstrated the overlap. Kept the pilot under a separate prefix label and added isolated glyph fades. Freeze the signed strings and encoded images before running inference. Score once per printed position regardless of repeated calls. This benchmark changes no application, receipt or retry policy.
+
+ONNX on Apple Silicon completed 42/42 processes including one warm repeat each. All 14 truncated deliveries were rejected. On the final 112 engineered positions there were 71 exact matches, 28 wrong single readings and 13 ambiguous bands. No retry recovered a wrong sole candidate. One faded prefix produced the same wrong digit twice and retry confidence exceeded 95%. Missing signs also escaped the trigger. Never use confidence or repeated agreement as a correctness guarantee. Keep automatic replacement disabled. Target Linux qualification and fresh independent evaluation remain outstanding.
+
+Local verification passed 17 offline tests in each OCR environment, Ruff, strict mypy, 68 Python application tests (98% coverage), 206 Vitest tests (97.54% statements), 40 browser journeys and the separate 68-test frontend check.

@@ -1,0 +1,70 @@
+{
+  "images": {
+    "light-clear": [
+      24800,
+      "9645a3a6b60d6d1467764b78c0c757257613ed62d345c882d8a9a23398f6ab72"
+    ],
+    "light-blur": [
+      53684,
+      "e3659368da7b2808ad95646e7f956cac7e1d5f201afe80ca4ffd9a7f8b95cb4b"
+    ],
+    "light-faint": [
+      20968,
+      "448b8e37220129a9bfad70a61c58316ee6ec7dd689bf5b42cab4a62108ee13e6"
+    ],
+    "light-jpeg": [
+      12128,
+      "c1bb6f75669137d8223f0ff35963b3f6f6daf22cc57d869416e48881b4928e85"
+    ],
+    "light-sign": [
+      24742,
+      "0a6870ec83dc5796837a6932f7f903bbb48393bb65fd36fe2f7ddc0f3514195d"
+    ],
+    "light-prefix": [
+      24784,
+      "930f67930180fa53758245e2c4a5397e504590466bb84271e1dc57d3a959dfdc"
+    ],
+    "light-combined": [
+      6697,
+      "be911cf299d98872bccacb52021652e37901beef1c56866c41c9c3311711aebe"
+    ],
+    "dark-clear": [
+      24842,
+      "966e93deedf426b70d7b6ff99d2eec0cb6ae99a7a6068018841458b7f67dff6c"
+    ],
+    "dark-blur": [
+      53698,
+      "6910f5115d2b2f5754e4045101ef51e1a6a4b8133115655510a6a3d19920a1d0"
+    ],
+    "dark-faint": [
+      20997,
+      "6ec8f86988adf2cd17ad39affe29f98216a35fe2eb36bd9cb97d79046d627d02"
+    ],
+    "dark-jpeg": [
+      12139,
+      "98b4a1a483ddea95712c6052ebddc6e6770ff01b0dce3e0f2b0b974c6fec8613"
+    ],
+    "dark-sign": [
+      24775,
+      "0e7fbbc11ef6e2f7eec9aec372cd936c880f9ca3a56ce0a35227ecd06e77817c"
+    ],
+    "dark-prefix": [
+      24805,
+      "29892581b1255b278bb2c7e68bd239a46eedb2ea243eaa592409251964cc9006"
+    ],
+    "dark-combined": [
+      6755,
+      "040c638906db454a94f158945e98a875abba73c7126c9eb9e67e7848078781a1"
+    ]
+  },
+  "expected": [
+    "-12.50",
+    "+12.50",
+    "-8,500.00",
+    "+0.09",
+    "-12.50",
+    "-64.00",
+    "+40.00",
+    "-40.00"
+  ]
+}
