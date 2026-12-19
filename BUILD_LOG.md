@@ -553,3 +553,11 @@ Local verification passed 68 Python tests (98% coverage), 206 Vitest tests (97.5
 JP approved 512 MiB per synthetic decoder. The launcher regression first observed 134217728 instead of 536870912 bytes. Changed the worker configuration only, retaining equal memory and memory-plus-swap limits, serial admission and the eight-second deadline. Revert the setting and paired expectations to restore the historical 128 MiB trial.
 
 Local npm run verify passed 68 Python tests, 206 Vitest tests and 40 journeys. The existing rootless Linux ARM64 BusyBox rehearsal admitted both former boundary sizes, killed allocations at 512 MiB and one byte over, and recovered. The VM went offline during the first recovery check. The cause remains unconfirmed. After restart all three probes and both delivery tests passed. Restored the stopped VM. This tests enforcement separately from model feasibility on Linux AMD64.
+
+## V2.1.6 · Detector memory
+
+The original synthetic detector tensor builder exceeded the 15,007,744-byte traced allocation ceiling on a 960-square input at 55,363,928 bytes. Precomputing all 256 byte values per channel and writing one FP32 plane at a time reduced the peak to 14,814,496 bytes. All intensities match the original rounding exactly. No storage, execution, queue or application dependency change.
+
+Three offline benchmark tests, Ruff and strict mypy passed in the dedicated environment. All 18 Apple Silicon ONNX processes succeeded. All 85 regions across three fixtures retained exact text, order, boxes and confidence. Median peak RSS fell by 18–26 MiB depending on input. Keep the original worker as the comparison baseline. Linux AMD64 model qualification remains open.
+
+Local npm run verify passed 68 Python tests (98% coverage), 206 Vitest tests (97.54% statements) and 40 browser journeys. Separate frontend verification passed 68 tests. No publication.

@@ -45,3 +45,19 @@ Independent QA confirmed the holdout freeze. The commitment is recorded in the p
 The test-only [CTC decoder](../intelligence/tests/corpus/ctc_decoder.py) takes an ordered alphabet without a blank, with model index zero reserved for the blank. A repeated label after a blank contributes another character. This matters for decimal zeros. The caller must validate finite scores, vocabulary width and dictionary order before decoding.
 
 Local Apple Silicon execution exercises the two graph loaders, raw text and verified input path. Keep these observations separate from D40 qualification. Mac process RSS cannot establish Linux cgroup compliance. Timing out during a combined cold and warm run discards both outputs. Preserve the separate cold-only attempt and all failures.
+
+### Offline detector memory check
+
+Use the [detector tensor builder](../intelligence/benchmarks/ocr/detector_tensor.py) in the synthetic harness for either engine. Pass the result of `detector_tensor(cv2.resize(source, (width, height)))` directly to the detector. Keep the original resize rule, OpenCV BGR channels and the 960-pixel long edge. The 256-entry lookup per channel preserves the original FP32 outputs without allocating a full float64 raster. Changing model normalization requires a new reference check.
+
+The benchmark uses the reviewed NumPy environment separately from application dependencies. Set `OCR_PYTHON` to the absolute path of that environment's interpreter. Run these additional checks from the repository root. The ordinary application suite runs without OCR packages.
+
+```sh
+cd intelligence/benchmarks/ocr
+"$OCR_PYTHON" -B -m unittest -v
+../../.venv/bin/ruff check .
+../../.venv/bin/ruff format --check .
+../../.venv/bin/mypy --strict --python-executable "$OCR_PYTHON" .
+```
+
+The allocation test measures traced tensor construction only. Compare fresh process peaks separately. Use the same immutable inputs, condition on clean exit and receipt, and compare every raw region including order, confidence and coordinates. Rerun qualification under the target Linux cgroup before drawing deployment conclusions. Storage and execution remain outside the tensor builder.
