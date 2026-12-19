@@ -61,3 +61,12 @@ cd intelligence/benchmarks/ocr
 ```
 
 The allocation test measures traced tensor construction only. Compare fresh process peaks separately. Use the same immutable inputs, condition on clean exit and receipt, and compare every raw region including order, confidence and coordinates. Rerun qualification under the target Linux cgroup before drawing deployment conclusions. Storage and execution remain outside the tensor builder.
+
+### Targeted enhancement experiment
+
+The [offline second pass](../intelligence/benchmarks/ocr/targeted_enhancement.py) runs after all original regions have been read. Pass the decoded BGR raster, ordered (pixel box, text, mean confidence) tuples and the same recognition callable to `review_regions`. Store its returned records alongside the untouched original list and input digest. Include the computed conflict and unresolved flags when serializing. A zero-based region index distinguishes duplicates. Pixel boxes use left and top inclusive, right and bottom exclusive coordinates on the original raster.
+
+- A nonflat crop with a byte range below 64 gets a linear stretch to 0–255. Otherwise a lone sign or a signed numeric token with missing or below 0.95 confidence gets one bicubic 2× enlargement. These are provisional engineering triggers. The confidence is for the whole reading.
+- Skip flat and unflagged crops. Allow eight retries per raster and at most 262,144 input pixels per crop. Preserve failure, exhaustion and oversize outcomes. No recursive retries. The existing process deadline applies to both passes.
+- Keep both readings, even on agreement. Any text difference is a conflict. Failed, empty, conflicting or still ambiguous retries remain unresolved. These flags are benchmark observations only. They trigger no user prompts or financial writes.
+- Use the offline checks above. Freeze original raster digests, indices, crop boxes and transforms before paired comparisons. A different plan invalidates a pair. A missed region with no box and alignment across rows require separate layout evidence. The current experiment cannot detect them.

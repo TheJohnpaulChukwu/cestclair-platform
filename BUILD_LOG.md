@@ -561,3 +561,11 @@ The original synthetic detector tensor builder exceeded the 15,007,744-byte trac
 Three offline benchmark tests, Ruff and strict mypy passed in the dedicated environment. All 18 Apple Silicon ONNX processes succeeded. All 85 regions across three fixtures retained exact text, order, boxes and confidence. Median peak RSS fell by 18–26 MiB depending on input. Keep the original worker as the comparison baseline. Linux AMD64 model qualification remains open.
 
 Local npm run verify passed 68 Python tests (98% coverage), 206 Vitest tests (97.54% statements) and 40 browser journeys. Separate frontend verification passed 68 tests. No publication.
+
+## V2.1.6 · Targeted raster enhancement
+
+The original-only control failed four of five initial checks, losing suspect regions, invalid coordinates and retry accounting. Later regressions exposed retry errors escaping and agreement on a lone sign lacking an unresolved flag. The offline module now preserves originals and competing readings at the same source position. Only suspect regions receive a contrast stretch or enlargement. Omit the second pass to reproduce the baseline. Storage, execution adapters and production code are unchanged.
+
+Nine final ONNX processes on Apple Silicon matched the frozen pilot coordinates and transforms after full original recognition. Across the three synthetic originals, three of 85 regions were retried. One signed amount stayed below the provisional confidence threshold and two dashes remained ambiguous. No corrections or conflicts occurred. Conflict handling was exercised with a simulated sign reversal. Keep this experimental until separate accuracy and Linux qualification evidence exists.
+
+Local checks passed 11 offline tests in each OCR environment, Ruff, strict mypy, 68 application Python tests (98% coverage), 206 Vitest tests (97.54% statements), 40 browser journeys and the separate 68-test frontend verification.
