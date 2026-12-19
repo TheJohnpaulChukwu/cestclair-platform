@@ -541,3 +541,9 @@ V2.1.5 accepted on 9410feb after independent retesting. Recorded the measurement
 A ten-byte buffered pipe write can succeed without consumption. A new test first failed to import the missing test-only receipt boundary. The three frozen rasters now pass a bounded EOF, length and SHA-256 check. A 32-byte per-attempt challenge, four-byte big-endian length and digest prefix bind a bounded reply to the expected input. Truncation, substitution, extra bytes, stale challenge, absent receipt and excessive output were refused. Production transport remains untouched. The future trusted launcher must generate a fresh challenge, check process exit, enforce deadlines, validate the body and confirm removal. This in-memory rehearsal cannot certify native consumption or containment.
 
 Local verification using existing dependencies passed 65 Python tests, 206 Vitest tests and 40 browser journeys. No third-party OCR execution.
+
+## V2.1.6 · Synthetic recognition decoding
+
+A regression first failed on the missing CTC decoder. The test-only helper collapses adjacent labels before removing blanks, preserving repeated digits separated by blanks. Negative and out-of-range classes fail the entire reading. The focused receipt and decoding tests passed. The first lint run caught a bare assertion, replaced with explicit test failure. Application dependencies, ingestion and production processing remain unchanged.
+
+Local verification passed 68 Python tests (98% coverage), 206 Vitest tests (97.54% statements), and all 40 Chrome journeys. On three frozen rasters both graph loaders produced equal text and boxes on the final cold pass, retaining all nine signed amounts. Two earlier native statement attempts timed out, including one combined cold and warm run. Both exceeded 128 MiB observed Mac RSS. No Linux qualification or runtime selection.
