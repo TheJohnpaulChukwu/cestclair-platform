@@ -597,3 +597,11 @@ JP approved the optional pdf group. Locked pdfplumber 0.11.9, pypdfium2 5.13.0 a
 ## V2.1.7 · Printed pagination
 
 The failing pagination import preceded 14 focused tests. The first implementation failed on an eager forward reference. Deferred annotation evaluation fixed it. Labels 1 and 3 of 3 now expose gap 2. Absent, contradictory, repeated and out-of-order numbers remain unknown. Local npm run verify passed 86 Python, 206 Vitest and 40 browser checks.
+
+## V2.1.7 · Positioned digital evidence
+
+The missing adapter failed first. Synthetic statement tests then exposed zero-width and rotated zero-height character placeholders. Keep them separately without inventing coordinates. A short read ending in a valid PDF trailer was incorrectly accepted. The adapter now checks the seekable snapshot size before parsing. Replayed the frozen comparison after this change with unchanged results.
+
+The opt-in pdf verification group runs in the intelligence workflow and verification container. The digital reader uses one whole-document pass. The raster contract remains separate. No intake change. The three-page chequing, two physical pages with a gap and two-page reserved card produced the expected 13 signed observations across both readers. PDFium recovered a bullet that pdfplumber could not position. Keep pdfplumber for word grouping and ruled cells. Preserve deployment and independent security gates. Roll back by disconnecting the optional adapter and reverting its verification group changes.
+
+Local npm run verify passed 103 Python tests with 96% combined coverage, 206 Vitest tests with 97.54% statements and 40 browser journeys. Separate frontend verification passed 68 tests. No threshold changes. No hosted CI run or deployment.

@@ -17,6 +17,9 @@ class AppConfig:
     decoder_processes: int = 8
     cleanup_seconds: int = 3
     decode_pages: int = 500
+    pdf_word_limit: int = 50_000
+    pdf_table_edge_limit: int = 256
+    pdf_cell_limit: int = 10_000
     decode_pixels: int = 16_000_000
     render_bytes: int = 64_000_000
     connect_seconds: int = 5

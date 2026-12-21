@@ -16,7 +16,7 @@ Reload preserves state within the run. Ctrl+C stops the launcher and removes the
 
 ## Verify
 
-Install uv 0.13.13 and run `uv sync --directory intelligence --locked --no-build --python 3.13.18`. Worker runtime code uses the standard library. See [worker contracts](docs/extraction.md).
+Install uv 0.13.13 and run `uv sync --directory intelligence --group pdf --locked --no-build --python 3.13.18`. The verification suite includes the optional digital PDF group. The manager can run without that group. See [worker contracts](docs/extraction.md).
 
 | Scope                                 | Run from repository root              |
 | ------------------------------------- | ------------------------------------- |
