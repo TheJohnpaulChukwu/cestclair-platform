@@ -21,6 +21,7 @@ class AppConfig:
     pdf_table_edge_limit: int = 256
     pdf_cell_limit: int = 10_000
     decode_pixels: int = 16_000_000
+    pdf_render_scale: int = 2
     render_bytes: int = 64_000_000
     connect_seconds: int = 5
     statement_ms: int = 5000

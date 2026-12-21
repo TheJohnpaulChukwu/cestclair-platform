@@ -125,7 +125,10 @@ def _extract_page(page: Page, remaining: int, cells_left: int) -> DigitalPDFPage
         height,
         page.rotation,
         tuple(regions),
-        not regions or bool(page.images),
+        tuple(
+            _box(page, image["x0"], image["top"], image["x1"], image["bottom"])
+            for image in page.images
+        ),
         tuple(unpositioned),
         tuple(cells),
     )

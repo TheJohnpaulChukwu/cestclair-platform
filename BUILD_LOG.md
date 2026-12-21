@@ -605,3 +605,7 @@ The missing adapter failed first. Synthetic statement tests then exposed zero-wi
 The opt-in pdf verification group runs in the intelligence workflow and verification container. The digital reader uses one whole-document pass. The raster contract remains separate. No intake change. The three-page chequing, two physical pages with a gap and two-page reserved card produced the expected 13 signed observations across both readers. PDFium recovered a bullet that pdfplumber could not position. Keep pdfplumber for word grouping and ruled cells. Preserve deployment and independent security gates. Roll back by disconnecting the optional adapter and reverting its verification group changes.
 
 Local npm run verify passed 103 Python tests with 96% combined coverage, 206 Vitest tests with 97.54% statements and 40 browser journeys. Separate frontend verification passed 68 tests. No threshold changes. No hosted CI run or deployment.
+
+## 2026-12-20 · V2.1.8 · Bounded scan rendering
+
+The renderer tests initially failed on the missing adapter and then exposed an unsupported RGBX PNG mode. PDFium now renders a four-byte RGBA crop against the document budget. Verified full scans, the mixed body below the digital header, refused allocations and stream cleanup. Local npm run verify passed with 107 Python tests and 96% combined coverage. Six synthetic crops also passed the offline ONNX smoke check. No intake wiring.
