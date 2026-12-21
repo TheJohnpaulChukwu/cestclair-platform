@@ -589,3 +589,7 @@ On Apple Silicon, 90 ONNX launches with two original readings each completed wit
 ## V2.1.6 · Qualification timing
 
 On 20 December 2026 the owner moved native Linux AMD64 OCR qualification to deployment readiness. It remains untested. The frozen results, runtime selection status and intake restrictions are unchanged. Documentation only.
+
+## V2.1.7 · Synthetic PDF tooling
+
+JP approved the optional pdf group. Locked pdfplumber 0.11.9, pypdfium2 5.13.0 and six transitive dependencies. Verified a separate CPython 3.13.18 environment with uv sync --locked --no-build --group pdf and uv pip check. Keep the application dependency set unchanged. No intake wiring or OCR.
