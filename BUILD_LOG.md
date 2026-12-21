@@ -609,3 +609,11 @@ Local npm run verify passed 103 Python tests with 96% combined coverage, 206 Vit
 ## 2026-12-20 · V2.1.8 · Bounded scan rendering
 
 The renderer tests initially failed on the missing adapter and then exposed an unsupported RGBX PNG mode. PDFium now renders a four-byte RGBA crop against the document budget. Verified full scans, the mixed body below the digital header, refused allocations and stream cleanup. Local npm run verify passed with 107 Python tests and 96% combined coverage. Six synthetic crops also passed the offline ONNX smoke check. No intake wiring.
+
+## 2026-12-20 · V2.1.8 · Mixed evidence and retry
+
+The initial tests failed on the missing extractor. Sorting every word by height then displaced the header currency. Preserve embedded order during interleaving. Additional failing cases exposed duplicate unreadable markers and unbounded comparisons. The 12 focused cases now pass, including disagreement, page gaps and a simulated page-19 interruption. Each attempt reports counts only and returns evidence after the final page.
+
+Offline ONNX returned the expected 12 signed amounts across six synthetic pages. An invisible layer added to the first scan left all pixel hashes unchanged. It supported one amount and contradicted the other. Both printed charges survived exactly once. This verifies the specific examples only. Keep private evidence separate and intake disabled.
+
+Local npm run verify passed with 119 Python tests at 96% combined coverage, 206 Vitest cases and 40 Chrome journeys. Separate frontend verification passed 68 tests and the build. Formatting, documentation and diff checks passed. No thresholds changed.
