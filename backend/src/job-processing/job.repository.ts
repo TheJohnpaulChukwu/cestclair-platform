@@ -1,3 +1,4 @@
+import type { Decision } from "./job-queue.port.js";
 import type pg from "pg";
 import { z } from "zod";
 const deliveryIdSchema = z.uuid().transform((id) => id.replaceAll("-", ""));
@@ -31,19 +32,40 @@ export async function nextReply(db: pg.PoolClient) {
 export async function settleReply(
   db: pg.PoolClient,
   jobId: string,
-  status: "published" | "quarantined",
+  decision: Decision,
 ) {
+  if (decision.status === "published") {
+    await db.query("savepoint draft");
+    await db.query(
+      `insert into ledger.import_drafts(owner,slot,evidence)
+       select owner,slot,$2 from ledger.import_jobs where job=$1 and status='ready'`,
+      [jobId, decision.evidence],
+    );
+  }
   const saved = await db.query(
     `update ledger.import_jobs j set status=case
- when b.expires<=floor(extract(epoch from clock_timestamp())*1000) then 'failed' else $2 end
+ when b.expires<=floor(extract(epoch from clock_timestamp())*1000) then 'failed' else $2 end, failure_code=$3
  from ledger.import_batches b where j.job=$1 and j.owner=b.owner and j.batch=b.id
  returning j.job,j.status`,
-    [jobId, status],
+    [
+      jobId,
+      decision.status,
+      decision.status === "failed" ? decision.code : null,
+    ],
   );
-  return z
+  const outcome = z
     .object({
       job: z.uuid(),
       status: z.enum(["published", "quarantined", "failed"]),
     })
     .parse(saved.rows[0]);
+  // A document can expire while its draft is being written.
+  if (decision.status === "published" && outcome.status === "failed") {
+    await db.query("rollback to savepoint draft");
+    await db.query(
+      "update ledger.import_jobs set status='failed' where job=$1",
+      [jobId],
+    );
+  }
+  return outcome;
 }

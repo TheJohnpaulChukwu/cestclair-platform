@@ -1,8 +1,21 @@
 import type { z } from "zod";
-import type { jobIdentitySchema } from "../extraction/extraction.contract.js";
+import type {
+  jobIdentitySchema,
+  extractionFrameSchema,
+} from "../extraction/extraction.contract.js";
 
-type Decision = "published" | "quarantined";
-type Outcome = { job: string; status: Decision | "failed" };
+type Frame = z.infer<typeof extractionFrameSchema>;
+export type Decision =
+  | {
+      status: "published";
+      evidence: Omit<
+        Extract<Frame, { type: "result" }>,
+        "type" | "job" | "source" | "attempt" | "version"
+      >;
+    }
+  | { status: "failed"; code: Extract<Frame, { type: "error" }>["code"] }
+  | { status: "quarantined" };
+type Outcome = { job: string; status: Decision["status"] };
 
 /** Owner-scoped inbox for completed extraction attempts. */
 export interface ResultQueue {

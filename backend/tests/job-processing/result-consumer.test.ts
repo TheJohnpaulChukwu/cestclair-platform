@@ -6,7 +6,10 @@ test("consume validated replies without a database driver", async () => {
   for (const attempt of [ids.attempt, "f".repeat(32)]) {
     const outcome = await consumeNext({
       async consume(decide) {
-        return { job: ids.job, status: decide(frame, { ...ids, attempt }) };
+        return {
+          job: ids.job,
+          status: decide(frame, { ...ids, attempt }).status,
+        };
       },
     });
     expect(outcome?.status).toBe(

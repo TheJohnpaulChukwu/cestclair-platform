@@ -388,3 +388,146 @@ test("a worker cannot claim, renew or settle outside its assigned owner", () =>
       outsider.query("select * from delivery.worker_owners"),
     ).rejects.toMatchObject({ code: "42501" });
   }));
+
+test("draft and terminal state commit once together, even after a lost acknowledgement", () =>
+  withIsolatedLedger(async (admin, connect) => {
+    await admin.query(grant);
+    const worker = connect("manager"),
+      owner = connect(),
+      stranger = connect(otherOwnerId);
+    const job = await seed(admin);
+    const [lease] = await claim(worker);
+    const duplicateRows = [...result.rows, ...result.rows];
+    const frame = Buffer.from(
+      JSON.stringify({
+        ...result,
+        rows: duplicateRows,
+        job: job.replaceAll("-", ""),
+        source: lease.source.replaceAll("-", ""),
+        attempt: lease.attempt.replaceAll("-", ""),
+      }),
+    );
+    expect(await finish(worker, job, lease.attempt, frame)).toBe(true);
+    await admin.query(`create function ledger.interrupt_publication() returns trigger language plpgsql as $$
+ begin
+ if (select jsonb_array_length(evidence->'rows') from ledger.import_drafts where slot=new.slot)=2 then
+ raise exception 'interrupted after rows'; end if;
+ return new; end $$;
+ create trigger interrupt before update on ledger.import_jobs for each row execute function ledger.interrupt_publication()`);
+    await expect(consumeNext(postgresResultQueue(owner))).rejects.toThrow(
+      "interrupted after rows",
+    );
+    expect(
+      (await owner.query("select * from ledger.import_drafts")).rows,
+    ).toEqual([]);
+    expect(
+      (await owner.query("select status,reply from ledger.import_jobs")).rows,
+    ).toEqual([{ status: "ready", reply: frame }]);
+    await admin.query("drop trigger interrupt on ledger.import_jobs");
+    await consumeNext(postgresResultQueue(owner));
+    expect(await consumeNext(postgresResultQueue(connect()))).toBeNull();
+    expect(
+      (await owner.query("select evidence from ledger.import_drafts")).rows,
+    ).toEqual([
+      {
+        evidence: {
+          pages: 1,
+          gaps: [],
+          engine: result.engine,
+          rows: duplicateRows,
+        },
+      },
+    ]);
+    expect(
+      (await owner.query("select status,reply from ledger.import_jobs")).rows,
+    ).toEqual([{ status: "published", reply: null }]);
+    expect(
+      (await stranger.query("select * from ledger.import_drafts")).rows,
+    ).toEqual([]);
+    await expect(
+      worker.query("select * from ledger.import_drafts"),
+    ).rejects.toMatchObject({ code: "42501" });
+    expect((await owner.query("select * from ledger.events")).rows).toEqual([]);
+  }));
+
+test("terminal error is a safe failure with no evidence or queue residue", () =>
+  withIsolatedLedger(async (admin, connect) => {
+    await admin.query(grant);
+    const job = await seed(admin),
+      worker = connect("manager"),
+      owner = connect();
+    const [lease] = await claim(worker);
+    const frame = {
+      type: "error",
+      version: 1,
+      code: "no_rows",
+      job: job.replaceAll("-", ""),
+      source: lease.source.replaceAll("-", ""),
+      attempt: lease.attempt.replaceAll("-", ""),
+    };
+    await finish(
+      worker,
+      job,
+      lease.attempt,
+      Buffer.from(JSON.stringify(frame)),
+    );
+    expect(await consumeNext(postgresResultQueue(owner))).toEqual({
+      job,
+      status: "failed",
+    });
+    expect(
+      (await owner.query("select reply,failure_code from ledger.import_jobs"))
+        .rows,
+    ).toEqual([{ reply: null, failure_code: "no_rows" }]);
+    expect(
+      (await owner.query("select * from ledger.import_drafts")).rows,
+    ).toEqual([]);
+  }));
+
+test("upgrade retains v13 validated results, strips old replies and leaves ready work intact", () =>
+  withIsolatedLedger(async (admin) => {
+    await migrate(admin, 13);
+    await admin.query("insert into ledger.owners(owner) values($1)", [ownerId]);
+    for (const [status, reply] of [
+      ["published", Buffer.from(JSON.stringify(result))],
+      [
+        "published",
+        Buffer.from(JSON.stringify({ type: "error", code: "encrypted" })),
+      ],
+      ["quarantined", Buffer.from([255])],
+      ["ready", Buffer.from("pending")],
+    ] as const) {
+      const job = await seed(admin);
+      await admin.query(
+        "update ledger.import_jobs set status=$2,reply=$3 where job=$1",
+        [job, status, reply],
+      );
+    }
+    await migrate(admin);
+    expect(
+      (await admin.query("select evidence from ledger.import_drafts")).rows,
+    ).toEqual([
+      {
+        evidence: {
+          pages: 1,
+          gaps: [],
+          engine: result.engine,
+          rows: result.rows,
+        },
+      },
+    ]);
+    expect(
+      (
+        await admin.query(
+          "select status from ledger.import_jobs where reply is not null",
+        )
+      ).rows,
+    ).toEqual([{ status: "ready" }]);
+    expect(
+      (
+        await admin.query(
+          "select failure_code from ledger.import_jobs where status='failed'",
+        )
+      ).rows,
+    ).toEqual([{ failure_code: "encrypted" }]);
+  }, false));
