@@ -36,14 +36,27 @@ def frozen_images() -> dict[str, bytes]:
     return images
 
 
-def amount_errors(name: str, readings: list[str]) -> tuple[int, int]:
-    """Count missing and extra printed signed amounts, independent of row accuracy."""
+def _expected_amounts(name: str) -> list[tuple[int, int, str]]:
     if name not in _IMAGES or name not in TUNING:
         raise ValueError("not a tuning image")
     rows = json.loads(_verified_bytes(ROOT / "answers.json"))[TUNING[name]]["rows"]
     if not isinstance(rows, list):
         raise ValueError("invalid reference rows")
-    wanted = Counter(row[4] for row in rows)
+    return [(row[0], row[1], row[4]) for row in rows]
+
+
+def ordered_amounts_match(
+    name: str, source_digest: bytes, observations: list[tuple[int, int, str]]
+) -> bool:
+    """Compare printed page, slot and raw text in observed order for one source."""
+    expected = _expected_amounts(name)
+    image = _verified_bytes(ROOT / "v1" / name)
+    return hashlib.sha256(image).digest() == source_digest and observations == expected
+
+
+def amount_errors(name: str, readings: list[str]) -> tuple[int, int]:
+    """Count missing and extra printed signed amounts, independent of row accuracy."""
+    wanted = Counter(text for _, _, text in _expected_amounts(name))
     observed = Counter(readings)
     return (wanted - observed).total(), (observed - wanted).total()
 
@@ -52,6 +65,8 @@ def percentiles(samples: list[int]) -> tuple[int, int]:
     """Report nearest-rank p50 and p95 in the measured units."""
     if not samples:
         raise ValueError("no measurements")
+    if any(type(duration) is not int or duration <= 0 for duration in samples):
+        raise ValueError("expected positive integer durations")
     ordered = sorted(samples)
     return ordered[ceil(len(samples) * 0.5) - 1], ordered[ceil(len(samples) * 0.95) - 1]
 

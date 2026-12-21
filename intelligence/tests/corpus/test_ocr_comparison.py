@@ -83,3 +83,34 @@ def test_reject_modified_answer_key() -> None:
         pytest.raises(ValueError, match="digest"),
     ):
         amount_errors("phone.png", [])
+
+
+@pytest.mark.parametrize("invalid", [0, -1, True])
+def test_invalid_durations_are_not_measurements(invalid: int) -> None:
+    """An invalid sample must not lower the latency distribution."""
+    with pytest.raises(ValueError):
+        percentiles([1, invalid, 3])
+
+
+def test_ordered_evidence() -> None:
+    """Digest, page and row must survive even when amounts repeat."""
+    import hashlib
+
+    from .ocr_comparison import ordered_amounts_match
+
+    images = frozen_images()
+    digest = hashlib.sha256(images["phone.png"]).digest()
+    other = hashlib.sha256(images["poster.png"]).digest()
+    rows = [(1, 1, "-64.00"), (1, 2, "-12.50"), (1, 3, "-12.50")]
+    if not ordered_amounts_match("phone.png", digest, rows):
+        pytest.fail("ordered repeat rejected")
+    if ordered_amounts_match("phone.png", other, rows):
+        pytest.fail("substituted source accepted")
+    for altered in (
+        rows[::-1],
+        [*rows[:2], rows[1]],
+        [*rows[:2], (2, 3, "-12.50")],
+        [*rows[:2], (1, 3, "-12.5")],
+    ):
+        if ordered_amounts_match("phone.png", digest, altered):
+            pytest.fail("wrong order, position or precision accepted")

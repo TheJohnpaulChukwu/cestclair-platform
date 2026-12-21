@@ -577,3 +577,11 @@ Tests first failed on the absent generator and scorer. The pilot's faded sign re
 ONNX on Apple Silicon completed 42/42 processes including one warm repeat each. All 14 truncated deliveries were rejected. On the final 112 engineered positions there were 71 exact matches, 28 wrong single readings and 13 ambiguous bands. No retry recovered a wrong sole candidate. One faded prefix produced the same wrong digit twice and retry confidence exceeded 95%. Missing signs also escaped the trigger. Never use confidence or repeated agreement as a correctness guarantee. Keep automatic replacement disabled. Target Linux qualification and fresh independent evaluation remain outstanding.
 
 Local verification passed 17 offline tests in each OCR environment, Ruff, strict mypy, 68 Python application tests (98% coverage), 206 Vitest tests (97.54% statements), 40 browser journeys and the separate 68-test frontend check.
+
+## V2.1.6 · Local acceptance scoring
+
+Four failing checks captured nonpositive and Boolean timing placeholders and a missing ordered comparison. The offline scorer now rejects those samples and verifies source digest, page, slot, raw amount and order separately from the multiset. Reversals, repeated slots, substitutions and precision changes fail. No inference, application configuration or deployment change.
+
+Local npm run verify passed 72 Python tests (98% coverage), 206 Vitest tests (97.54% statements) and 40 browser journeys. Separate frontend verification passed 68 tests. The 17 optional tests passed in both environments. Rootless Linux ARM64 passed three inert probes and both synthetic delivery checks. Restored the stopped VM.
+
+On Apple Silicon, 90 ONNX launches with two original readings each completed within eight seconds. Per raster the first 20 cold readings and all 30 warm readings were scored separately. Ordered signed readings matched on the reference set. This does not override the stress failures. Neither runtime qualifies yet. Native Linux AMD64 measurement, equivalence and independent review are outstanding. No intake, rollout or OCR tuning.

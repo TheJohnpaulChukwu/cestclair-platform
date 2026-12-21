@@ -78,3 +78,9 @@ The [generator](../intelligence/benchmarks/ocr/stress_cases.py) produces 14 synt
 The [scorer](../intelligence/benchmarks/ocr/stress_score.py) uses known printed positions only after inference. Select amount-column boxes by horizontal midpoint at or beyond 360. Match vertical midpoints to 80-pixel bands centered at 100 through 660. Count exactly one unmodified matching token as a pass. A duplicate box, fragment or stray mark makes that row ambiguous even if one candidate matches. Count extras separately. Preserve original and retry strings without joining fragments. Count helpful and harmful substitutions only on single-candidate rows. Record unresolved, conflicting and budget-limited retries independently.
 
 Count 112 printed positions once. Repeated processes and warm calls measure stability, not independent accuracy samples. These correlated engineering challenges cannot estimate customer accuracy. Keep this set separate from D40 qualification and independent QA. Agreement between OCR passes never verifies a value.
+
+### D40 acceptance scoring
+
+Use the amount multiset to diagnose missing or extra tokens. Separately call `ordered_amounts_match` with the actual source SHA-256 bytes and observed triples of printed page, printed row and exact signed text. Keep the original order. Assign slots from source coordinates independently of the expected text. Never derive positions from the answer key or sort a reversed result into a pass. This is a measurement on known engineering layouts and does not implement transaction reconstruction. A poster with zero signed readings still requires a separate document rejection check.
+
+The percentile helper accepts positive integer durations only. Keep a record for every scheduled attempt. Record failures and refusals separately and include only successful durations in latency distributions. Preserve elapsed time through first result separately from warm inference and process teardown.
