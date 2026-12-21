@@ -4,6 +4,14 @@ Applies to contributors and coding agents on every change. Use this live amendme
 
 A change is ready only when its applicable checks have evidence. Mark missing checks **blocked** or **unrun**. Explain why a check is inapplicable. Never silently waive a requirement. Record any authorized exception, scope, residual risk, owner and revisit point. No procedure here grants permission to publish, access real data or change infrastructure.
 
+## Carry lessons between projects
+
+Use the [portable engineering starter](engineering-starter/AGENTS.md) when establishing a new project. Copy its three files to the new repository root, preserving existing instructions and merging deliberately where names overlap. Fill the [project record](engineering-starter/PROJECT.md) from actual requirements and verified commands. The new project must run independently of this checkout.
+
+At handoff, apply the [learning procedure](engineering-starter/LEARNING.md) to repeated corrections and consequential review findings. Record the failure, rule, counterexample and evidence. Update the portable starter only when the lesson transfers. Version changes and review adoption in related projects explicitly. Existing project standards remain authoritative.
+
+Exercise independent judgment. If the proposed approach adds avoidable complexity or risk, explain the consequence, compare a concrete alternative and recommend the stronger option. Reconsider when new evidence arrives. Record material disagreements and the final decision without treating an owner preference as a technical fact.
+
 ## 1. Start with a contract
 
 - Read the applicable decision, roadmap slice and acceptance examples. Inspect current behavior, nearby conventions, dependency versions, branch ancestry and local edits. Preserve other work. Identify one reviewable result and what remains out of scope.
@@ -37,6 +45,39 @@ For a behavior-preserving refactor, establish characterization tests first and c
 Apply the same test-first, review, documentation, attribution and safety rules to Python. Use docstrings for classes, methods and consequential functions. Preserve the original author and date tags. Run `sh intelligence/verify.sh` with locked uv dependencies. Ruff checks formatting, imports, documentation and unsafe patterns. Strict mypy complements runtime validation of unknown input. pytest runs synthetic examples with branch coverage and a 90% combined floor. Use `npm run format:python` to format.
 
 Keep each application's tests with its source. Only integration checks may exercise multiple applications. Use shared TypeScript contracts and versioned schemas for compatibility. Run the affected workspace gate and the full gate. Unit coverage excludes browser journeys.
+
+### Readability and simplicity are acceptance criteria
+
+Treat readability and simplicity as high-priority requirements in every project, including tests, SQL, configuration and automation. A passing suite alone is insufficient. Before approval, another engineer should be able to follow a normal request and a failure from entry point to outcome, identify state changes and explain the safety checks without the author narrating the code.
+
+- Choose the simplest implementation that preserves correctness, security, performance requirements and recovery. Show the concrete constraint when complexity is necessary. Remove unused options, speculative abstractions, forwarding wrappers and clever shortcuts that obscure intent.
+- Name values in the language of the domain. Include units when ambiguity matters. Use clear intermediate values for compound conditions. Prefer direct control flow, early exits and short cohesive functions. Keep transaction boundaries, lock order, retries and side effects visible.
+- Use comments for the reason behind a decision, a non-obvious invariant or a failure mode. Keep required API documentation current. Avoid narrating syntax. Group code that changes for the same reason and avoid splitting a readable sequence merely to meet a line count.
+- During self-review, read the diff as a newcomer. Trace a success and a failure, remove unnecessary indirection and simplify confusing sections before committing. Treat unresolved ambiguity in consequential code as a review blocker.
+
+### Naming in context
+
+**Names must communicate intent in context.** Apply this to every identifier, folder, file, test, configuration key and database object. Name values by what they represent, booleans as predicates, methods by action and effect, classes by responsibility and paths by capability and role. Use consistent domain terms and explicit units where relevant. Choose the shortest unambiguous name at the point of use. During review, flag names that force readers to inspect the implementation to discover their purpose. Respect established external contracts.
+
+Read the path, signature and call site first. For example, `financial-planning` identifies the business capability, `reserveUploadCapacity` describes a state change and `maxFilesPerBatch` identifies both the quantity and its scope. Use `hasUploadPermission` when checking authorization alone. A broader name like `canUpload` implies a decision about all relevant conditions. A short name like `slot` is clear inside a loop over `batch.slots`.
+
+### Application configuration and database ownership
+
+- Each deployable application owns one discoverable configuration entry point with named, typed settings and explicit units. Keep secrets in trusted runtime inputs. Frontend configuration is public. Validate externally supplied settings before use. Keep authoritative business policy in one place.
+- Startup owns connection resources and shutdown. Inject a bounded pool per database identity for concurrent requests or one dedicated connection for a serial worker. A repository can query an injected handle. Services and repositories must never open, release or close connections. Keep privileged migrations isolated.
+- Database infrastructure owns checkout, timeouts, release, rollback and disposal of uncertain connections. A use case selects its transaction policy. Preserve isolation, owner checks, lock order and unknown commit outcomes. Retry only confirmed transient failures where replay is safe.
+- Budget connections across replicas and roles, including workers, migrations and operational headroom. Verify saturation, cleanup after failure, reconnect, shutdown and lost replies with disposable resources. Do not log credentials or raw connection errors.
+
+### Organize by domain and name each responsibility
+
+Apply this rule across the backend, frontend, intelligence, shared packages and future projects. A reviewer scanning a diff should be able to identify the business capability, the role of each changed file and where to find its tests.
+
+- Start with a specific capability such as `document-intake`, `job-processing` or `plans`. Keep related roles together. Split subfolders when they aid navigation. Reserve the source root for entry points and dependency wiring.
+- Name TypeScript modules `subject.role.ts`. Routes translate HTTP, services coordinate use cases, repositories own persistence, policies express rules, contracts describe data, codecs encode and validate frames, parsers interpret input, ports describe external capabilities and adapters implement them. Keep authorization and transaction ordering visible. Routes must not contain SQL or business rules.
+- Follow native conventions. React uses feature folders with named PascalCase components and `use…` hooks. Python uses snake_case packages and descriptive modules such as `job_processing/postgres_queue.py`. Shared contracts name the capability they describe. Preserve framework-required filenames.
+- Give each hand-written source file one primary responsibility and at most one primary class. Keep supporting private functions and local types beside the code they serve. Introduce a role only for real work. Avoid empty folders, forwarding layers, catch-all utilities and names such as `repository.ts` that lose meaning outside their directory.
+- Keep dependencies acyclic. Move a genuinely shared rule to its narrowest common owner. Infrastructure implements domain ports. Wire implementations at startup. Keep unrelated application internals private.
+- Mirror domain paths under each application's own tests. Keep fixtures with their consumers, reusable test infrastructure in scoped test support and cross-application journeys in integration. Check conventions automatically where practical. When moving files, verify importers, executable paths, documentation, migration bytes and coverage. Migrate existing projects incrementally with related work.
 
 ### 3.1 TypeScript documentation contract
 
@@ -129,7 +170,7 @@ For consequential writes use the [full playbook](intent-preservation.md). Select
 3. For UI changes exercise the running application, browser behavior, refresh, keyboard, focus, error recovery, both themes, phone, tablet and desktop. Include breakpoint edges, 200% text, reduced motion and accessible names. Record actual screen-reader, physical touch and keyboard verification separately from emulation. Capture only safe synthetic evidence.
 4. For risky jobs, imports and expensive queries measure bounded worst cases, duration, peak resources, saturation, cleanup and failure recovery. Check redacted diagnostics and safe error messages. Never log private data, credentials, payloads, source documents or raw model text. Review build artifacts, browser bundles and traces before sharing.
 5. From the repository root use the pinned runtime and lockfile. Use `npm ci --ignore-scripts` for a clean reproduction. Run `npm run verify` before committing behavior, schema, tooling or runtime changes. It checks format, lint, strict types, coverage tests, documentation, production build and browser journeys. Rerun after fixes. Documentation-only changes require `npm run format:check`, `npm run docs`, review of new links and `git diff --check`. Include new files in review.
-6. Use the per-file thresholds for backend source and shared contracts in the [Vitest configuration](../vitest.config.ts). Check changed branches explicitly. SQL permissions, UI journeys and real devices need their own evidence. A passing percentage never excuses an untested invariant. A flaky result remains unexplained until isolated and reproduced.
+6. Use the per-file thresholds for backend source and shared contracts in the [Vitest configuration](../vitest.config.ts). Run `npm run verify --workspace frontend` for [frontend coverage](../frontend/vitest.config.ts). Keep both the full source floor and the production floor, which excludes only the prototype directory. Use component tests for decisions and recovery. Verify native dialogs, focus and concurrent tabs in Chrome. Check changed branches explicitly. SQL permissions, UI journeys and real devices need their own evidence. A passing percentage never excuses an untested invariant. A flaky result remains unexplained until isolated and reproduced.
 
 ## 7. Review, commit and handoff
 

@@ -46,19 +46,19 @@ def _require(condition: object) -> None:
         raise ValueError("invalid extraction frame")
 
 
-def _id(value: object) -> bool:
+def _is_valid_identifier(value: object) -> bool:
     """Check an opaque delivery identifier."""
     return isinstance(value, str) and bool(re.fullmatch("[a-f0-9]{32}", value))
 
 
-def _record(value: object) -> TypeGuard[dict[str, object]]:
+def _is_string_keyed_record(value: object) -> TypeGuard[dict[str, object]]:
     """Identify JSON objects with string keys."""
     return isinstance(value, dict) and all(isinstance(k, str) for k in value)
 
 
 def _check_row(row: object, pages: int, gaps: set[int]) -> None:
     """Validate printed evidence and explicitly missing fields."""
-    if not _record(row):
+    if not _is_string_keyed_record(row):
         raise ValueError
     _require(row.keys() <= _FIELDS | {"page", "box", "issues", "confidenceBps"})
     score = row.get("confidenceBps", 0)
@@ -86,17 +86,18 @@ def _check_row(row: object, pages: int, gaps: set[int]) -> None:
 
 def validate_frame(message: object, expected: Mapping[str, str]) -> dict[str, object]:
     """Match the message to its claim before accepting any evidence."""
-    if not _record(message):
+    if not _is_string_keyed_record(message):
         raise ValueError
     _require(type(message["version"]) is int)
     _require(message["version"] == 1)
     for key in ("job", "source", "attempt"):
-        _require(_id(message[key]) and message[key] == expected[key])
+        _require(_is_valid_identifier(message[key]) and message[key] == expected[key])
     kind = message["type"]
     if kind == "job":
         _require(message.keys() == _BASE | {"storageKey", "format"})
         _require(
-            _id(message["storageKey"]) and message["format"] in {"png", "jpeg", "pdf"}
+            _is_valid_identifier(message["storageKey"])
+            and message["format"] in {"png", "jpeg", "pdf"}
         )
     elif kind == "error":
         _require(message.keys() == _BASE | {"code"} and message["code"] in _ERRORS)

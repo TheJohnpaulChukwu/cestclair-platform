@@ -1,8 +1,14 @@
 import { useEffect } from "react";
-import { allowanceId, current } from "../../shared/contracts/plans";
-import { kinds, type View } from "../../shared/contracts/manual";
-import { amount, money } from "./amount";
-type Link =
+import {
+  findAllowanceId,
+  resolveMonthlyPlan,
+} from "../../shared/contracts/financial-planning.js";
+import {
+  transactionKinds,
+  type LedgerSnapshot,
+} from "../../shared/contracts/manual-transactions.js";
+import { parseCadToCents, formatCadFromCents } from "./currency.js";
+type TransactionLink =
   | { type: "selected"; id: string; rev: number }
   | { type: "independent" }
   | { type: "none" };
@@ -10,7 +16,7 @@ export type EntryDraft = {
   kind: string;
   account: string;
   pending: boolean;
-  link: Link;
+  link: TransactionLink;
   date: string;
   merchant: string;
   category: string;
@@ -34,10 +40,10 @@ export function blankEntry(month: string): EntryDraft {
     value: "",
   };
 }
-type Props = {
+type EntryFormProps = {
   draft: EntryDraft;
   update: (fields: Partial<EntryDraft>) => void;
-  view: View;
+  view: LedgerSnapshot;
 
   submit: (command: object) => Promise<void>;
   fail: (error: unknown) => void;
@@ -49,64 +55,84 @@ export function EntryForm({
 
   submit,
   fail,
-}: Props) {
+}: EntryFormProps) {
   const { kind, account, link, merchant, date, category, value } = draft;
   const repayment = kind === "repayment";
   const selected = link.type === "selected" ? link : null;
-  const used = new Set(
+  const matchedRepaymentIds = new Set(
     view.rows
-      .filter((r) => r.kind === "repayment" && r.related)
-      .map((r) => r.related),
+      .filter(
+        (transaction) =>
+          transaction.kind === "repayment" && transaction.related,
+      )
+      .map((transaction) => transaction.related),
   );
-  const choices = view.rows.filter((r) =>
+  const linkCandidates = view.rows.filter((transaction) =>
     repayment
-      ? r.kind === "repayment" && !r.related && !used.has(r.id)
-      : r.kind === "purchase",
+      ? transaction.kind === "repayment" &&
+        !transaction.related &&
+        !matchedRepaymentIds.has(transaction.id)
+      : transaction.kind === "purchase",
   );
-  const source = selected
-    ? choices.find((r) => r.id === selected.id)
+  const linkedTransaction = selected
+    ? linkCandidates.find((transaction) => transaction.id === selected.id)
     : undefined;
-  const stale = selected && (!source || source.rev !== selected.rev);
-  const contested = selected && repayment && used.has(selected.id);
+  const isLinkStale =
+    selected && (!linkedTransaction || linkedTransaction.rev !== selected.rev);
+  const contested =
+    selected && repayment && matchedRepaymentIds.has(selected.id);
   // The screen month owns the draft. Only the event date determines its plan.
   const planMonth = date.slice(0, 7);
-  const pair =
-    view.plans && planMonth ? current(view.plans, planMonth) : undefined;
-  const reviewed = JSON.stringify(pair) ?? "";
-  const resolve = (name: string) => (pair ? allowanceId(pair, name) : null);
-  const destination = resolve(category);
+  const monthlyPlan =
+    view.plans && planMonth
+      ? resolveMonthlyPlan(view.plans, planMonth)
+      : undefined;
+  const reviewedPlanJson = JSON.stringify(monthlyPlan) ?? "";
+  const resolveCategoryId = (name: string) =>
+    monthlyPlan ? findAllowanceId(monthlyPlan, name) : null;
+  const destinationCategoryId = resolveCategoryId(category);
   // Once a conflict is visible, keep it with the month draft. Typing proposes
   // a destination but only a review button can replace the reviewed identity.
-  const changed =
+  const needsCategoryReview =
     draft.needsReview ||
     (!!category &&
-      !!pair &&
-      (draft.selected !== destination || draft.reviewed !== reviewed));
+      !!monthlyPlan &&
+      (draft.selected !== destinationCategoryId ||
+        draft.reviewed !== reviewedPlanJson));
   useEffect(() => {
-    if (changed && !draft.needsReview) update({ needsReview: true });
-  }, [changed, draft.needsReview, update]);
+    if (needsCategoryReview && !draft.needsReview)
+      update({ needsReview: true });
+  }, [needsCategoryReview, draft.needsReview, update]);
   function confirmCategory(name: string) {
-    if (!pair || !name.trim()) return;
+    if (!monthlyPlan || !name.trim()) return;
     update({
       category: name,
-      selected: resolve(name),
-      reviewed,
+      selected: resolveCategoryId(name),
+      reviewed: reviewedPlanJson,
       needsReview: false,
     });
   }
-  const previous = pair?.budget.lines.find(
+  const previous = monthlyPlan?.budget.lines.find(
     (line) => line.id === draft.selected,
   );
-  const target = pair?.budget.lines.find((line) => line.id === destination);
+  const target = monthlyPlan?.budget.lines.find(
+    (line) => line.id === destinationCategoryId,
+  );
 
   const incompatible =
     repayment &&
-    source &&
-    !(source.account === "card"
+    linkedTransaction &&
+    !(linkedTransaction.account === "card"
       ? ["chequing", "savings"].includes(account)
-      : ["chequing", "savings"].includes(source.account) && account === "card");
+      : ["chequing", "savings"].includes(linkedTransaction.account) &&
+        account === "card");
   const missing = repayment && link.type === "none";
-  const blocked = !!(stale || changed || incompatible || missing);
+  const blocked = !!(
+    isLinkStale ||
+    needsCategoryReview ||
+    incompatible ||
+    missing
+  );
   // A relationship is a decision. Neither form serialization nor changing an
   // ordinary field may infer a replacement. Revalidate on keyboard submit too.
   return (
@@ -116,15 +142,19 @@ export function EntryForm({
         e.preventDefault();
         if (blocked) return;
         try {
-          const cents = amount(value);
-          if (repayment && source && source.cents !== cents)
+          const cents = parseCadToCents(value);
+          if (
+            repayment &&
+            linkedTransaction &&
+            linkedTransaction.cents !== cents
+          )
             throw Error("Check the amount");
           await submit({
             action: "add",
             currency: "CAD",
             planRev: view.plans?.rev ?? 0,
             planMonth,
-            categoryId: category ? draft.selected : resolve(kind),
+            categoryId: category ? draft.selected : resolveCategoryId(kind),
             kind,
             account,
             pending: draft.pending,
@@ -160,8 +190,8 @@ export function EntryForm({
               });
           }}
         >
-          {kinds.map((k) => (
-            <option key={k}>{k}</option>
+          {transactionKinds.map((transactionKind) => (
+            <option key={transactionKind}>{transactionKind}</option>
           ))}
         </select>
       </label>
@@ -172,8 +202,8 @@ export function EntryForm({
           value={account}
           onChange={(e) => update({ account: e.target.value })}
         >
-          {["unknown", "chequing", "savings", "card"].map((a) => (
-            <option key={a}>{a}</option>
+          {["unknown", "chequing", "savings", "card"].map((accountType) => (
+            <option key={accountType}>{accountType}</option>
           ))}
         </select>
       </label>
@@ -196,11 +226,13 @@ export function EntryForm({
             value={
               selected?.id ?? (link.type === "independent" ? "independent" : "")
             }
-            disabled={!!stale}
+            disabled={!!isLinkStale}
             onChange={(e) => {
               const id = e.target.value;
-              if (stale) return;
-              const row = choices.find((r) => r.id === id);
+              if (isLinkStale) return;
+              const row = linkCandidates.find(
+                (transaction) => transaction.id === id,
+              );
               if (row)
                 update({
                   link: { type: "selected", id: row.id, rev: row.rev },
@@ -213,16 +245,20 @@ export function EntryForm({
             <option value="" disabled={!!selected}>
               {repayment ? "Choose payment" : "Unlinked"}
             </option>
-            {selected && stale && (
+            {selected && isLinkStale && (
               <option value={selected.id}>
                 {contested ? "Already matched" : "Record changed"}
               </option>
             )}
-            {choices
-              .filter((r) => !stale || r.id !== selected?.id)
-              .map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.date} · {r.account} · {r.merchant} {money(r.cents)}
+            {linkCandidates
+              .filter(
+                (transaction) =>
+                  !isLinkStale || transaction.id !== selected?.id,
+              )
+              .map((transaction) => (
+                <option key={transaction.id} value={transaction.id}>
+                  {transaction.date} · {transaction.account} ·{" "}
+                  {transaction.merchant} {formatCadFromCents(transaction.cents)}
                 </option>
               ))}
             {repayment && !selected && (
@@ -270,15 +306,18 @@ export function EntryForm({
           onChange={(e) =>
             update({
               category: e.target.value,
-              ...(changed
+              ...(needsCategoryReview
                 ? { needsReview: true }
-                : { selected: resolve(e.target.value), reviewed }),
+                : {
+                    selected: resolveCategoryId(e.target.value),
+                    reviewed: reviewedPlanJson,
+                  }),
             })
           }
         />
       </label>
       <datalist id="entry-allowances">
-        {pair?.budget.lines.map((line) => (
+        {monthlyPlan?.budget.lines.map((line) => (
           <option key={line.id} value={line.name} />
         ))}
       </datalist>
@@ -293,7 +332,7 @@ export function EntryForm({
           placeholder="0.00"
         />
       </label>
-      {stale ? (
+      {isLinkStale ? (
         <p role="alert">
           {contested
             ? "Another entry already matched this payment."
@@ -308,10 +347,10 @@ export function EntryForm({
       {link.type === "independent" && (
         <p>This will reduce debt again. Use only for a separate payment.</p>
       )}
-      {changed && (
+      {needsCategoryReview && (
         <p role="alert">
-          Review {planMonth} · {pair?.budget.name}.{" "}
-          {previous && previous.id !== destination && (
+          Review {planMonth} · {monthlyPlan?.budget.name}.{" "}
+          {previous && previous.id !== destinationCategoryId && (
             <button
               type="button"
               onClick={() => confirmCategory(previous.name)}
@@ -321,11 +360,11 @@ export function EntryForm({
           )}{" "}
           <button
             type="button"
-            disabled={!pair || !category.trim()}
+            disabled={!monthlyPlan || !category.trim()}
             onClick={() => confirmCategory(target?.name ?? category.trim())}
           >
             {target
-              ? "Use " + target.name + " · " + money(target.cents)
+              ? "Use " + target.name + " · " + formatCadFromCents(target.cents)
               : "Keep unassigned"}
           </button>
         </p>

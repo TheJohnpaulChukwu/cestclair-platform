@@ -60,30 +60,69 @@
               "description": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 512
+                "maxLength": 512,
+                "x-maxUtf16Units": 512
               },
-              "amount": { "type": "string", "minLength": 1, "maxLength": 512 },
-              "date": { "type": "string", "minLength": 1, "maxLength": 512 },
-              "posted": { "type": "string", "minLength": 1, "maxLength": 512 },
-              "heading": { "type": "string", "minLength": 1, "maxLength": 512 },
+              "amount": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "x-maxUtf16Units": 512
+              },
+              "date": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "x-maxUtf16Units": 512
+              },
+              "posted": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "x-maxUtf16Units": 512
+              },
+              "heading": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "x-maxUtf16Units": 512
+              },
               "currency": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 512
+                "maxLength": 512,
+                "x-maxUtf16Units": 512
               },
-              "status": { "type": "string", "minLength": 1, "maxLength": 512 },
+              "status": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "x-maxUtf16Units": 512
+              },
               "originalAmount": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 512
+                "maxLength": 512,
+                "x-maxUtf16Units": 512
               },
               "originalCurrency": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 512
+                "maxLength": 512,
+                "x-maxUtf16Units": 512
               },
-              "rate": { "type": "string", "minLength": 1, "maxLength": 512 },
-              "balance": { "type": "string", "minLength": 1, "maxLength": 512 },
+              "rate": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "x-maxUtf16Units": 512
+              },
+              "balance": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "x-maxUtf16Units": 512
+              },
               "issues": {
                 "maxItems": 8,
                 "type": "array",

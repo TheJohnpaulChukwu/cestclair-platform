@@ -3,14 +3,17 @@
 import json
 import sys
 
-from intelligence.messaging.claim import Claim
-from intelligence.messaging.frame_codec import encode_frame, parse_frame
+from intelligence.config.app_config import APP_CONFIG
+from intelligence.messaging.extraction_frame_codec import encode_frame, parse_frame
+from intelligence.messaging.job_claim import JobClaim
 
 
 def main() -> None:
     """Check shared cases and emit independent worker frames."""
     cases = json.load(sys.stdin)
     ids = cases["ids"]
+    if cases["maxFileBytes"] > APP_CONFIG.source_bytes:
+        raise AssertionError("upload limit exceeds worker source limit")
     for frame in cases["ok"]:
         if parse_frame(
             frame.encode(),
@@ -39,7 +42,7 @@ def main() -> None:
         dict(base, type="result", pages=1, engine="fixture-1", rows=[row], gaps=[]),
         dict(base, type="error", code="unreadable"),
     ]
-    old_job = Claim(ids, cases["ok"][0].encode(), 100)
+    old_job = JobClaim(ids, cases["ok"][0].encode(), 100, 10, "fixture", 1, "b" * 64)
     try:
         parse_frame(old_job.frame, ids, "reply")
     except ValueError:

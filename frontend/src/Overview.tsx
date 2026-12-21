@@ -1,57 +1,70 @@
-import { groupKey } from "../../shared/contracts/plans";
+import { categoryGroupKey } from "../../shared/contracts/financial-planning.js";
 import { useState } from "react";
-import { current, forecast, type Goal } from "../../shared/contracts/plans";
-import type { View } from "../../shared/contracts/manual";
-import { progress } from "../../shared/contracts/goals";
-import { money, amount } from "./amount";
-import type { Props } from "./Plans";
-import lake from "./study/lake.png";
-type Data = Omit<Props, "rows"> & { rows: View["rows"] };
+import {
+  resolveMonthlyPlan,
+  calculateFinancialForecast,
+  type SavingsGoal,
+} from "../../shared/contracts/financial-planning.js";
+import type { LedgerSnapshot } from "../../shared/contracts/manual-transactions.js";
+import { calculateSavingsGoalProgress } from "../../shared/contracts/goals.js";
+import { formatCadFromCents, parseCadToCents } from "./currency.js";
+import type { FinancialPlanningProps } from "./FinancialPlanningSettings.js";
+import lake from "./ui-prototypes/lake.png";
+type OverviewProps = Omit<FinancialPlanningProps, "rows"> & {
+  rows: LedgerSnapshot["rows"];
+};
 export function Overview({
-  p,
+  financialPlans,
   month,
   rows,
   inspect,
-}: Data & { inspect: (id: string) => void }) {
-  const plan = current(p, month),
-    f = forecast(plan, rows),
-    rate = f.budget ? Math.round((100 * f.spent) / f.budget) : null;
+}: OverviewProps & { inspect: (id: string) => void }) {
+  const plan = resolveMonthlyPlan(financialPlans, month),
+    forecast = calculateFinancialForecast(plan, rows),
+    budgetSpentPercent = forecast.budget
+      ? Math.round((100 * forecast.spent) / forecast.budget)
+      : null;
   const spending = rows.filter(
-    (r) => r.kind === "purchase" || r.kind === "refund",
+    (transaction) =>
+      transaction.kind === "purchase" || transaction.kind === "refund",
   );
-  function list(entries: Data["rows"]) {
-    return entries.map((r) => (
-      <div key={r.id}>
-        <button className="detail" onClick={() => inspect(r.id)}>
-          {r.date.slice(5)} · {r.merchant} ·{" "}
-          {money(r.kind === "refund" ? -r.cents : r.cents)}{" "}
-          {r.pending ? "pending" : ""}
+  function renderTransactions(entries: OverviewProps["rows"]) {
+    return entries.map((transaction) => (
+      <div key={transaction.id}>
+        <button className="detail" onClick={() => inspect(transaction.id)}>
+          {transaction.date.slice(5)} · {transaction.merchant} ·{" "}
+          {formatCadFromCents(
+            transaction.kind === "refund"
+              ? -transaction.cents
+              : transaction.cents,
+          )}{" "}
+          {transaction.pending ? "pending" : ""}
         </button>
       </div>
     ));
   }
-  const target = (p.goals ?? [])
-    .filter((g) => !g.archived && g.start.slice(0, 7) <= month)
-    .reduce((t, g) => t + g.monthly, 0);
+  const monthlySavingsTargetCents = (financialPlans.goals ?? [])
+    .filter((goal) => !goal.archived && goal.start.slice(0, 7) <= month)
+    .reduce((t, goal) => t + goal.monthly, 0);
   return (
     <section>
       <div className="vista">
         <div>
           <details>
             <summary>
-              Budget left<strong>{money(f.left)}</strong>
+              Budget left<strong>{formatCadFromCents(forecast.left)}</strong>
             </summary>
-            {money(f.budget)} planned less {money(f.spent)} spent. See
-            categories below.
+            {formatCadFromCents(forecast.budget)} planned less{" "}
+            {formatCadFromCents(forecast.spent)} spent. See categories below.
           </details>
-          {rate !== null && (
+          {budgetSpentPercent !== null && (
             <>
               <progress
-                value={Math.max(0, Math.min(100, rate))}
+                value={Math.max(0, Math.min(100, budgetSpentPercent))}
                 max="100"
                 aria-label="Budget consumed"
               />{" "}
-              {rate}% spent
+              {budgetSpentPercent}% spent
             </>
           )}
         </div>
@@ -61,29 +74,35 @@ export function Overview({
       <div className="metrics">
         <details>
           <summary>
-            Income<strong>{money(f.income)}</strong>
+            Income<strong>{formatCadFromCents(forecast.income)}</strong>
           </summary>
-          Received this month{list(rows.filter((r) => r.kind === "income"))}
+          Received this month
+          {renderTransactions(
+            rows.filter((transaction) => transaction.kind === "income"),
+          )}
         </details>
         <details>
           <summary>
-            Spent<strong>{money(f.spent)}</strong>
+            Spent<strong>{formatCadFromCents(forecast.spent)}</strong>
           </summary>
-          Purchases less refunds{list(spending)}
+          Purchases less refunds{renderTransactions(spending)}
         </details>
         <details>
           <summary>
-            Recorded surplus<strong>{money(f.recorded)}</strong>
+            Recorded surplus
+            <strong>{formatCadFromCents(forecast.recorded)}</strong>
           </summary>
           Income less spending. Transfers excluded.
         </details>
         <details>
           <summary>
-            Forecast surplus<strong>{money(f.projected)}</strong>
+            Forecast surplus
+            <strong>{formatCadFromCents(forecast.projected)}</strong>
           </summary>
-          Higher of expected ({money(f.expected)}) and received income, less{" "}
-          {money(f.reserved)}. Each category reserves the larger of allowance
-          and actual spending. Unused allowances are estimates.
+          Higher of expected ({formatCadFromCents(forecast.expected)}) and
+          received income, less {formatCadFromCents(forecast.reserved)}. Each
+          category reserves the larger of allowance and actual spending. Unused
+          allowances are estimates.
         </details>
       </div>
       {(!plan.budget.lines.length || !plan.income.lines.length) && (
@@ -92,71 +111,88 @@ export function Overview({
           income in Budget.
         </p>
       )}
-      {target > 0 && (
+      {monthlySavingsTargetCents > 0 && (
         <details className="brief">
           <summary>
-            Monthly savings target · {money(target)} · Forecast gap{" "}
-            {money(Math.max(0, target - f.projected))}
+            Monthly savings target ·{" "}
+            {formatCadFromCents(monthlySavingsTargetCents)} · Forecast gap{" "}
+            {formatCadFromCents(
+              Math.max(0, monthlySavingsTargetCents - forecast.projected),
+            )}
           </summary>
           Target less forecast surplus, floored at zero. See Goals for actual
           deposits.
         </details>
       )}
       <h2>Spending by category</h2>
-      {f.lines.length === 0 && (
+      {forecast.lines.length === 0 && (
         <p>Add a budget or record a purchase to get started.</p>
       )}
-      {f.lines.map((l) => (
-        <details className="category" key={l.key}>
+      {forecast.lines.map((budgetLine) => (
+        <details className="category" key={budgetLine.key}>
           <summary>
-            {l.name} · {money(l.spent)}{" "}
-            {l.planned ? "of " + money(l.limit) : "unbudgeted"}{" "}
-            {l.spent > l.limit
-              ? " · " + money(l.spent - l.limit) + " over"
+            {budgetLine.name} · {formatCadFromCents(budgetLine.spent)}{" "}
+            {budgetLine.planned
+              ? "of " + formatCadFromCents(budgetLine.limit)
+              : "unbudgeted"}{" "}
+            {budgetLine.spent > budgetLine.limit
+              ? " · " +
+                formatCadFromCents(budgetLine.spent - budgetLine.limit) +
+                " over"
               : ""}
-            {l.limit > 0 && (
+            {budgetLine.limit > 0 && (
               <progress
-                aria-label={l.name}
-                value={Math.min(l.limit, Math.max(0, l.spent))}
-                max={l.limit}
+                aria-label={budgetLine.name}
+                value={Math.min(
+                  budgetLine.limit,
+                  Math.max(0, budgetLine.spent),
+                )}
+                max={budgetLine.limit}
               />
             )}
           </summary>
-          {list(spending.filter((r) => groupKey(plan, r) === l.key))}
-          Remaining · {money(l.limit - l.spent)}
+          {renderTransactions(
+            spending.filter(
+              (transaction) =>
+                categoryGroupKey(plan, transaction) === budgetLine.key,
+            ),
+          )}
+          Remaining · {formatCadFromCents(budgetLine.limit - budgetLine.spent)}
         </details>
       ))}
     </section>
   );
 }
-export function Goals({ p, month, rows, submit }: Data) {
-  const [draft, edit] = useState<Goal>(),
-    [error, warn] = useState("");
-  const goals = [...(p.goals ?? [])].sort((a, b) => a.priority - b.priority);
+export function Goals({ financialPlans, month, rows, submit }: OverviewProps) {
+  const [draft, setDraftGoal] = useState<SavingsGoal>(),
+    [error, setValidationError] = useState("");
+  const goals = [...(financialPlans.goals ?? [])].sort(
+    (a, b) => a.priority - b.priority,
+  );
   if (draft)
     return (
       <form
         className="editor"
         onSubmit={(e) => {
           e.preventDefault();
-          const d = new FormData(e.currentTarget),
-            v = (k: string) => String(d.get(k));
+          const formData = new FormData(e.currentTarget),
+            readField = (fieldName: string) => String(formData.get(fieldName));
           try {
             void submit({
               action: "goal",
               goal: {
                 ...draft,
-                name: v("name"),
-                start: v("start"),
-                deadline: v("deadline") || undefined,
-                priority: Number(v("priority")),
-                opening: amount(v("opening")),
-                monthly: amount(v("monthly")),
-                target: amount(v("target")),
+                name: readField("name"),
+                start: readField("start"),
+                deadline: readField("deadline") || undefined,
+                priority: Number(readField("priority")),
+                opening: parseCadToCents(readField("opening")),
+                monthly: parseCadToCents(readField("monthly")),
+                target: parseCadToCents(readField("target")),
               },
             });
           } catch {
-            warn("Enter valid dollar amounts.");
+            setValidationError("Enter valid dollar amounts.");
           }
         }}
       >
@@ -196,7 +232,7 @@ export function Goals({ p, month, rows, submit }: Data) {
         </label>
         <p role="alert">{error}</p>
         <button className="primary">Save goal</button>
-        <button type="button" onClick={() => edit(undefined)}>
+        <button type="button" onClick={() => setDraftGoal(undefined)}>
           Cancel
         </button>
       </form>
@@ -206,7 +242,7 @@ export function Goals({ p, month, rows, submit }: Data) {
       <button
         className="primary"
         onClick={() =>
-          edit({
+          setDraftGoal({
             id: crypto.randomUUID(),
             name: "",
             opening: 0,
@@ -220,59 +256,66 @@ export function Goals({ p, month, rows, submit }: Data) {
       >
         New goal
       </button>
-      {goals.map((g) => {
-        const a = progress(p, g, month);
+      {goals.map((goal) => {
+        const goalProgress = calculateSavingsGoalProgress(
+          financialPlans,
+          goal,
+          month,
+        );
         return (
-          <section key={g.id}>
+          <section key={goal.id}>
             <h2>
-              {g.name} {g.archived ? "· Archived" : ""}
+              {goal.name} {goal.archived ? "· Archived" : ""}
             </h2>
-            {g.start.slice(0, 7) > month ? (
-              <p>Starts {g.start}</p>
+            {goal.start.slice(0, 7) > month ? (
+              <p>Starts {goal.start}</p>
             ) : (
               <>
                 <strong>
-                  {money(a.balance)} of {money(g.target)}
+                  {formatCadFromCents(goalProgress.balance)} of{" "}
+                  {formatCadFromCents(goal.target)}
                 </strong>{" "}
-                · {money(a.remaining)} left
+                · {formatCadFromCents(goalProgress.remaining)} left
                 <p>
-                  Net assigned this month {money(a.net)} · Planned{" "}
-                  {money(g.monthly)}{" "}
-                  {a.late
+                  Net assigned this month {formatCadFromCents(goalProgress.net)}{" "}
+                  · Planned {formatCadFromCents(goal.monthly)}{" "}
+                  {goalProgress.late
                     ? "· Overdue"
-                    : a.required !== null
+                    : goalProgress.required !== null
                       ? "· " +
-                        money(a.required) +
+                        formatCadFromCents(goalProgress.required) +
                         " required per month through " +
-                        g.deadline
+                        goal.deadline
                       : ""}
                 </p>
                 <details>
-                  <summary>Calculation</summary>Opening {money(g.opening)} on{" "}
-                  {g.start}, plus assigned deposits less withdrawals after that
-                  date. Required amounts include this month and round up to a
-                  cent.
-                  {Object.entries(p.assignments ?? {}).map(([id, v]) => {
-                    const part = v.parts.find((a) => a.goal === g.id);
-                    return part && v.date.slice(0, 7) <= month ? (
-                      <p key={id}>
-                        {v.date} · {money(part.cents * v.sign)}
-                      </p>
-                    ) : null;
-                  })}
+                  <summary>Calculation</summary>Opening{" "}
+                  {formatCadFromCents(goal.opening)} on {goal.start}, plus
+                  assigned deposits less withdrawals after that date. Required
+                  amounts include this month and round up to a cent.
+                  {Object.entries(financialPlans.assignments ?? {}).map(
+                    ([id, v]) => {
+                      const part = v.parts.find((a) => a.goal === goal.id);
+                      return part && v.date.slice(0, 7) <= month ? (
+                        <p key={id}>
+                          {v.date} · {formatCadFromCents(part.cents * v.sign)}
+                        </p>
+                      ) : null;
+                    },
+                  )}
                 </details>
               </>
             )}
-            <button onClick={() => edit(g)}>Edit</button>{" "}
+            <button onClick={() => setDraftGoal(goal)}>Edit</button>{" "}
             <button
               onClick={() =>
                 void submit({
                   action: "goal",
-                  goal: { ...g, archived: !g.archived },
+                  goal: { ...goal, archived: !goal.archived },
                 })
               }
             >
-              {g.archived ? "Restore" : "Archive"}
+              {goal.archived ? "Restore" : "Archive"}
             </button>
           </section>
         );
@@ -285,18 +328,22 @@ export function Goals({ p, month, rows, submit }: Data) {
       </p>
       <p role="alert">{error}</p>
       {rows
-        .filter((r) => ["withdrawal", "contribution"].includes(r.kind))
-        .map((r) => (
-          <details key={r.id}>
+        .filter((transaction) =>
+          ["withdrawal", "contribution"].includes(transaction.kind),
+        )
+        .map((transaction) => (
+          <details key={transaction.id}>
             <summary>
-              {r.date} · {r.merchant} · {r.kind} {money(r.cents)}
+              {transaction.date} · {transaction.merchant} · {transaction.kind}{" "}
+              {formatCadFromCents(transaction.cents)}
             </summary>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                const f = new FormData(e.currentTarget);
+                const allocationFormData = new FormData(e.currentTarget);
                 try {
-                  const previous = p.assignments?.[r.id]?.parts ?? [];
+                  const previous =
+                    financialPlans.assignments?.[transaction.id]?.parts ?? [];
                   const parts: { goal: string; cents: number }[] = [],
                     release: string[] = [];
                   for (const goal of goals) {
@@ -304,51 +351,54 @@ export function Goals({ p, month, rows, submit }: Data) {
                       (part) => part.goal === goal.id,
                     );
                     if (assigned && goal.archived) {
-                      warn(
+                      setValidationError(
                         "Restore the archived goal before changing the split.",
                       );
                       return;
                     }
-                    if (goal.archived || goal.start >= r.date) continue;
-                    const value = f.get(goal.id);
+                    if (goal.archived || goal.start >= transaction.date)
+                      continue;
+                    const value = allocationFormData.get(goal.id);
                     if (typeof value !== "string" || !value.trim()) {
-                      warn(
+                      setValidationError(
                         "Enter zero to release an allocation. A missing amount cannot change the split.",
                       );
                       return;
                     }
-                    const cents = amount(value);
+                    const cents = parseCadToCents(value);
                     if (cents) parts.push({ goal: goal.id, cents });
                     else if (assigned) release.push(goal.id);
                   }
-                  if (parts.reduce((t, x) => t + x.cents, 0) > r.cents) {
-                    warn("Split exceeds transfer.");
+                  if (
+                    parts.reduce((t, x) => t + x.cents, 0) > transaction.cents
+                  ) {
+                    setValidationError("Split exceeds transfer.");
                     return;
                   }
                   void submit({
                     action: "assign",
-                    event: r.id,
+                    event: transaction.id,
                     parts,
                     release,
                   });
                 } catch {
-                  warn("Check amounts.");
+                  setValidationError("Check amounts.");
                 }
               }}
             >
               {goals
-                .filter((g) => g.start < r.date)
-                .map((g) => {
-                  const old = p.assignments?.[r.id]?.parts.find(
-                    (a) => a.goal === g.id,
-                  );
-                  return !g.archived || old ? (
-                    <label key={g.id}>
-                      {g.name} CAD
+                .filter((goal) => goal.start < transaction.date)
+                .map((goal) => {
+                  const old = financialPlans.assignments?.[
+                    transaction.id
+                  ]?.parts.find((a) => a.goal === goal.id);
+                  return !goal.archived || old ? (
+                    <label key={goal.id}>
+                      {goal.name} CAD
                       <input
                         inputMode="decimal"
-                        readOnly={g.archived}
-                        name={g.id}
+                        readOnly={goal.archived}
+                        name={goal.id}
                         defaultValue={((old?.cents ?? 0) / 100).toFixed(2)}
                       />
                     </label>

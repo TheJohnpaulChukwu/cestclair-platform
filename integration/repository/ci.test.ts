@@ -85,6 +85,9 @@ test("CI partitions browser work and retains integration and shared coverage", a
     "JOURNEY_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}",
   );
   expect(workflow).toContain("npm run verify:integration");
+  expect(workflow.split("  browser:")[0]).toContain(
+    "bash scripts/ci-postgres.sh",
+  );
   expect(workflow).toContain("npm run test:browser");
   expect(workflow).not.toMatch(/run: npm run verify$/m);
   for (const step of [
@@ -130,4 +133,21 @@ test("backend coverage runs independently of static checks", () => {
   expect(job).toContain("fail-fast: false");
   expect(job).toContain("if: matrix.check == 'static'");
   expect(job).toContain("if: matrix.check == 'coverage'");
+});
+
+test("Python lint and formatting discover ignored checkouts and reject empty roots", () => {
+  const gate = readFileSync("intelligence/verify.sh", "utf8");
+  expect(gate).toContain("for root in src tests");
+  expect(gate).toContain(
+    'ruff check --show-files --no-respect-gitignore "$root"',
+  );
+  expect(gate).toContain('test -n "$files"');
+  expect(gate).toContain(
+    "ruff format --check --no-respect-gitignore src tests",
+  );
+  expect(gate).toContain("ruff check --no-respect-gitignore src tests");
+});
+
+test("the integration job prepares locked PDF dependencies before starting parallel contract peers", () => {
+  expect(workflow).toContain("uv sync --locked --group pdf --no-build");
 });

@@ -315,3 +315,345 @@ Red — npm run test:integration failed on missing job-local signed setup and la
 Exercised the installer as an unprivileged user on emulated Ubuntu 24.04 AMD64 after the local ARM container failed to launch. The bundled psql required a newer libpq. Exposed only the four fixture tools. Verified two fresh PostgreSQL 17.12 startups, database creation, a private socket query through Ubuntu's own client and shutdown. A timed setup took 5.58 seconds. No service installation on the host. The runner still requires its signing key and system libraries.
 
 The same first group took 23.75 seconds sequentially and 13.43 seconds with concurrency two. Other pairs of concurrent journeys completed their groups in 10.84, 10.97 and 11.00 seconds. Compared names and counts with the prior run. Every journey appeared once. Invalid concurrency was rejected. npm run verify passed 131 Vitest checks, five Python tests and all 40 sequential Chrome journeys. No test timeout, threshold or cluster isolation change. Additional runner usage and CPU contention need hosted measurement. Roll back by reverting workflow, installer, harness and related CI assertions together. No application or data changes.
+
+## V2.1.2 · Synthetic answer key · 17 December 2026
+
+Local feature/v2-1-2-synthetic-fixtures from 0c8bad3. The [fixture guide](docs/synthetic-fixtures.md) describes ten tuning inputs and three reserved examples. The SHA-256 of the manifest is 114c48f1a1d2f040221baaac7527182b2cc2da72df4fee4dddb465e12944ce21. The fixed input bytes and independently entered reference rows are canonical. The comparator has no production dependency. No parser or financial writes are enabled.
+
+Red — uv run --locked pytest tests/corpus -q first lacked a comparator. A totals-only comparator then accepted all 11 deliberate corruptions. Strict ordered comparison rejects each, including a one-cent error and a missing debit/refund pair. Added explicit tests for incomplete page sets, clipped direction, pending status and input integrity. Artwork was authored separately with ReportLab 4.4.10, Pillow 13.0.0 and Poppler. Inspected rendered pages and checked text and image layers with pypdf 6.21.4. No project dependencies added. Remove the corpus, narrow image exceptions and related documentation together to roll back. Independent hidden QA cases and actual extraction accuracy remain open.
+
+Full local npm run verify passed 131 Vitest checks, 21 pytest cases and 40 Chrome journeys. A separate offline worker checkout using the local uv cache passed all 21 cases. The manifest freezes bytes across checkouts using explicit Git attributes.
+
+## V2.1.3 · Local batch intake and storage
+
+Branch feature/v2-1-3-batch-intake from 0c8bad3 carries the local V2.1.2 fixtures. [Intake guide](docs/intake.md) covers opt-in operation, limits, recovery and rollback. SHA-256 of the ordered shasum -a 256 output for backend/src/imports/_.ts and backend/tests/intake_.ts is 262162e79eed3cf4b6a5fd6f0a3151ea8669b54b35b581a39f2966c9171a5cb2.
+
+TDD started with a missing route returning 404 instead of 202. Tests also exposed acceptance of a symlink root, a stream truncation error, a changed reservation reply on replay and a revoked session accepted during transfer. Nine intake tests now pass including interruption at seven of ten, concurrent reservations, a lost reply, the exact 12 MiB boundary and one byte over. Disposable PostgreSQL verified fresh and populated upgrades, migration failure rollback and old receipt replay. Restart recovery after a forced insert failure removed the orphan and kept committed bytes.
+
+Pinned @fastify/busboy 3.2.7 from npm (MIT, lockfile integrity, no new transitive dependencies) behind the upload adapter for streaming multipart parsing with backpressure. Replace it there to change parsers. Node 24 npm ci and npm audit --omit=dev passed with zero reported vulnerabilities. Independent security review remains open.
+
+Local npm run verify passed 140 Vitest cases, 21 Python cases and 40 Chrome journeys. Synthetic only. Two unexpired batches per owner can tie up both reservations for seven days. Expiry blocks further uploads. Deletion, cancellation, job delivery and upload UI remain pending. No real ingestion, hosted CI, live migration or publication.
+
+## V2.1.4 · Durable delivery · 17 December 2026
+
+Local feature/v2-1-4-durable-delivery stacks on 518c561 after V2.1.2 and V2.1.3. Candidate tree before this log is 2fad5c29cff288356aac13699d9c4a9c7ebedd11. SHA-256 of ordered shasum -a 256 output for changed paths excluding docs and this log is 6db701c2f7666a14077d1e3cfbe26c7375e12bc00abc50297667da311aecce71.
+
+- Red and green. The [database suite](backend/tests/job-processing/delivery.test.ts) initially found no delivery schema after a seeded v10 upgrade and no consumer contract. The Python manager and PostgreSQL adapter were absent in pytest and the offline cross-runtime test. The integration workflow lacked PostgreSQL setup. Focused Vitest and pytest reruns passed after implementation.
+- Adversarial cases. A malformed slots value blocked later work, an expired claim invoked the decoder and an owner could reopen a published job. The migration handles malformed records within a bounded scan, Manager.run_once checks expiry before decoder invocation and restrictive row policy protects terminal states. Direct adapter tests brought isolated Python coverage from 86% to 99% without changing thresholds.
+- Design review. PostgresQueue and the Queue port separate transport from decoder supervision. Database functions lock only during state changes. consumeNext validates the frame under the job lock and commits one publication by changing the existing row. cancelDelivery competes on that same row. Real competing sessions exercised both orders. Manual posting stayed available during lease loss. [Delivery notes](docs/extraction.md) cover provisional timings, privilege grants, failure behavior and rollback.
+- Dependency. Pin Psycopg and its binary distribution 3.3.10 from PyPI with wheel hashes in uv.lock. Installed metadata reports LGPL-3.0-only. Binary wheels avoid a host libpq setup and include CPython 3.13 Linux x86-64 and ARM64 builds. Windows additionally resolves tzdata. Replace the PostgreSQL adapter to remove this dependency. Local uv audit --locked --no-dev reported no known advisories. Bundled library and distribution review remain open.
+
+Local npm run verify passed 28 Python cases, 145 Vitest checks and 40 Chrome journeys. Separate npm run verify --workspace backend passed 102 tests and npm run verify:integration passed 21. Node 24, Python 3.13 and disposable PostgreSQL 17 only. No hosted CI, production migration or real documents. Synthetic tests invoke a single manager cycle and consumer explicitly. No deployed poller, OCR, sandbox or retention cleanup. Independent security assessment remains open. Next planned task is decoder containment.
+
+## Domain organization · 17 December 2026
+
+JP requested reviewable paths across projects. The live standard and PR checklist now cover domain ownership, role-specific filenames, native React and Python conventions, dependencies and matching tests. Existing projects adopt the rule incrementally. Documentation only on b6acdce. Verified formatting, documentation links and diff whitespace. No runtime or schema change.
+
+## Readability and simplicity · 17 December 2026
+
+JP made clarity and simplicity high-priority acceptance criteria across projects. The standard and review checklist require a success and failure walkthrough, explicit safety boundaries and removal of unnecessary indirection. Documentation only on 2190d5b. Formatting, link validation and whitespace checks passed.
+
+## Backend domain structure · 17 December 2026
+
+Local chore/backend-domain-structure stacks on b6acdce and the two standards commits. The tree before this entry is 73ed77b8680af957a0ca9daef5cd4bc4ef2b28dd. See the [review map](docs/architecture.md) for the capability folders. The existing frontend and Python trees adopt the standard on related work. No dependency, public URL, schema or storage key change.
+
+- Baseline and red. All 102 backend tests passed before the move. Running Vitest on [structure checks](integration/repository/structure.test.ts) exposed ambiguous paths and the posting to operations to posting cycle. Extracting owner checks, shared refusals and operation keys removed the cycle with plans as well. All three checks passed after restructuring.
+- Review. Follow [accept](backend/src/document-intake/document.service.ts) from the transfer slot through session revalidation to the receipt. A failed upload removes staging bytes. Unknown commit outcomes still require recovery. Posting keeps the owner lock and replay check before eligibility decisions. Its repository writes the entry, audit and receipt in the same transaction. Read-only database checks and writes are separate from HTTP handlers. Additional files make persistence boundaries visible without adding a dependency container or forwarding modules.
+- Characterization. Compared 71 SQL string literals before and after, regenerated the wire schema and compared all 11 ordered migration checksums from compiled builds. All matched. SHA-256 of the JSON migration version and digest list with trailing newline is 09d088f4e969ecacff6bdb0300f268e7075d1430e68bca537be9a5a6bcfa083f. Existing test bodies were preserved apart from the relocated child process path and added missing receipt assertions.
+- Coverage. The initial standalone gate exposed uncovered receipt fallback and plan handler paths after separation. Added a missing receipt check before posting and a session, replay and conflict [plan route test](backend/tests/financial-planning/financial-planning.routes.test.ts). The unchanged standalone gate passed 103 tests with 98.33% line coverage. The integrated gate also required formatting the moved rehearsal imports.
+
+Full local npm run verify passed 149 Vitest checks, 28 Python tests and 40 Chrome journeys using synthetic data. Formatting, documentation and whitespace checks passed on the final log and guide. Revert the refactor commit as a unit for rollback. No migration or additional service is needed. No hosted run, publication or independent review.
+
+## Result queue boundary · 17 December 2026
+
+Local feature/delivery-hardening from 96d1c53. Tree before this entry 72122cf6b18b288730ddfe17d6f003b6a23e7afc. The [independent consumer test](backend/tests/job-processing/result-consumer.test.ts) failed on pool.connect. ResultQueue now supplies trusted metadata to consumeNext. The PostgreSQL adapter owns atomic settlement, locks and rollback. Provider-independent tests cover valid and mismatched attempts. PostgreSQL races and offline restart still pass. Intake remains PostgreSQL-backed. Local npm run verify passed 150 Vitest, 28 Python and 40 browser cases. Revert this change with its callers to roll back. No publication.
+
+## Shared delivery timing · 17 December 2026
+
+Local tree 8b092e8294423f81e92ffa05444a762b4601e0b4 before this entry, following 8825147. The delivery test first found no policy relation and the Python adapter test found no heartbeat on Claim. Migration 12 now controls lease and attempt lengths, heartbeat and retry delays in one restricted record. One initial attempt plus the number of delays determines exhaustion. A custom schedule and rejected worker writes passed. The [policy notes](docs/extraction.md) cover default values, upgrade order, the new getter grant and rollback. No v11 edits. Disposable databases only. Local npm run verify passed 151 Vitest, 28 Python and 40 Chrome cases. Independent permission review and deployment remain open.
+
+## Continuous worker lifecycle · 17 December 2026
+
+Local candidate e1da36e76cf157cdf75d5ea65436b08e8bb5896b before this log on 1ca8bae. The [worker tests](intelligence/tests/messaging/test_worker_supervisor.py) began with a missing serve entry point. The loop reuses a healthy session, sleeps when idle and backs off after connection loss. The POSIX supervisor stops polling, drains active work and requests cooperative cancellation at 15 seconds. Unexpected process failures remain the deployment supervisor's responsibility. See [worker lifecycle](docs/extraction.md) for timing choices, limitations and rollback.
+
+The real synthetic peer received SIGTERM during decoding and committed before exit. Two additional disposable PostgreSQL checks delivered jobs across an idle gap with one attempt each, then forced a manager session disconnect and observed a new session and clean idle shutdown. No production service, real decoder, credentials or private data used. Hard termination of noncooperative decoders remains V2.1.5. Local backend verification passed 105 tests. No hosted CI or independent security assessment.
+
+Final npm run verify passed 151 Vitest checks, 32 Python cases and 40 Chrome journeys. Python coverage was 98%. No coverage thresholds changed.
+
+## Database ownership standard · 17 December 2026
+
+JP requested explicit connection ownership and application configuration. The live cross-project standard covers lifecycle, bounded capacity, secret boundaries, transaction safety and failure tests. Documentation only on 6435f70. Formatting, links and whitespace checked locally.
+
+## Backend connection ownership · 17 December 2026
+
+Local chore/database-infrastructure on 3fee70a. Before extraction, the structure test reported connection lifecycle calls in Ledger and the new transaction test read a zero statement timeout. The [connection manager](backend/src/infrastructure/database/connection.manager.ts) owns bounded pool creation, checkout, abort, release and shutdown. Startup owns each pool. Ledger selects a separate [financial transaction policy](backend/src/infrastructure/database/ledger-transaction.manager.ts) to preserve admission, isolation, the single safe retry and uncertain commit handling. Uploads have a longer PostgreSQL 17 transaction budget because they stream. No new migrations or dependencies.
+
+The first standalone gate exposed missing coverage of failed commits in the standard manager. A deferred constraint now forces a real commit failure and verifies one attempt, no persistence, discarded client and subsequent pool usability. Repeated rollback, late checkout, shutdown and existing saturation and deadline tests passed. Local npm run verify --workspace backend passed 108 tests with 98.49% line coverage. Roll back code and fixture wiring together. The application still accepts an injected pool and does not shut down resources owned by its caller.
+
+A separate two-role saturation check held all four clients in each pool, rejected both fifth checkouts and confirmed correct role and timeout after release. Combined verification evidence follows the three application entries.
+
+## Intelligence database infrastructure · 17 December 2026
+
+The initial worker lifecycle test could not import the infrastructure package. [open_connection](intelligence/src/intelligence/infrastructure/database/connection_manager.py) now owns one dedicated autocommit connection per serial worker and closes it on error. The supervisor retains backoff and shutdown. Worker-local defaults live in [app_config.py](intelligence/src/intelligence/config/app_config.py). Queue retry policy remains database-owned. The new test checks exact driver options, cleanup and safe errors. Locked Ruff, strict mypy and pytest passed 34 cases with 98% coverage. No pool, schema or dependency added. Revert the worker wiring and settings together to roll back.
+
+## Public browser settings · 17 December 2026
+
+The browser config test first lacked a module and then caught the request timeout still embedded in the API client. [app.config.ts](frontend/src/config/app.config.ts) now holds only the same-origin API prefix, request timeout and session poll interval. The exact-key test rejects additional settings until explicitly reviewed. No runtime secret or host override. Rebuild the bundled client after changing or reverting settings.
+
+Combined local npm run verify on tree 93be8a80adf53812c86123040196074404e4a8c7 before these log entries passed 156 Vitest checks, 34 Python cases and 40 Chrome journeys. Frontend coverage passed all 23 tests. No publication, hosted CI, migration, private data or deployment. Independent review remains pending.
+
+## Portable engineering practice 1.0 · 17 December 2026
+
+JP requested a reusable process across projects. The starter separates transferable rules from the project's own tools, permissions and resource settings. A project record captures setup and verification. A learning procedure covers corrections, counterexamples and versioned adoption. The live standard and contributor entry point require independent judgment and handoff review. Documentation only on cc90053. Verified detached copy, internal links, formatting, repository documentation and diff whitespace. No runtime change or external publication.
+
+## V2.1.5 · Private source access · 17 December 2026
+
+Local feature/v2-1-5-decoder-containment stacks on 04ff883. The source test first failed to import the adapter. The POSIX store revalidates the job and opens only a regular, single-link file under the configured private owner directory. A second publication link left after interruption must be reconciled before reading. Verified exact 12 MiB and one extra byte, aliasing, permissions, identity, special files and cleanup. Locked Python verification passed 43 tests. Trusted parent directories and a read-only staging mount remain deployment requirements. No live worker.
+
+## V2.1.5 · Raster allocation policy
+
+The new budget import failed before implementation. Locked Python verification passed 45 tests after adding page, cumulative pixel and padded RGBA byte checks. These provisional limits are synthetic guardrails. A future decoder must call reserve before native allocation. No parser is enabled.
+
+## V2.1.5 · Bounded decoder pipes
+
+The process test failed on the missing exchange function. Concurrent input and output prevent blocked producers. Read at most the frame cap plus one byte before rejecting. On cancellation kill the local client and drain its pipe. Real Python subprocesses covered exact and excess output, infinite writes, failure after partial output, timeout and recovery. Python verification passed 49 tests. Killing a CLI alone does not prove container cleanup.
+
+## V2.1.5 · Isolated worker adapter
+
+The missing IsolatedDecoder failed test collection first. The manager binds canonical reply bodies to the trusted claim and admits one active decode. The optional Podman adapter disables pulls, networking, writable root, image volumes, proxy forwarding and runtime logs. A named attempt has a runtime deadline and targeted removal on cancellation. Python verification passed 53 tests with a substituted CLI. A trusted, dedicated rootless engine is required. No new dependency or runtime wiring was enabled.
+
+## V2.1.5 · Rootless rehearsal
+
+A synthetic probe observed the runtime's automatic RHSM directory under /run/secrets. Masked the directory and disabled host mappings. The mode bit check on /tmp was misleading on a read-only mount, so the test attempts a real write. Both explicit Podman tests passed, including a stalled child, excess output, removal and subsequent work. The Python gate passed 53 tests. Only the existing local Linux arm64 BusyBox 1.37.0 (GPLv2) fixture was used. No image downloads.
+
+## V2.1.5 · API-to-container rehearsal
+
+The opt-in delivery assertion first found dummy instead of isolated. With CC_TEST_PODMAN=1 the Python peer now opens the actual synthetic owner directory after the API stops. The BusyBox fixture checks the five staged bytes before returning invented evidence. The manager drains on SIGTERM, the application consumes exactly once and the ledger remains unchanged. The isolated delivery run and the ordinary database and delivery suites passed on disposable PostgreSQL 17. The ordinary path keeps its in-process dummy and requires no Podman.
+
+## V2.1.5 · Resource boundary measurements
+
+All three explicit Linux trials passed. A 64,000,000-byte allocation succeeded. Separate allocations of 134,217,728 and 134,217,729 bytes both exited 137 because the 128 MiB cgroup includes the process itself. Sleeping for eight and nine seconds both exceeded the inclusive launch-to-reply deadline. The next synthetic request succeeded and no additional named containers remained.
+
+## V2.1.5 · Fail closed on uncertain removal
+
+Review exposed two regressions in the failure path. A simulated removal error first surfaced raw OSError, eligible for retry. A failed cleanup after lease loss was swallowed by gather. The adapter now reports a fixed fatal error and the manager propagates it without completing the lost job. Python verification passed 55 cases and the three explicit rootless checks passed. The runtime backstop still applies if the client disappears.
+
+## V2.1.5 · Upload configuration
+
+The restricted configuration test first accepted a disabled PNG. The cross-runtime check initially lacked maxFileBytes. Backend appConfig.upload now owns format selection and intake limits. Signature validation and one-file multipart semantics stay in the parser. No change to approved values, PostgreSQL schema or retention. Nine intake cases, TypeScript checks, the cross-runtime contract and isolated delivery passed.
+
+## V2.1.5 · Local handoff · 17 December 2026
+
+Reviewed the changes from 04ff883 through the candidate tree 76604f0789b3c1330339bed0ffeb6b1a6be75f88 before this evidence entry. Local npm run verify passed 157 Vitest cases, 55 Python tests at 98% coverage, 40 Chrome journeys, lint, formatting, types, documentation and builds. The three additional rootless trials and opt-in API delivery run are separate from that gate. See [containment rehearsal](docs/extraction.md) for exact commands, image, constraints and rollback. No private data, installs, hosted CI, production migration or publication. Independent security review, native allocation enforcement, dedicated launcher permissions and deployment controls remain open. The next planned slice evaluates screenshot OCR. Preserve the actual write probe and test failed teardown on lease loss whenever changing the runtime.
+
+## Financial planning module rename · 17 December 2026
+
+Local refactor/financial-planning stacks on a846a9f. Renamed the [backend module](backend/src/financial-planning/financial-planning.service.ts), matching tests, shared contract and React settings component together. The API path, payload fields, database schema and financial behavior remain unchanged. All 20 planning cases passed before and after the move, including unauthorized access, retry and conflict cases. Four repository structure checks passed. Reviewed the diff and checked stale imports and links.
+
+Tree 1b15d28959b5c78fb5ca4e3b946d80de69509602 before this log entry passed npm run verify with 157 Vitest cases, 55 Python cases and 40 Chrome journeys. Separate npm run verify --workspace backend and npm run verify --workspace frontend passed 109 and 23 tests respectively. Local synthetic verification only. No independent assessment, publication or deployment.
+
+## Naming in context · 17 December 2026
+
+Updated the mandatory standard, portable starter and PR checklist to require meaningful names at the point of use. Reviewed domain, action, quantity, permission and short local examples. Documentation only. Existing code and external contracts are unchanged.
+
+## Semantic naming · Shared contracts · 17 December 2026
+
+Local refactor/semantic-naming stacks on 0fbf2f4. Renamed internal types, helpers and validation schemas with their importers. Preserved serialized names, discriminators and the existing receipt and snapshot shapes. All 157 Vitest cases, types and documentation checks passed. No migration.
+
+## Semantic naming · Backend
+
+Renamed operations including confirmOrCancelOperation and removeUnregisteredStagedFiles. Owner revisions now have descriptive names internally. Retained l and r in PostgreSQL and serialized snapshots. Type checking caught the route's literal Pick key during the move. Backend verification passed 109 cases with existing thresholds and integration checks passed.
+
+## Semantic naming · Workspace
+
+Named state setters, reset operations, financial form values and currency conversions. Preserved the compact revision keys when submitting reviewed changes. Formatting moved line coverage below the existing threshold. Added eight CAD characterization cases. The frontend gate passed 31 cases at 17.92% lines with unchanged thresholds. All 40 Chrome journeys passed.
+
+## Semantic naming · Intelligence
+
+Changed Python symbols and module paths while preserving SQL function names, frame contents and retry behavior. Locked Ruff, mypy and all 55 Python tests passed with 98% coverage. Three explicit rootless Podman trials and both cross-runtime checks passed, including isolated delivery. Returned the test machine to its stopped state.
+
+## Semantic naming · Test scenarios
+
+Renamed ledger fixtures, approval and safety suites, extraction cases and the browser runner. Fill and submit are separate actions. Preserved test registration, shards and Python fixture keys. All 165 Vitest cases and 40 Chrome journeys passed with no skips. Types, lint and documentation checks passed.
+
+## Semantic naming · Prototypes and tooling
+
+Moved the synthetic front end into ui-prototypes, clarified scenario types and component names and renamed the documentation verifier with its negative tests. The 31 frontend cases and 23 repository checks passed. Local Chrome rendered the overview, review centre and repayment entries without page errors. The study remains separate from the application build.
+
+## Semantic naming · Regression review
+
+Line wrapping exposed a small drop in backend line coverage. Characterized the existing rejection paths for invalid operation keys, missing reasons, repeated posting and implicit category reassignment. Verified the original receipt and complete ledger snapshot survive, with no new receipts. All 110 backend cases passed at 98.76% lines and 95.43% branches without threshold changes.
+
+## Semantic naming · Final verification · 17 December 2026
+
+Reviewed the local stack from 0fbf2f4 through tree 4e8ec7e79f05cad2a43d18ed70e3dfe4e11168c4 before this evidence entry. The first verification run recorded 157 Vitest, 55 Python and 40 browser cases. Final JOURNEY_CONCURRENCY=2 npm run verify passed 166 Vitest, 55 Python at 98% coverage and 40 Chrome journeys without skips, plus lint, formatting, types, builds and documentation. Backend and shared coverage reached 98.76% lines. The standalone frontend gate reached 18.23% lines. Browser journeys are separate from unit coverage. No threshold changed.
+
+Checked public keys, selectors, rejection paths and literal changes separately from compilation. Owner revision fields use readable internal names and map back to l and r. The receipt lookup remains read-only. The resolution path still prevents a late write under the owner lock. The queue adapter retains its SQL contract. No HTTP route, migration, wire schema or frozen baseline changed. Internal imports moved together. Roll back the stack in reverse order if needed. Keep contract mappings explicit and review shorthand properties when renaming variables. Local synthetic verification only. Independent review and hosted CI remain separate. No publication.
+
+## Frontend unit coverage · Transaction entry · 17 December 2026
+
+Local test/frontend-behaviour-coverage stacks on cc277c6. The baseline had 31 tests and 18.23% lines with no TSX executed. The initial component test could not load its DOM environment. Added npm development dependencies jsdom 31.0.1, @testing-library/react 16.3.3 and its DOM peer 10.4.2, all MIT, pinned under the root lock. They run React 19 against Node 24.21 without a browser download. Server rendering cannot exercise state transitions. Remove these dev dependencies with the DOM tests to roll back. Reviewed registry URLs and lock changes including the Babel validator patch. Frontend npm audit reported zero known vulnerabilities. Explicit JS import suffixes allow NodeNext test type checking. A clean frontend npm ci --ignore-scripts and verification passed 36 tests. EntryForm reached 96.96% lines. The full gate passed 171 Vitest, 55 Python and 40 browser cases.
+
+## Frontend unit coverage · Overview and settings
+
+The first category assertion matched the same merchant in two lists. Scoping it to the category verifies the intended interaction. All 47 frontend tests and the full verification suite passed. Overview reached 91.42% line coverage and planning settings reached 98.03%.
+
+## Frontend unit coverage · Workspace
+
+Separated mounting from the existing component so tests can own its lifetime. Verified the moved logic against the original. An initial one-shot offline stub allowed the automatic sign-out retry through, so the test now holds the outage until reconnect. Native browser locks and modal behavior remain covered separately by journeys. All 61 frontend tests, 196 repository Vitest tests, 55 Python tests and 40 Chrome journeys passed.
+
+## Frontend unit coverage · Synthetic prototype
+
+Separated the prototype mount and verified unchanged component bodies. Initial assertions exposed two incorrect assumptions about the fixture. Undo keeps the reason in history and the sample batch holds five of forty rows. Tests now verify those decisions and the separate approval receipt. Both browser entries built from a clean frontend install. All 68 frontend tests, 203 repository Vitest tests, 55 Python tests and 40 Chrome journeys passed.
+
+## Frontend unit coverage · Regression checks
+
+A combined percentage can hide a production regression when prototype tests improve. Keep all source in the combined result and check production independently. With 68 passing tests, a temporary 100% production line floor rejected 426 of 473 lines (90.06%). The final 90% floor passed. Combined coverage reached 865 of 1,064 lines (81.29%) from 18.23%. Both scopes also enforce statement, function and branch floors.
+
+Clean frontend workspace verification passed. Final local verification passed 203 Vitest tests, 55 Python tests and 40 Chrome journeys. Browser journeys are separate from unit coverage. No hosted run or publication.
+
+## V2.1.5 · Receipt integrity and owner-bound leases
+
+An equal-length synthetic substitution reached the recording child. Regression tests failed on changed bytes, missing claim metadata and an unrelated login receiving a lease. Migration 13 scopes all lease operations, with explicit provisioning and no table grant. The manager verifies the immutable buffer on every attempt. Restart tests proved two damaged attempts produced no ready reply, identical restoration published once and persistent damage exhausted retries with no evidence. Local verification passed 56 Python tests, 205 Vitest tests and 40 Chrome journeys. No native model or Podman run. Keep intake-backed extraction disabled pending independent retest.
+
+## V2.1.5 · Unicode compatibility
+
+TypeScript accepted 513, 514 and 1,024 UTF-16 units while Python refused them. Shared mixed, ASCII and supplementary fixtures reproduced the overflow. Both validators now preserve valid text and reject oversized frames across all eleven fields. The generated schema carries the runtime unit annotation. All 17 paired probes agreed. Backend verification and full local verification passed with 205 Vitest, 56 Python and 40 browser tests.
+
+## V2.1.5 · Input pipe interruption
+
+A local child closed stdin before receiving two million synthetic bytes, exited successfully and returned output. The new failing regression now rejects that output on the detected transport failure. Five process tests and the full local verification passed. A successful pipe write alone cannot attest to a child reading every byte. Require a reviewed native wrapper to consume and validate the full input before inference.
+
+## V2.1.5 · Verification discovery
+
+An ignored synthetic checkout returned success with zero lint targets. The revised gate discovered both deliberate lint failures and rejected a missing test population. Added a CI contract regression. Full local verification passed 57 Python tests, 206 Vitest tests and 40 browser journeys. No hosted run.
+
+## V2.1.6 · Comparison preparation only
+
+Added isolated measurement checks after the delivery and validation fixes. A changed answer key initially escaped detection. The scoring helper now verifies its bytes against the pinned manifest and preserves conflicting readings. Six tests cover the engineering partition, substitution, signed multiplicity, timing statistics, altered answers and sign disagreements. Native PaddleOCR and ONNX CPU execution are blocked on approved offline dependencies and model provenance. No model was installed, tuned or measured. No winner. Full local verification passed 63 Python, 206 Vitest and 40 browser tests. Frontend, backend and integration checks passed separately.
+
+## V2.1.6 · Dependency assessment
+
+V2.1.5 accepted on 9410feb after independent retesting. Recorded the measurement and native input requirements in the [benchmark protocol](docs/synthetic-fixtures.md). Proposed publisher-supplied native and ONNX graphs with separate offline CPU environments. Package metadata and model repository identifiers are preliminary. No downloads of packages or models, dependency changes, execution, provisioning or runtime selection. Keep intake-backed OCR disabled.
+
+## V2.1.6 · Synthetic input receipt rehearsal
+
+A ten-byte buffered pipe write can succeed without consumption. A new test first failed to import the missing test-only receipt boundary. The three frozen rasters now pass a bounded EOF, length and SHA-256 check. A 32-byte per-attempt challenge, four-byte big-endian length and digest prefix bind a bounded reply to the expected input. Truncation, substitution, extra bytes, stale challenge, absent receipt and excessive output were refused. Production transport remains untouched. The future trusted launcher must generate a fresh challenge, check process exit, enforce deadlines, validate the body and confirm removal. This in-memory rehearsal cannot certify native consumption or containment.
+
+Local verification using existing dependencies passed 65 Python tests, 206 Vitest tests and 40 browser journeys. No third-party OCR execution.
+
+## V2.1.6 · Synthetic recognition decoding
+
+A regression first failed on the missing CTC decoder. The test-only helper collapses adjacent labels before removing blanks, preserving repeated digits separated by blanks. Negative and out-of-range classes fail the entire reading. The focused receipt and decoding tests passed. The first lint run caught a bare assertion, replaced with explicit test failure. Application dependencies, ingestion and production processing remain unchanged.
+
+Local verification passed 68 Python tests (98% coverage), 206 Vitest tests (97.54% statements), and all 40 Chrome journeys. On three frozen rasters both graph loaders produced equal text and boxes on the final cold pass, retaining all nine signed amounts. Two earlier native statement attempts timed out, including one combined cold and warm run. Both exceeded 128 MiB observed Mac RSS. No Linux qualification or runtime selection.
+
+## V2.1.6 · Decoder memory ceiling
+
+JP approved 512 MiB per synthetic decoder. The launcher regression first observed 134217728 instead of 536870912 bytes. Changed the worker configuration only, retaining equal memory and memory-plus-swap limits, serial admission and the eight-second deadline. Revert the setting and paired expectations to restore the historical 128 MiB trial.
+
+Local npm run verify passed 68 Python tests, 206 Vitest tests and 40 journeys. The existing rootless Linux ARM64 BusyBox rehearsal admitted both former boundary sizes, killed allocations at 512 MiB and one byte over, and recovered. The VM went offline during the first recovery check. The cause remains unconfirmed. After restart all three probes and both delivery tests passed. Restored the stopped VM. This tests enforcement separately from model feasibility on Linux AMD64.
+
+## V2.1.6 · Detector memory
+
+The original synthetic detector tensor builder exceeded the 15,007,744-byte traced allocation ceiling on a 960-square input at 55,363,928 bytes. Precomputing all 256 byte values per channel and writing one FP32 plane at a time reduced the peak to 14,814,496 bytes. All intensities match the original rounding exactly. No storage, execution, queue or application dependency change.
+
+Three offline benchmark tests, Ruff and strict mypy passed in the dedicated environment. All 18 Apple Silicon ONNX processes succeeded. All 85 regions across three fixtures retained exact text, order, boxes and confidence. Median peak RSS fell by 18–26 MiB depending on input. Keep the original worker as the comparison baseline. Linux AMD64 model qualification remains open.
+
+Local npm run verify passed 68 Python tests (98% coverage), 206 Vitest tests (97.54% statements) and 40 browser journeys. Separate frontend verification passed 68 tests. No publication.
+
+## V2.1.6 · Targeted raster enhancement
+
+The original-only control failed four of five initial checks, losing suspect regions, invalid coordinates and retry accounting. Later regressions exposed retry errors escaping and agreement on a lone sign lacking an unresolved flag. The offline module now preserves originals and competing readings at the same source position. Only suspect regions receive a contrast stretch or enlargement. Omit the second pass to reproduce the baseline. Storage, execution adapters and production code are unchanged.
+
+Nine final ONNX processes on Apple Silicon matched the frozen pilot coordinates and transforms after full original recognition. Across the three synthetic originals, three of 85 regions were retried. One signed amount stayed below the provisional confidence threshold and two dashes remained ambiguous. No corrections or conflicts occurred. Conflict handling was exercised with a simulated sign reversal. Keep this experimental until separate accuracy and Linux qualification evidence exists.
+
+Local checks passed 11 offline tests in each OCR environment, Ruff, strict mypy, 68 application Python tests (98% coverage), 206 Vitest tests (97.54% statements), 40 browser journeys and the separate 68-test frontend verification.
+
+## V2.1.6 · Synthetic amount stress benchmark
+
+Tests first failed on the absent generator and scorer. The pilot's faded sign region also altered the first digit. A pixel-level regression demonstrated the overlap. Kept the pilot under a separate prefix label and added isolated glyph fades. Freeze the signed strings and encoded images before running inference. Score once per printed position regardless of repeated calls. This benchmark changes no application, receipt or retry policy.
+
+ONNX on Apple Silicon completed 42/42 processes including one warm repeat each. All 14 truncated deliveries were rejected. On the final 112 engineered positions there were 71 exact matches, 28 wrong single readings and 13 ambiguous bands. No retry recovered a wrong sole candidate. One faded prefix produced the same wrong digit twice and retry confidence exceeded 95%. Missing signs also escaped the trigger. Never use confidence or repeated agreement as a correctness guarantee. Keep automatic replacement disabled. Target Linux qualification and fresh independent evaluation remain outstanding.
+
+Local verification passed 17 offline tests in each OCR environment, Ruff, strict mypy, 68 Python application tests (98% coverage), 206 Vitest tests (97.54% statements), 40 browser journeys and the separate 68-test frontend check.
+
+## V2.1.6 · Local acceptance scoring
+
+Four failing checks captured nonpositive and Boolean timing placeholders and a missing ordered comparison. The offline scorer now rejects those samples and verifies source digest, page, slot, raw amount and order separately from the multiset. Reversals, repeated slots, substitutions and precision changes fail. No inference, application configuration or deployment change.
+
+Local npm run verify passed 72 Python tests (98% coverage), 206 Vitest tests (97.54% statements) and 40 browser journeys. Separate frontend verification passed 68 tests. The 17 optional tests passed in both environments. Rootless Linux ARM64 passed three inert probes and both synthetic delivery checks. Restored the stopped VM.
+
+On Apple Silicon, 90 ONNX launches with two original readings each completed within eight seconds. Per raster the first 20 cold readings and all 30 warm readings were scored separately. Ordered signed readings matched on the reference set. This does not override the stress failures. Neither runtime qualifies yet. Native Linux AMD64 measurement, equivalence and independent review are outstanding. No intake, rollout or OCR tuning.
+
+## V2.1.6 · Qualification timing
+
+On 20 December 2026 the owner moved native Linux AMD64 OCR qualification to deployment readiness. It remains untested. The frozen results, runtime selection status and intake restrictions are unchanged. Documentation only.
+
+## V2.1.7 · Synthetic PDF tooling
+
+JP approved the optional pdf group. Locked pdfplumber 0.11.9, pypdfium2 5.13.0 and six transitive dependencies. Verified a separate CPython 3.13.18 environment with uv sync --locked --no-build --group pdf and uv pip check. Keep the application dependency set unchanged. No intake wiring or OCR.
+
+## V2.1.7 · Printed pagination
+
+The failing pagination import preceded 14 focused tests. The first implementation failed on an eager forward reference. Deferred annotation evaluation fixed it. Labels 1 and 3 of 3 now expose gap 2. Absent, contradictory, repeated and out-of-order numbers remain unknown. Local npm run verify passed 86 Python, 206 Vitest and 40 browser checks.
+
+## V2.1.7 · Positioned digital evidence
+
+The missing adapter failed first. Synthetic statement tests then exposed zero-width and rotated zero-height character placeholders. Keep them separately without inventing coordinates. A short read ending in a valid PDF trailer was incorrectly accepted. The adapter now checks the seekable snapshot size before parsing. Replayed the frozen comparison after this change with unchanged results.
+
+The opt-in pdf verification group runs in the intelligence workflow and verification container. The digital reader uses one whole-document pass. The raster contract remains separate. No intake change. The three-page chequing, two physical pages with a gap and two-page reserved card produced the expected 13 signed observations across both readers. PDFium recovered a bullet that pdfplumber could not position. Keep pdfplumber for word grouping and ruled cells. Preserve deployment and independent security gates. Roll back by disconnecting the optional adapter and reverting its verification group changes.
+
+Local npm run verify passed 103 Python tests with 96% combined coverage, 206 Vitest tests with 97.54% statements and 40 browser journeys. Separate frontend verification passed 68 tests. No threshold changes. No hosted CI run or deployment.
+
+## 2026-12-20 · V2.1.8 · Bounded scan rendering
+
+The renderer tests initially failed on the missing adapter and then exposed an unsupported RGBX PNG mode. PDFium now renders a four-byte RGBA crop against the document budget. Verified full scans, the mixed body below the digital header, refused allocations and stream cleanup. Local npm run verify passed with 107 Python tests and 96% combined coverage. Six synthetic crops also passed the offline ONNX smoke check. No intake wiring.
+
+## 2026-12-20 · V2.1.8 · Mixed evidence and retry
+
+The initial tests failed on the missing extractor. Sorting every word by height then displaced the header currency. Preserve embedded order during interleaving. Additional failing cases exposed duplicate unreadable markers and unbounded comparisons. The 12 focused cases now pass, including disagreement, page gaps and a simulated page-19 interruption. Each attempt reports counts only and returns evidence after the final page.
+
+Offline ONNX returned the expected 12 signed amounts across six synthetic pages. An invisible layer added to the first scan left all pixel hashes unchanged. It supported one amount and contradicted the other. Both printed charges survived exactly once. This verifies the specific examples only. Keep private evidence separate and intake disabled.
+
+Local npm run verify passed with 119 Python tests at 96% combined coverage, 206 Vitest cases and 40 Chrome journeys. Separate frontend verification passed 68 tests and the build. Formatting, documentation and diff checks passed. No thresholds changed.
+
+## 2026-12-20 · V2.1.9 · Financial layout recognition
+
+From intelligence, pytest -q tests/financial_layout first failed on the missing recognition API. The first implementation dropped an undated row after a section change. Offline replay also showed stray punctuation breaking a wrapped description. New red cases caught a lost detached sign, split FX, posting-only dates, contradictory date and column evidence, a merchant misread as a date, lost digits and an oversized combined description. All 18 focused cases passed. Keep signs adjacent to amounts and ignore overlapping punctuation only on non-monetary lines. Numeric merchant names are a counterexample to broad date matching.
+
+Verified code tree 4bcf89bb796584d0365ea5c233e0c92de9a9ca1b against parent e6290fd. Local npm run verify passed with 137 Python cases at 97% combined coverage, 206 Vitest cases and 40 Chrome journeys. Separate frontend verification passed 68 tests and its build. The synthetic replay compared 31 development and six reserved engineering rows by location before matching, with no missing, additional or differing rows for date, description, amount, balance and FX. One clipped amount remains unresolved. Status evidence is partial. No independent qualification, intake, normalization, persistence or publication. Roll back by removing the isolated module and its tests.
+
+## 2026-12-20 · V2.1.10 · Atomic document results
+
+Focused Vitest delivery tests on disposable PostgreSQL first found no draft table and an error reply marked published. V14 preserves validated V13 results, separates terminal errors and clears terminal payloads. The consumer now writes ordered structured evidence under the locked receipt and settles within the same transaction. A forced exception after both rows restored ready state with zero drafts. Replay after commit produced one draft, retaining duplicate observations and no ledger events. Checked upgrade, expiry, cancellation, owner isolation and worker denial. Local npm run verify passed 137 Python cases, 209 Vitest cases and 40 browser journeys. No existing database upgrade or worker activation.
+
+## 2026-12-20 · V2.1.10 · Source access and lifecycle
+
+The focused source-lifecycle test first failed on a missing service. Verified authenticated no-store inspection, same-size substitution, truncation, cross-owner denial, review completion, discard replay, lost originals, restart, exact cutoff while reading and failed deletion on disposable PostgreSQL and temporary synthetic storage. Five acknowledged drafts survived. The first coverage run exposed untested timer callbacks. Added an overlapping poll, failed storage retry and shutdown test without changing thresholds. The access cutoff is independent of successful physical deletion.
+
+Verified tree 37b49559aab40df9b9518b3bc8e8c76b03d80cd8 on d0e2934. Local npm run verify passed 137 Python cases, 211 Vitest cases (97.48% statements and 95% branches) and 40 Chrome journeys. Separate frontend verification passed 68 tests and its build. The default app has no intake root. Use disposable databases for migrations. Disable intake to stop new requests, retaining a supervised cleanup path for staged files. No production, backup, physical erasure or independent QA/CSO assurance.
+
+## 2026-12-20 · V2.1.11 · Batch progress and actions
+
+The new batch-actions Vitest case first found missing job status. Further red tests caught missing capability discovery and a decreasing revision after replacement. V16 preserves the initial reservation for exact replay. The owner lock, transfer exclusion and unfinished job locks serialize action receipts, stale revision checks and replacement with a fresh slot. Count historical receipts and settled jobs so replacing a slot advances the revision. Cancellation preserves published work and prevents further transfers. No retention extension.
+
+An overlapping verification rebuild removed browser assets mid-test. The separate final npm run verify completed with 137 Python cases, 212 Vitest cases and 40 Chrome journeys. Run builds serially when they share frontend/dist. Disposable PostgreSQL only.
+
+## 2026-12-20 · V2.1.11 · Documents and return journey
+
+The focused frontend tests failed on missing Documents, then on operation-key reuse, missing pause and expiry controls and an absent safe-to-close message on completed batches. Reuse the same reservation through uncertain replies. A deliberate new selection starts a fresh intent. Validate snapshots before showing progress, clear session state on logout and abort pending reads on unmount. Reselect in the original order. Size and format cannot prove the identity of an unreceived file.
+
+The first Chrome attempt timed out on the absent capability. In the isolated rehearsal only, two explicit flags enable temporary intake or deterministic reader replies. Verified keyboard upload of eight synthetic PNG signatures and two PDF signatures, return in a second authenticated session, logout, four successes with one unreadable document, then replacing only the fifth. Inspected light and dark views at phone and tablet widths. CSS zoom simulated 200%. No physical device, real documents, live OCR, hosted CI or publication.
+
+Tree a31c203999779a8692d34c23aa417f60a32b48a1 on 7279ec4 passed npm run verify with 137 Python tests, 222 Vitest tests and 42 Chrome journeys. Separate npm run verify --workspace frontend passed 78 of those Vitest tests. No thresholds changed. Use the default application without a configured intake root to leave the capability off.
+
+### V2.1.12 · Synthetic document delivery rehearsal
+
+The mapper tests first failed on a missing module. The five-file contract then failed at the absent Python peer. The CI check failed because integration did not prepare the locked PDF group. Added a v1 projection, a test-only digital PDF peer restricted to pinned bytes and the existing PDF group in the integration job. No live worker wiring.
+
+Reviewed tree `ea990dcc9a9596d2ed95628d0f214dddde79c229`. The owner uploads five slots. The manager verifies the snapshot and binds delivery identity. One encrypted file fails independently. Four drafts retain 19 rows, including the repeated statement and an explicit page gap. Replies drain once. Seeded financial records have the same digest before and after. Temporary files are removed on exit. A separate verified checkpoint is absent from this schema.
+
+Local `npm run verify --workspace frontend` passed 78 tests (82.26% statements). `npm run verify` passed 144 Python tests (97% combined), 224 Vitest tests including the frontend (97.36% backend/shared statements, 94.85% branches) and 42 browser journeys. Hosted CI pending.
+
+Lesson for future handoffs. Score by page and row within that page. A document-wide counter mislocated a second-page purchase in the offline evaluator. Correcting the counter left all 13 message hashes unchanged. Report missing fields separately from exact printed tokens. Neither proves financial direction or completeness.

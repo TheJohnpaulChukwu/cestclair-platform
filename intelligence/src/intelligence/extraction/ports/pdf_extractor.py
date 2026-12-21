@@ -1,14 +1,14 @@
 """Pdf extractor contract."""
 
 from collections.abc import Iterable
-from contextlib import AbstractContextManager
 from typing import BinaryIO, Protocol
 
-from intelligence.extraction.domain.region import Region
+from intelligence.extraction.domain.digital_pdf import DigitalPDF
+from intelligence.extraction.domain.extracted_text_region import ExtractedTextRegion
 
 
-class PDF(Protocol):
-    """Read one-based pages or render them within the approved pixel budget.
+class PDFExtractor(Protocol):
+    """Read digital evidence independently of raster rendering.
 
     @author Johnpaul Chukwu
     @Date 2026-12-17
@@ -18,12 +18,10 @@ class PDF(Protocol):
         """Count pages before processing."""
         ...
 
-    def regions(self, source: BinaryIO, page: int) -> Iterable[Region]:
+    def regions(self, source: BinaryIO, page: int) -> Iterable[ExtractedTextRegion]:
         """Read embedded text and coordinates."""
         ...
 
-    def render(
-        self, source: BinaryIO, page: int, max_pixels: int
-    ) -> AbstractContextManager[BinaryIO]:
-        """Rasterize a page within the pixel limit."""
+    def extract(self, source: BinaryIO) -> DigitalPDF:
+        """Read a complete document in one pass without publishing partial pages."""
         ...

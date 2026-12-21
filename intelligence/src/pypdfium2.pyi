@@ -1,0 +1,36 @@
+"""Typed subset of the pinned PDFium binding used by the raster adapter."""
+
+from PIL.Image import Image
+
+class _Raw:
+    FPDFBitmap_BGRA: int
+
+raw: _Raw
+
+class PdfiumError(Exception): ...
+
+class PdfBitmap:
+    stride: int
+    width: int
+    height: int
+    def to_pil(self) -> Image: ...
+    def close(self) -> None: ...
+
+class PdfPage:
+    def get_size(self) -> tuple[float, float]: ...
+    def get_rotation(self) -> int: ...
+    def render(
+        self,
+        *,
+        scale: int,
+        crop: tuple[float, float, float, float],
+        force_bitmap_format: int,
+        rev_byteorder: bool,
+    ) -> PdfBitmap: ...
+    def close(self) -> None: ...
+
+class PdfDocument:
+    def __init__(self, input: bytes) -> None: ...
+    def __len__(self) -> int: ...
+    def __getitem__(self, index: int) -> PdfPage: ...
+    def close(self) -> None: ...

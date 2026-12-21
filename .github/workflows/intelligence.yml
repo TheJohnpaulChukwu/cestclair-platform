@@ -13,5 +13,5 @@ jobs:
         with:
           persist-credentials: false
       - run: pipx install uv==0.13.13
-      - run: cd intelligence && uv sync --locked --no-build --python 3.13.18
+      - run: cd intelligence && uv sync --group pdf --locked --no-build --python 3.13.18
       - run: sh intelligence/verify.sh

@@ -1,17 +1,18 @@
+import { appConfig } from "../../backend/src/config/app.config.js";
 import { spawnSync } from "node:child_process";
 import { expect, test } from "vitest";
-import { parseFrame } from "../../backend/src/extraction.js";
+import { parseFrame } from "../../backend/src/extraction/extraction.codec.js";
 import {
   ids,
   job,
   result,
   error,
   encode,
-  ok,
-  bad,
-} from "../../backend/tests/frames.js";
+  validExtractionFrames,
+  invalidExtractionFrames,
+} from "../../backend/tests/extraction/extraction-frame.fixtures.js";
 test("Python consumes TypeScript frames and produces replies for TypeScript", () => {
-  const r = spawnSync(
+  const pythonPeer = spawnSync(
     "uv",
     [
       "run",
@@ -26,13 +27,18 @@ test("Python consumes TypeScript frames and produces replies for TypeScript", ()
     ],
     {
       env: { ...process.env, PYTHONPATH: "src" },
-      input: encode({ ids, ok, bad }),
+      input: encode({
+        ids,
+        ok: validExtractionFrames,
+        bad: invalidExtractionFrames,
+        maxFileBytes: appConfig.upload.maxFileBytes,
+      }),
       encoding: "utf8",
       timeout: 10000,
     },
   );
-  expect(r.status, r.stderr).toBe(0);
-  const replies: string[] = JSON.parse(r.stdout);
+  expect(pythonPeer.status, pythonPeer.stderr).toBe(0);
+  const replies: string[] = JSON.parse(pythonPeer.stdout);
   expect(
     replies.map((s) =>
       parseFrame(

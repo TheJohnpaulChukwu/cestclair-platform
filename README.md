@@ -16,7 +16,7 @@ Reload preserves state within the run. Ctrl+C stops the launcher and removes the
 
 ## Verify
 
-Install uv 0.13.13 and run `uv sync --directory intelligence --locked --no-build --python 3.13.18`. Worker runtime code uses the standard library. See [worker contracts](docs/extraction.md).
+Install uv 0.13.13 and run `uv sync --directory intelligence --group pdf --locked --no-build --python 3.13.18`. The verification suite includes the optional digital PDF group. The manager can run without that group. See [worker contracts](docs/extraction.md).
 
 | Scope                                 | Run from repository root              |
 | ------------------------------------- | ------------------------------------- |
@@ -47,12 +47,20 @@ CI is configured for pull requests and main pushes with read-only permissions. I
 
 Use one installation for initdb, postgres, pg_ctl and createdb. For Homebrew check that the directories reported by pg_config --sharedir and pg_config --pkglibdir resolve after upgrades. Do not create a default cluster for tests. A failed shutdown reports the retained temporary path for investigation.
 
+Run `npm run test:coverage --workspace frontend` for frontend unit coverage. The [frontend thresholds](frontend/vitest.config.ts) protect the production application separately and include the synthetic prototype in the combined result. The root coverage report measures backend and shared contracts. Chrome journeys run separately.
+
 See the [verification requirements](docs/engineering-standard.md) and [executable coverage configuration](vitest.config.ts). The verification command builds the workspace, then launches synthetic browser regressions using the pinned Playwright Core dev dependency and an existing stable Google Chrome installation. Chrome and OpenSSL must be available on the runner. The tests use disposable browser contexts and isolated loopback HTTPS servers. No browser download runs during setup. Use `npm run test:browser` after a fresh build to repeat this step. Manual device rehearsal is separate. Schema coverage includes a seeded predecessor migration. Physical devices and independent acceptance remain separate checks.
 
 ## Synthetic overview study
+
+The [prototype entry point](frontend/src/ui-prototypes/App.tsx) loads synthetic scenarios. Run `npm run docs` to check documentation links and baseline integrity with the [documentation verifier](scripts/verify-documentation.mjs).
 
 With development dependencies installed, run `./node_modules/.bin/vite frontend --host 127.0.0.1 --port 5188` and visit [the local prototype](http://127.0.0.1:5188/prototype.html). The separate HTML entry is excluded from the normal production build. E reproduces the earlier overview, E1 emphasizes a short statement and E2 exposes the signed changes. Select Review, Ordinary or Repair in the study toolbar. Changes are local to the page and reset on reload. Upload stages a fixed synthetic example only. No real data, authentication, AI or durable financial operations.
 
 ### CI timing
 
 Run `npm run verify` locally for the complete suite. In CI, `npm run verify:integration` checks repository rules, types, docs and cross-runtime compatibility alongside the three independent application checks. Four parallel browser jobs split the full journey list. To reproduce one after building the frontend, run `JOURNEY_SHARD=1/4 JOURNEY_CONCURRENCY=2 npm run test:browser` with the appropriate shard number. Leave both variables unset to run all journeys sequentially. CI runs two journeys at once per group. Each uses a separate HTTPS server, browser context and disposable database. Parallel jobs trade extra runner setup for a shorter wait. All jobs must pass.
+
+## Starting another project
+
+The [engineering starter](docs/engineering-starter/AGENTS.md) contains the portable workflow, [project record](docs/engineering-starter/PROJECT.md) and [learning procedure](docs/engineering-starter/LEARNING.md). Copy the three files together into a new project. Keep existing repository instructions and reconcile any differences before adoption.

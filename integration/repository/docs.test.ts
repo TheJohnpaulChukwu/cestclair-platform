@@ -38,10 +38,14 @@ test.each([
         readFileSync(manifest, "utf8").replace(hash(original), hash(changed)),
       );
     }
-    const result = spawnSync(process.execPath, [resolve("scripts/docs.mjs")], {
-      cwd: root,
-      encoding: "utf8",
-    });
+    const result = spawnSync(
+      process.execPath,
+      [resolve("scripts/verify-documentation.mjs")],
+      {
+        cwd: root,
+        encoding: "utf8",
+      },
+    );
     expect(result.stderr).toContain(reason);
     expect(result.status).toBe(1);
   } finally {
@@ -53,10 +57,14 @@ test("checks links in amendments outside the frozen baseline", () => {
   try {
     cpSync("docs", join(root, "docs"), { recursive: true });
     writeFileSync(join(root, "docs/erratum.md"), "[missing](absent.md)");
-    const result = spawnSync(process.execPath, [resolve("scripts/docs.mjs")], {
-      cwd: root,
-      encoding: "utf8",
-    });
+    const result = spawnSync(
+      process.execPath,
+      [resolve("scripts/verify-documentation.mjs")],
+      {
+        cwd: root,
+        encoding: "utf8",
+      },
+    );
     expect(result.stderr).toContain("Broken link");
   } finally {
     rmSync(root, { recursive: true });

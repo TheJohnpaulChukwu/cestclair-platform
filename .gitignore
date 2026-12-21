@@ -23,3 +23,10 @@ __pycache__/
 .ruff_cache/
 .coverage
 .pytest_cache/
+
+# Only these invented screenshots belong in the V2.1.2 test corpus.
+!/intelligence/tests/corpus/v1/phone.png
+!/intelligence/tests/corpus/v1/clipped.png
+!/intelligence/tests/corpus/v1/poster.png
+!/intelligence/tests/corpus/v1/statement.jpg
+!/intelligence/tests/corpus/v1/tablet.jpg

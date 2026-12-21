@@ -1,0 +1,107 @@
+{
+  "ledger": {
+    "state": "complete",
+    "pages": [1, 2, 3],
+    "gaps": [],
+    "currency": "CAD",
+    "opening": 100000,
+    "closing": 106250,
+    "net": 6250,
+    "rows": [
+      [1, 1, "2026-11-01", "Cedar Mill", "-12.50", -1250, "987.50", "posted"],
+      [1, 2, "2026-11-01", "Cedar Mill", "-12.50", -1250, "975.00", "posted"],
+      [2, 1, "2026-11-02", "Orchard", "-40.00", -4000, "935.00", "posted"],
+      [
+        2,
+        2,
+        "2026-11-03",
+        "Orchard refund",
+        "+40.00",
+        4000,
+        "975.00",
+        "posted"
+      ],
+      [3, 1, "2026-11-29", "Stipend", "+100.00", 10000, "1075.00", "posted"],
+      [3, 2, "2026-11-30", "Cedar Mill", "-12.50", -1250, "1062.50", "posted"]
+    ]
+  },
+  "gap": {
+    "state": "incomplete",
+    "pages": [1, 3],
+    "gaps": [2],
+    "currency": "CAD",
+    "opening": 100000,
+    "closing": 106250,
+    "net": 6250,
+    "rows": [
+      [1, 1, "2026-11-01", "Cedar Mill", "-12.50", -1250, "987.50", "posted"],
+      [1, 2, "2026-11-01", "Cedar Mill", "-12.50", -1250, "975.00", "posted"],
+      [3, 1, "2026-11-29", "Stipend", "+100.00", 10000, "1075.00", "posted"],
+      [3, 2, "2026-11-30", "Cedar Mill", "-12.50", -1250, "1062.50", "posted"]
+    ]
+  },
+  "card": {
+    "state": "complete",
+    "pages": [1, 2],
+    "gaps": [],
+    "currency": "CAD",
+    "opening": 20000,
+    "closing": 21375,
+    "net": 1375,
+    "rows": [
+      [
+        1,
+        1,
+        "2026-12-01",
+        "Rain Atlas",
+        "+13.75",
+        1375,
+        "213.75",
+        "posted",
+        "USD 10.00 x 1.375"
+      ],
+      [1, 2, "2026-12-02", "West Pier", "+20.00", 2000, "233.75", "posted"],
+      [2, 1, "2026-12-03", "Payment", "-20.00", -2000, "213.75", "posted"]
+    ]
+  },
+  "phone": {
+    "state": "visible_only",
+    "currency": "CAD",
+    "net": -2500,
+    "rows": [
+      [
+        1,
+        1,
+        "2026-12-02",
+        "Northern Ridge\nBicycle Workshop",
+        "-64.00",
+        -6400,
+        null,
+        "pending"
+      ],
+      [1, 2, "2026-12-01", "Maple Bay", "-12.50", -1250, null, "posted"],
+      [1, 3, "2026-12-01", "Maple Bay", "-12.50", -1250, null, "posted"]
+    ]
+  },
+  "tablet": {
+    "state": "visible_only",
+    "currency": "CAD",
+    "net": -1500,
+    "rows": [
+      [1, 1, "2026-12-02", "Café Boréal", "-18,25", -1825, null, "posted"],
+      [1, 2, "2026-12-01", "Crédit", "+3,25", 325, null, "posted"]
+    ]
+  },
+  "clip": {
+    "state": "hold",
+    "currency": null,
+    "net": null,
+    "rows": [
+      [1, 1, "2026-12-03", "South Ferry", "35.00", null, null, "unknown"]
+    ]
+  },
+  "locked": { "state": "encrypted", "rows": [] },
+  "broken": { "state": "unreadable", "rows": [] },
+  "other": { "state": "no_rows", "rows": [] },
+  "unsupported": { "state": "unsupported", "rows": [] }
+}
