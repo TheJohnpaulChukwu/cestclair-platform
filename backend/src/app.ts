@@ -16,7 +16,11 @@ export function createApp(ownerContext?: OwnerContext, intakeRoot?: string) {
   if (ownerContext)
     app.register(async (api) => {
       registerSessionRoutes(api, ownerContext);
-      if (intakeRoot)
+      if (intakeRoot) {
+        api.addHook("onRequest", async (req, reply) => {
+          if (req.routeOptions.url === "/api/v1/transactions")
+            reply.header("X-Document-Intake", "enabled");
+        });
         api.register(async (scope) =>
           registerDocumentIntakeRoutes(
             scope,
@@ -24,6 +28,7 @@ export function createApp(ownerContext?: OwnerContext, intakeRoot?: string) {
             await localStorage(intakeRoot, ownerContext.owner),
           ),
         );
+      }
       const ledger = new LedgerService(ownerContext.pool, ownerContext.owner);
       registerFinancialPlanningRoutes(api, ledger);
       registerLedgerRoutes(api, ledger);

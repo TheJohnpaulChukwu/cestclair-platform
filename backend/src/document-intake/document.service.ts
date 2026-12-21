@@ -31,7 +31,8 @@ export function acceptDocumentUpload(
     const item = batch.slots.find((candidate) => candidate.key === slotId);
     if (!item) throw new OperationRejectedError("missing");
     const clock = ownerContext.clock ?? Date.now;
-    if (clock() >= batch.expires) throw new OperationRejectedError("closed");
+    if (batch.cancelled || clock() >= batch.expires)
+      throw new OperationRejectedError("closed");
     const storageKey = randomBytes(16).toString("hex");
     let staged;
     let now;

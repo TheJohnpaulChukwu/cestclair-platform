@@ -18,20 +18,28 @@ import {
 
 /** Return only owner-visible identifiers, progress and metadata. Never expose storage keys. */
 function buildBatchProgress(row: BatchRow, now: number) {
-  const { id, manifest: input, received, expires } = row;
-  const slots = input.slots.map((item) => ({
-    ...item,
-    received: received.includes(item.key),
-  }));
+  const { id, manifest: input, jobs, expires, cancelled } = row;
+  const slots = input.slots.map((item) => {
+    const job = jobs.find((j) => j.slot === item.key);
+    const status = job?.status ?? (cancelled ? "cancelled" : "missing");
+    return { ...item, received: !!job, status, failure: job?.failure ?? null };
+  });
+  const received = slots.filter((slot) => slot.received).length;
+  // Every replacement or cancellation advances the revision even if a receipt disappears.
+  const settled = jobs.filter((slot) =>
+    ["published", "failed", "quarantined", "cancelled"].includes(slot.status),
+  ).length;
+  const revision = row.changes + jobs.length + settled;
   return {
     id,
     key: input.key,
     slots,
     expected: slots.length,
-    received: received.length,
-    revision: received.length,
+    received,
+    revision,
     expires,
-    safeToClose: now < expires && received.length === slots.length,
+    cancelled,
+    safeToClose: !cancelled && now < expires && received === slots.length,
   };
 }
 
@@ -52,7 +60,7 @@ export function reserveUploadBatch(
       return buildBatchProgress(prior, now);
     }
     const usage = await usageAt(db, ownerContext.owner, now);
-    // Until the queue has a completion lifecycle, each unexpired batch reserves capacity.
+    // Replacing a slot changes the reservation in place without extending expiry.
     if (
       usage.bytes + reservedBytes > appConfig.upload.maxReservedBytesPerOwner ||
       usage.batches >= appConfig.upload.maxBatchesPerOwner

@@ -6,10 +6,29 @@ const batchRowSchema = z.object({
   id: z.uuid(),
   manifest: uploadManifestSchema,
   expires: z.coerce.number().int(),
-  received: z.array(z.uuid()),
+  jobs: z
+    .array(
+      z.object({
+        slot: z.uuid(),
+        status: z.enum([
+          "queued",
+          "leased",
+          "ready",
+          "published",
+          "failed",
+          "quarantined",
+          "cancelled",
+        ]),
+        failure: z.string().nullable(),
+      }),
+    )
+    .default([]),
+  cancelled: z.boolean().default(false),
+  changes: z.int().default(0),
 });
-const batchProgressQuery = `select b.id,b.manifest,b.expires,
- array(select j.slot from ledger.import_jobs j where j.owner=b.owner and j.batch=b.id) as received
+const batchProgressQuery = `select b.id,b.manifest,b.expires,b.cancelled,b.changes,
+ array(select json_build_object('slot',j.slot,'status',j.status,'failure',j.failure_code)
+ from ledger.import_jobs j where j.owner=b.owner and j.batch=b.id) as jobs
  from ledger.import_batches b where b.owner=$1`;
 
 /** Read the original acknowledgement without adding later progress. */
@@ -19,7 +38,7 @@ export async function reservationByKey(
   key: string,
 ) {
   const { rows } = await db.query(
-    "select id,manifest,expires,array[]::uuid[] as received from ledger.import_batches where owner=$1 and operation=$2",
+    "select id,coalesce(original_manifest,manifest) manifest,expires from ledger.import_batches where owner=$1 and operation=$2",
     [owner, key],
   );
   return rows.length ? batchRowSchema.parse(rows[0]) : null;
@@ -50,7 +69,7 @@ export async function insertBatch(
 ) {
   const created = await db.query(
     `insert into ledger.import_batches(owner,operation,manifest,reserved,created,expires)
- values ($1,$2,$3,$4,$5,$6) returning id,manifest,expires,array[]::uuid[] as received`,
+ values ($1,$2,$3,$4,$5,$6) returning id,manifest,expires`,
     [owner, input.key, input, bytes, now, expires],
   );
   return batchRowSchema.parse(created.rows[0]);

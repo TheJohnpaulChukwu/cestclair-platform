@@ -1,8 +1,9 @@
+import { changeBatch } from "./batch-action.service.js";
 import { registerSourceLifecycle } from "./source-lifecycle.routes.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { sessionDigest, type OwnerContext } from "../access/session.service.js";
-import { uploadManifestSchema } from "./batch.contract.js";
+import { uploadManifestSchema, uploadSlotSchema } from "./batch.contract.js";
 import type { IntakeStorage } from "./document-storage.port.js";
 import { acceptDocumentUpload } from "./document.service.js";
 import {
@@ -33,6 +34,33 @@ export async function registerDocumentIntakeRoutes(
       uploadManifestSchema.parse(req.body),
     );
     return reply.code(202).send(batch);
+  });
+  const action = z.strictObject({
+    key: z.uuid(),
+    revision: z.int().nonnegative(),
+  });
+  api.post(importsPath + "/:id/cancel", (req) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    return changeBatch(
+      ownerContext,
+      id,
+      { kind: "cancel", ...action.parse(req.body) },
+      sessionDigest(req.headers.cookie),
+    );
+  });
+  api.post(importsPath + "/:id/documents/:slot/retry", (req) => {
+    const { id, slot } = z
+      .object({ id: z.uuid(), slot: z.uuid() })
+      .parse(req.params);
+    const body = action
+      .extend({ replacement: uploadSlotSchema })
+      .parse(req.body);
+    return changeBatch(
+      ownerContext,
+      id,
+      { kind: "replace", slot, ...body },
+      sessionDigest(req.headers.cookie),
+    );
   });
   api.register(async (files) => {
     files.addHook("onRequest", async (req, reply) => {

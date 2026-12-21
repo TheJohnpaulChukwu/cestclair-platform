@@ -1,3 +1,4 @@
+import { batchActionsMigration } from "./migrations/batch-actions.migration.js";
 import { sourceDisposalMigration } from "./migrations/source-disposal.migration.js";
 import { documentResultsMigration } from "./migrations/document-results.migration.js";
 import { receiptIntegrityMigration } from "./migrations/receipt-integrity.migration.js";
@@ -112,6 +113,7 @@ UPDATE ledger.events e SET category_id=c.identity FROM candidates c
   receiptIntegrityMigration,
   documentResultsMigration,
   sourceDisposalMigration,
+  batchActionsMigration,
 ];
 const hashes = steps.map((sql) =>
   createHash("sha256").update(sql).digest("hex"),
