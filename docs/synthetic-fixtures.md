@@ -23,6 +23,8 @@ Keep all representations of one statement in the same partition. Reserved cases 
 
 ## D40 · Offline OCR comparison protocol
 
+**20 December 2026 · Deployment readiness.** Native Linux AMD64 OCR qualification is deferred until deployment preparation. V2.1.6 can proceed using clearly labeled local evidence. Before deployment, run the target protocol below on the intended decoder image and retain the results. Mac timings and Linux ARM64 isolation checks do not establish AMD64 readiness. The separate intake, security and independent review requirements remain in force.
+
 The [comparison helpers](../intelligence/tests/corpus/ocr_comparison.py) verify the frozen manifest, load only statement.jpg, phone.png and poster.png as immutable bytes, and check the reference before scoring. The [regressions](../intelligence/tests/corpus/test_ocr_comparison.py) exercise substitution, duplicate charges, sign changes, unrelated content, coordinate disagreements and nearest-rank statistics. These are measurement checks only. No OCR engine, conversion, enhancement or model download runs in this suite.
 
 1. Before execution record the approval, package origin and hashes for all wheels, models, dictionaries, conversion tooling and image layers. Verify against independently trusted digests. Record license text and redistribution terms for each item, including weights. Stop on missing approval, mismatches or runtime fetches. Record unsupported operations separately.

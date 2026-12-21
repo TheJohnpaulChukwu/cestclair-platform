@@ -585,3 +585,7 @@ Four failing checks captured nonpositive and Boolean timing placeholders and a m
 Local npm run verify passed 72 Python tests (98% coverage), 206 Vitest tests (97.54% statements) and 40 browser journeys. Separate frontend verification passed 68 tests. The 17 optional tests passed in both environments. Rootless Linux ARM64 passed three inert probes and both synthetic delivery checks. Restored the stopped VM.
 
 On Apple Silicon, 90 ONNX launches with two original readings each completed within eight seconds. Per raster the first 20 cold readings and all 30 warm readings were scored separately. Ordered signed readings matched on the reference set. This does not override the stress failures. Neither runtime qualifies yet. Native Linux AMD64 measurement, equivalence and independent review are outstanding. No intake, rollout or OCR tuning.
+
+## V2.1.6 · Qualification timing
+
+On 20 December 2026 the owner moved native Linux AMD64 OCR qualification to deployment readiness. It remains untested. The frozen results, runtime selection status and intake restrictions are unchanged. Documentation only.
