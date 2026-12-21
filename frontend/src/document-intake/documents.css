@@ -1,0 +1,60 @@
+.documents {
+  max-width: 48rem;
+  margin: 1.5rem auto;
+}
+.documents .selection,
+.documents .batch {
+  border-radius: 16px;
+  padding: clamp(14px, 3vw, 28px);
+  margin-bottom: 1rem;
+  border: 1px solid var(--rule);
+}
+.documents .selection {
+  background: var(--band);
+}
+.documents .selection h2 {
+  margin: 0;
+}
+.documents input {
+  margin: 6px 0 12px;
+}
+.documents progress {
+  width: 100%;
+  accent-color: var(--green);
+  height: 12px;
+  margin: 12px 0;
+}
+.documents .line {
+  justify-content: space-between;
+  gap: 8px;
+}
+.documents ol {
+  list-style: none;
+  padding: 0;
+}
+.documents li {
+  border-top: 1px solid var(--rule);
+  padding: 12px 0;
+}
+.documents li strong {
+  font-size: 0.9rem;
+  color: var(--green);
+}
+.documents li label {
+  margin-top: 8px;
+}
+.documents input::file-selector-button {
+  font: inherit;
+  padding: 6px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--band);
+  color: var(--ink);
+  cursor: pointer;
+}
+.documents li.needs-attention strong {
+  color: #934001;
+}
+.dusk .documents li.needs-attention strong {
+  color: #ffc480;
+}

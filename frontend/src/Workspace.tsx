@@ -1,3 +1,4 @@
+import { Documents } from "./document-intake/Documents.js";
 import { appConfig } from "./config/app.config.js";
 import {
   resolveMonthlyPlan,
@@ -38,6 +39,7 @@ export async function sendApiRequest<T>(
   path: string,
   body?: object,
   method = body ? "POST" : "GET",
+  readHeaders?: (headers: Headers) => void,
 ): Promise<T> {
   const response = await fetch(appConfig.apiBasePath + path, {
     method,
@@ -60,6 +62,7 @@ export async function sendApiRequest<T>(
         error.code === "paired",
     );
   }
+  readHeaders?.(response.headers);
   return response.status === 204 ? (undefined as T) : response.json();
 }
 const logoutKey = "cc.signout";
@@ -70,6 +73,7 @@ export function Workspace() {
     () => localStorage.getItem(logoutKey) === "pending",
   );
   const [editingSnapshot, setEditingSnapshot] = useState<LedgerSnapshot>();
+  const [documentsEnabled, setDocumentsEnabled] = useState(false);
   const [currentPage, setCurrentPage] = useState("Overview");
   const [entries, setEntries] = useState<Record<string, EntryDraft>>({});
   const [edits, setEdits] = useState<
@@ -118,6 +122,8 @@ export function Workspace() {
   function resetWorkspaceState() {
     workspaceGeneration.current++;
     setView(undefined);
+    setDocumentsEnabled(false);
+    setCurrentPage("Overview");
     setEditingSnapshot(undefined);
     setEntries({});
     setEdits({});
@@ -178,12 +184,21 @@ export function Workspace() {
     if (isLogoutPending()) return;
     const requestGeneration = workspaceGeneration.current;
     try {
-      const snapshot = await sendApiRequest<LedgerSnapshot>("transactions");
+      let enabled = false;
+      const snapshot = await sendApiRequest<LedgerSnapshot>(
+        "transactions",
+        undefined,
+        "GET",
+        (headers) => {
+          enabled = headers.get("X-Document-Intake") === "enabled";
+        },
+      );
       if (
         requestGeneration !== workspaceGeneration.current ||
         isLogoutPending()
       )
         return;
+      setDocumentsEnabled(enabled);
       setView((old) => (old ? selectLatestSnapshot(old, snapshot) : snapshot));
       const operationKey =
         pendingIntent.current?.key ??
@@ -495,42 +510,53 @@ export function Workspace() {
           <>
             <div className="line">
               <h1>{currentPage}</h1>
-              <input
-                aria-label="Month"
-                type="month"
-                value={month}
-                onChange={(e) => {
-                  if (e.target.value && month !== e.target.value) {
-                    setEditingSnapshot(undefined);
-                    setSelectedMonth(e.target.value);
-                  }
-                }}
-              />
-              <button
-                onClick={() => {
-                  void refreshWorkspace().then(() => retryOpen((n) => n + 1));
-                }}
-              >
-                Refresh
-              </button>
-            </div>
-            <nav>
-              {["Overview", "Transactions", "Budget", "Goals"].map(
-                (pageName) => (
-                  <button
-                    key={pageName}
-                    aria-current={currentPage === pageName ? "page" : undefined}
-                    onClick={() => {
-                      if (pageName !== currentPage) {
+              {currentPage !== "Documents" && (
+                <>
+                  {" "}
+                  <input
+                    aria-label="Month"
+                    type="month"
+                    value={month}
+                    onChange={(e) => {
+                      if (e.target.value && month !== e.target.value) {
                         setEditingSnapshot(undefined);
-                        setCurrentPage(pageName);
+                        setSelectedMonth(e.target.value);
                       }
                     }}
+                  />
+                  <button
+                    onClick={() => {
+                      void refreshWorkspace().then(() =>
+                        retryOpen((n) => n + 1),
+                      );
+                    }}
                   >
-                    {pageName}
+                    Refresh
                   </button>
-                ),
+                </>
               )}
+            </div>
+            <nav>
+              {[
+                "Overview",
+                "Transactions",
+                "Budget",
+                "Goals",
+                ...(documentsEnabled ? ["Documents"] : []),
+              ].map((pageName) => (
+                <button
+                  key={pageName}
+                  aria-current={currentPage === pageName ? "page" : undefined}
+                  onClick={() => {
+                    if (pageName !== currentPage) {
+                      setEditingSnapshot(undefined);
+                      setCurrentPage(pageName);
+                    }
+                  }}
+                >
+                  {pageName}
+                </button>
+              ))}
             </nav>
             {draftConflict && (
               <div role="alert">
@@ -546,7 +572,15 @@ export function Workspace() {
                 </button>
               </div>
             )}
-            {plans && currentPage === "Overview" ? (
+            {currentPage === "Documents" ? (
+              documentsEnabled && (
+                <Documents
+                  onExpired={() =>
+                    handleRequestFailure(new ApiRequestError(401))
+                  }
+                />
+              )
+            ) : plans && currentPage === "Overview" ? (
               <Overview
                 financialPlans={plans}
                 month={month}

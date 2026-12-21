@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { URL } from "node:url";
 import console from "node:console";
 import { test, before, after, describe } from "node:test";
@@ -40,7 +41,16 @@ function registerJourney({ name, work }) {
   test(name, { timeout: 40000 }, async (t) => {
     const server = spawn(
       process.execPath,
-      ["dist/rehearsal/integration/e2e/rehearsal.js"],
+      [
+        "dist/rehearsal/integration/e2e/rehearsal.js",
+        ...(name.startsWith("documents ·")
+          ? [
+              name.includes("unreadable")
+                ? "--synthetic-results"
+                : "--synthetic-intake",
+            ]
+          : []),
+      ],
       { stdio: ["ignore", "pipe", "inherit"] },
     );
     const exit = once(server, "exit");
@@ -1403,6 +1413,66 @@ for (const [kind, cross, refresh, choice, expected] of [
         );
     },
   );
+
+const screenshot = {
+  name: "sample.png",
+  mimeType: "image/png",
+  buffer: Buffer.from("89504e470d0a1a0a", "hex"),
+};
+const statement = {
+  name: "sample.pdf",
+  mimeType: "application/pdf",
+  buffer: Buffer.from("%PDF-"),
+};
+journey(
+  "documents · ten receipts survive a new session and logout clears progress",
+  async (page, open) => {
+    await page.setViewportSize({ width: 390, height: 820 });
+    await click(page, "Documents");
+    await page
+      .getByLabel("Choose documents")
+      .setInputFiles([...Array(8).fill(screenshot), statement, statement]);
+    await page.getByRole("button", { name: "Upload 10 files" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByText(/Safe to close/).waitFor();
+    await page.getByText("10 of 10 received").waitFor();
+    await page.close();
+    const next = await open();
+    await next.setViewportSize({ width: 768, height: 1024 });
+    await click(next, "Documents");
+    await next.getByText("10 of 10 received").waitFor();
+    await click(next, "Dark");
+    await next.locator(".dusk .batch").waitFor();
+    await next.evaluate(() => {
+      globalThis.document.body.style.zoom = "200%";
+    });
+    assert.equal(
+      await next.evaluate(
+        () =>
+          globalThis.document.documentElement.scrollWidth <=
+          globalThis.innerWidth,
+      ),
+      true,
+    );
+    await click(next, "Sign out");
+    await next.locator("input[type=password]").waitFor();
+    assert.equal(await next.locator(".batch").count(), 0);
+  },
+);
+journey(
+  "documents · one unreadable file is replaced without uploading the other four",
+  async (page) => {
+    await click(page, "Documents");
+    await page
+      .getByLabel("Choose documents")
+      .setInputFiles([...Array(4).fill(screenshot), statement]);
+    await click(page, "Upload 5 files");
+    await page.getByText("4 processed · 1 needs attention").waitFor();
+    await page.getByLabel("Replace file 5").setInputFiles(screenshot);
+    await page.getByText("5 processed", { exact: true }).waitFor();
+    assert.equal(await page.locator(".batch li").count(), 5);
+  },
+);
 
 if (registered < count) throw Error("More shards than journeys");
 

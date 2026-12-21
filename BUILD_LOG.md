@@ -639,3 +639,11 @@ Verified tree 37b49559aab40df9b9518b3bc8e8c76b03d80cd8 on d0e2934. Local npm run
 The new batch-actions Vitest case first found missing job status. Further red tests caught missing capability discovery and a decreasing revision after replacement. V16 preserves the initial reservation for exact replay. The owner lock, transfer exclusion and unfinished job locks serialize action receipts, stale revision checks and replacement with a fresh slot. Count historical receipts and settled jobs so replacing a slot advances the revision. Cancellation preserves published work and prevents further transfers. No retention extension.
 
 An overlapping verification rebuild removed browser assets mid-test. The separate final npm run verify completed with 137 Python cases, 212 Vitest cases and 40 Chrome journeys. Run builds serially when they share frontend/dist. Disposable PostgreSQL only.
+
+## 2026-12-20 · V2.1.11 · Documents and return journey
+
+The focused frontend tests failed on missing Documents, then on operation-key reuse, missing pause and expiry controls and an absent safe-to-close message on completed batches. Reuse the same reservation through uncertain replies. A deliberate new selection starts a fresh intent. Validate snapshots before showing progress, clear session state on logout and abort pending reads on unmount. Reselect in the original order. Size and format cannot prove the identity of an unreceived file.
+
+The first Chrome attempt timed out on the absent capability. In the isolated rehearsal only, two explicit flags enable temporary intake or deterministic reader replies. Verified keyboard upload of eight synthetic PNG signatures and two PDF signatures, return in a second authenticated session, logout, four successes with one unreadable document, then replacing only the fifth. Inspected light and dark views at phone and tablet widths. CSS zoom simulated 200%. No physical device, real documents, live OCR, hosted CI or publication.
+
+Tree a31c203999779a8692d34c23aa417f60a32b48a1 on 7279ec4 passed npm run verify with 137 Python tests, 222 Vitest tests and 42 Chrome journeys. Separate npm run verify --workspace frontend passed 78 of those Vitest tests. No thresholds changed. Use the default application without a configured intake root to leave the capability off.

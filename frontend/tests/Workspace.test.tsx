@@ -244,3 +244,21 @@ test("a failed month opening waits for an explicit retry", async () => {
     month: "2027-01",
   });
 });
+
+test("Documents is available only on configured servers and its data clears on logout", async () => {
+  const request = vi.mocked(fetch);
+  request.mockImplementation(async (url) =>
+    url === "/api/v1/imports"
+      ? Response.json([])
+      : Response.json(snapshot(), {
+          headers: { "X-Document-Intake": "enabled" },
+        }),
+  );
+  await act(async () => {
+    render(<Workspace />);
+  });
+  await act(async () => click("Documents"));
+  expect(screen.getByText("No recent uploads.")).toBeTruthy();
+  await act(async () => click("Sign out"));
+  expect(screen.queryByText("No recent uploads.")).toBeNull();
+});
