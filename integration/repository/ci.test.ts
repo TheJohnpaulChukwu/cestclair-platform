@@ -147,3 +147,7 @@ test("Python lint and formatting discover ignored checkouts and reject empty roo
   );
   expect(gate).toContain("ruff check --no-respect-gitignore src tests");
 });
+
+test("the integration job prepares locked PDF dependencies before starting parallel contract peers", () => {
+  expect(workflow).toContain("uv sync --locked --group pdf --no-build");
+});

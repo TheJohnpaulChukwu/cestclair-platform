@@ -647,3 +647,13 @@ The focused frontend tests failed on missing Documents, then on operation-key re
 The first Chrome attempt timed out on the absent capability. In the isolated rehearsal only, two explicit flags enable temporary intake or deterministic reader replies. Verified keyboard upload of eight synthetic PNG signatures and two PDF signatures, return in a second authenticated session, logout, four successes with one unreadable document, then replacing only the fifth. Inspected light and dark views at phone and tablet widths. CSS zoom simulated 200%. No physical device, real documents, live OCR, hosted CI or publication.
 
 Tree a31c203999779a8692d34c23aa417f60a32b48a1 on 7279ec4 passed npm run verify with 137 Python tests, 222 Vitest tests and 42 Chrome journeys. Separate npm run verify --workspace frontend passed 78 of those Vitest tests. No thresholds changed. Use the default application without a configured intake root to leave the capability off.
+
+### V2.1.12 · Synthetic document delivery rehearsal
+
+The mapper tests first failed on a missing module. The five-file contract then failed at the absent Python peer. The CI check failed because integration did not prepare the locked PDF group. Added a v1 projection, a test-only digital PDF peer restricted to pinned bytes and the existing PDF group in the integration job. No live worker wiring.
+
+Reviewed tree `ea990dcc9a9596d2ed95628d0f214dddde79c229`. The owner uploads five slots. The manager verifies the snapshot and binds delivery identity. One encrypted file fails independently. Four drafts retain 19 rows, including the repeated statement and an explicit page gap. Replies drain once. Seeded financial records have the same digest before and after. Temporary files are removed on exit. A separate verified checkpoint is absent from this schema.
+
+Local `npm run verify --workspace frontend` passed 78 tests (82.26% statements). `npm run verify` passed 144 Python tests (97% combined), 224 Vitest tests including the frontend (97.36% backend/shared statements, 94.85% branches) and 42 browser journeys. Hosted CI pending.
+
+Lesson for future handoffs. Score by page and row within that page. A document-wide counter mislocated a second-page purchase in the offline evaluator. Correcting the counter left all 13 message hashes unchanged. Report missing fields separately from exact printed tokens. Neither proves financial direction or completeness.
