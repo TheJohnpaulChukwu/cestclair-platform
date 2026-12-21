@@ -593,3 +593,7 @@ On 20 December 2026 the owner moved native Linux AMD64 OCR qualification to depl
 ## V2.1.7 · Synthetic PDF tooling
 
 JP approved the optional pdf group. Locked pdfplumber 0.11.9, pypdfium2 5.13.0 and six transitive dependencies. Verified a separate CPython 3.13.18 environment with uv sync --locked --no-build --group pdf and uv pip check. Keep the application dependency set unchanged. No intake wiring or OCR.
+
+## V2.1.7 · Printed pagination
+
+The failing pagination import preceded 14 focused tests. The first implementation failed on an eager forward reference. Deferred annotation evaluation fixed it. Labels 1 and 3 of 3 now expose gap 2. Absent, contradictory, repeated and out-of-order numbers remain unknown. Local npm run verify passed 86 Python, 206 Vitest and 40 browser checks.
