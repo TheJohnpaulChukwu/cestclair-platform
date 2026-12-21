@@ -1,4 +1,4 @@
-# Synthetic batch intake · V2.1.3
+# Synthetic batch intake and source lifecycle
 
 The default application and local rehearsal install no upload routes. The [intake tests](../backend/tests/document-intake/intake.test.ts) supply an explicit absolute, private directory to createApp with the authenticated access context. Use a dedicated disposable root per database, outside the web root. The adapter needs a local filesystem supporting exclusive creation, hard links and file and directory sync. Never point recovery at a directory used by another installation.
 
@@ -23,12 +23,23 @@ Persist the manifest before the first request. If file seven stalls, poll for th
 - Two transfers per owner can hold a database connection each for the duration of a stream. A 60-second timer bounds reading. PostgreSQL advisory locks coordinate transfers and exclusive restart recovery. No financial row lock spans upload. A third simultaneous transfer returns 429.
 - Two unexpired reservations per owner permit up to 120 MiB of declared content. Capacity is reserved at creation even for an interrupted batch. Without the later cancellation and worker lifecycle, reservations remain active for seven days. This is not a total disk usage guarantee.
 - A missing or revoked session returns 401. Wrong origins return 403. Unknown owner-scoped identifiers return 404. Expired or changed operations return 409. Oversized inputs return 413 and invalid file metadata or signatures return 422. On a transport failure or 503, resolve progress before retrying.
-- The [storage adapter](../backend/src/infrastructure/storage/local-storage.adapter.ts) syncs a private temporary file and publishes an opaque name before the [repository](../backend/src/document-intake/document.repository.ts) records a single job and receipt in one row. Registration rechecks the owner, session and expiry. A crash or uncertain commit can leave extra bytes. At startup, recovery removes unregistered managed keys and preserves committed ones.
+- The [storage adapter](../backend/src/infrastructure/storage/local-storage.adapter.ts) syncs a private temporary file and publishes an opaque name before the [repository](../backend/src/document-intake/document.repository.ts) records a single job and receipt in one row. Registration rechecks the owner, session and expiry. A crash or uncertain commit can leave extra bytes. Recovery removes orphaned keys and retains only eligible originals.
+
+## V2.1.10 · Original access and disposal
+
+The [source routes](../backend/src/document-intake/source-lifecycle.routes.ts) use the authenticated session and the immutable batch and slot identifiers. Only a published source qualifies. Requests never accept a storage path. Both endpoints are unavailable without explicitly enabled synthetic intake.
+
+- `GET /imports/{id}/documents/{slot}/original` returns a bounded binary attachment with no-store and nosniff. The [storage adapter](../backend/src/infrastructure/storage/local-storage.adapter.ts) verifies the owner-scoped digest and size on the same snapshot returned. The service checks the session after reading and checks the cutoff again before returning. Missing, withdrawn, expired and ineligible receipts return 404. Storage failures can return a generic 503. A saved client copy is outside server deletion control.
+- `DELETE /imports/{id}/documents/{slot}/original` requires the exact origin. Repeated calls withdraw the same immutable source. A 204 means removal completed or the source was absent. A 202 with `cleanup_pending` means access is withdrawn and physical removal will retry. This action preserves the receipt and draft. The synthetic review-complete test invokes the same service. There is no financial approval or real review-complete action here.
+
+[Reconciliation](../backend/src/document-intake/source-lifecycle.service.ts) runs at startup and every 60 seconds while intake is running. A sweep skips overlapping polls. The owner storage lock excludes transfers during enumeration. Missing and expired sources invalidate unfinished jobs. Failed, quarantined, cancelled and withdrawn files become deletion candidates. The transaction commits before unlinking. Failed unlinks retry on later sweeps. The deadline remains seven days from the original batch reservation. The access decision does not wait for a sweep. Physical deletion can lag during downtime or storage failure.
+
+Use a dedicated, mounted root. Starting against an empty replacement root treats originals as lost. Verify the intended mount before startup. Exclude the entire source directory and decoder scratch from backups. Never back up a raw ready queue. Hosted backup, log, cache and deletion controls require separate operational verification before real use.
 
 ## Rollout boundary
 
 [Schema version 10](../backend/src/infrastructure/database/migrations/document-intake.migration.ts) extends operation routing and adds owner-protected tables. A failed migration rolls back atomically. Earlier clients reject newer schemas. Disable intake by omitting the root while keeping the compatible application version. Use disposable clusters for rollback rehearsals. No live migration is authorized.
 
-File signatures do not establish decodability. The [delivery test](../integration/contracts/delivery.test.ts) exercises a synthetic worker. Real decoding, text interpretation, page and pixel limits, active expiry deletion, user cancellation, source review and browser upload controls are deferred. No financial event is written. Keep synthetic-only operation until security and lifecycle review.
+File signatures do not establish decodability. The [delivery test](../integration/contracts/delivery.test.ts) exercises a synthetic worker. Real decoding, text interpretation, the review UI and browser upload controls remain deferred. No financial event is written. Keep synthetic-only operation until security and lifecycle review.
 
 Run `./node_modules/.bin/vitest run backend/tests/document-intake backend/tests/infrastructure/storage` for focused checks and `npm run verify` for the full suite.
