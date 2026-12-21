@@ -1,12 +1,10 @@
+import { registerSourceLifecycle } from "./source-lifecycle.routes.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { sessionDigest, type OwnerContext } from "../access/session.service.js";
 import { uploadManifestSchema } from "./batch.contract.js";
 import type { IntakeStorage } from "./document-storage.port.js";
-import {
-  acceptDocumentUpload,
-  removeUnregisteredStagedFiles,
-} from "./document.service.js";
+import { acceptDocumentUpload } from "./document.service.js";
 import {
   getUploadBatch,
   listRecentUploadBatches,
@@ -20,7 +18,7 @@ export async function registerDocumentIntakeRoutes(
   ownerContext: OwnerContext,
   storage: IntakeStorage,
 ) {
-  await removeUnregisteredStagedFiles(ownerContext, storage);
+  await registerSourceLifecycle(api, ownerContext, storage);
   const importsPath = "/api/v1/imports";
   api.get(importsPath, () => listRecentUploadBatches(ownerContext));
   api.get(importsPath + "/:id", (req) =>

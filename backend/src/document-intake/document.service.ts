@@ -8,28 +8,10 @@ import { getUploadBatch } from "./batch.service.js";
 import type { Slot } from "./batch.contract.js";
 import type { IntakeStorage } from "./document-storage.port.js";
 import {
-  lockStorage,
-  registeredKeys,
   acquireTransferLane,
   recordDocument,
   matchingReceipt,
 } from "./document.repository.js";
-
-/** Sweep only this owner's files while other intake processes are excluded. */
-export function removeUnregisteredStagedFiles(
-  ownerContext: OwnerContext,
-  storage: IntakeStorage,
-) {
-  return transaction(ownerContext.pool, async (db) => {
-    await readOwnerState(db, ownerContext.owner, false);
-    await lockStorage(db, ownerContext.owner);
-    const keys = await storage.keys();
-    const registeredStorageKeys = await registeredKeys(db, ownerContext.owner);
-    for (const storageKey of keys)
-      if (!registeredStorageKeys.has(storageKey))
-        await storage.remove(storageKey);
-  });
-}
 
 /** One committed job per slot. A losing retry compares content and removes its own copy. */
 export function acceptDocumentUpload(

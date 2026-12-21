@@ -1,3 +1,4 @@
+import { constants } from "node:fs";
 import { createHash } from "node:crypto";
 import {
   mkdir,
@@ -56,6 +57,43 @@ export async function localStorage(
     }
   }
   return {
+    async completeKeys() {
+      return (await readdir(dir, { withFileTypes: true }))
+        .filter((entry) => entry.isFile() && /^[a-f0-9]{32}$/.test(entry.name))
+        .map((entry) => entry.name);
+    },
+    async readVerified(key, size, digest) {
+      const fd = await open(
+        path(key),
+        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+      );
+      try {
+        const info = await fd.stat();
+        if (!info.isFile() || info.size !== size) return null;
+        const bytes = Buffer.alloc(size + 1);
+        let count = 0;
+        while (count < bytes.length) {
+          const { bytesRead } = await fd.read(
+            bytes,
+            count,
+            bytes.length - count,
+            null,
+          );
+          if (!bytesRead) break;
+          count += bytesRead;
+        }
+        if (count !== size) return null;
+        const snapshot = bytes.subarray(0, size);
+        const actual = createHash("sha256")
+          .update(owner)
+          .update("\0")
+          .update(snapshot)
+          .digest("hex");
+        return actual === digest ? snapshot : null;
+      } finally {
+        await fd.close();
+      }
+    },
     /** Collapse a partial hard-link publication into one cleanup key. */
     async keys() {
       return [

@@ -17,18 +17,6 @@ export async function lockStorage(db: pg.PoolClient, owner: string) {
   ]);
 }
 
-/** Return only registered keys from this owner's namespace. */
-export async function registeredKeys(db: pg.PoolClient, owner: string) {
-  return new Set(
-    (
-      await db.query(
-        "select storage_key from ledger.import_jobs where owner=$1",
-        [owner],
-      )
-    ).rows.map((row) => z.string().parse(row.storage_key)),
-  );
-}
-
 /** Reserve an owner transfer lane without locking any financial rows during I/O. */
 export async function acquireTransferLane(db: pg.PoolClient, owner: string) {
   await db.query(

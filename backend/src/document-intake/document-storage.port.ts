@@ -13,6 +13,14 @@ export interface DocumentStorage {
 
 /** Only managed names in this owner's dedicated namespace can be swept. */
 export interface IntakeStorage extends DocumentStorage {
+  /** Read a bounded snapshot and match it against the owner-scoped receipt. */
+  readVerified(
+    key: string,
+    size: number,
+    digest: string,
+  ): Promise<Buffer | null>;
+  /** List complete sources separately from interrupted transfers. */
+  completeKeys(): Promise<string[]>;
   /** Enumerate opaque keys, including interrupted writes. */
   keys(): Promise<string[]>;
 }

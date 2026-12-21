@@ -7,6 +7,7 @@ export const appConfig = Object.freeze({
   database: databaseConfig,
   requestBodyBytes: 16 * 1024,
   upload: Object.freeze({
+    cleanupIntervalMs: 60_000,
     formats: Object.freeze(["text", "png", "jpeg", "pdf"] as const),
     maxFileBytes: 12 * MiB,
     maxTextBytes: 64 * 1024,
